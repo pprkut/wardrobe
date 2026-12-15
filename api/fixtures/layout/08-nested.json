@@ -1,0 +1,110 @@
+{
+  "name": "08-nested",
+  "description": "A nested combo of underwear without a placement: arranged in its own picture and laid over the outer one unchanged, behind the main layer.",
+  "input": {
+    "members": [
+      {
+        "id": "shirt",
+        "type": "item",
+        "zone": "top",
+        "layer": 1,
+        "aspect": 0.9,
+        "placement": null
+      },
+      {
+        "id": "trousers",
+        "type": "item",
+        "zone": "bottom",
+        "layer": 1,
+        "aspect": 0.5,
+        "placement": null
+      },
+      {
+        "id": "underwear",
+        "type": "combo",
+        "placement": null,
+        "members": [
+          {
+            "id": "undershirt",
+            "type": "item",
+            "zone": "top",
+            "layer": 0,
+            "aspect": 0.8,
+            "placement": null
+          },
+          {
+            "id": "underpants",
+            "type": "item",
+            "zone": "bottom",
+            "layer": 0,
+            "aspect": 1.2,
+            "placement": null
+          },
+          {
+            "id": "socks",
+            "type": "item",
+            "zone": "feet",
+            "layer": 0,
+            "aspect": 0.8,
+            "placement": null
+          }
+        ]
+      }
+    ]
+  },
+  "output": [
+    {
+      "path": [
+        "underwear",
+        "undershirt"
+      ],
+      "x": 0.5,
+      "y": 0.34,
+      "width": 0.3627,
+      "height": 0.34,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "underwear",
+        "underpants"
+      ],
+      "x": 0.5,
+      "y": 0.68,
+      "width": 0.42,
+      "height": 0.2625,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "underwear",
+        "socks"
+      ],
+      "x": 0.5,
+      "y": 0.92,
+      "width": 0.1493,
+      "height": 0.14,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "shirt"
+      ],
+      "x": 0.5,
+      "y": 0.34,
+      "width": 0.408,
+      "height": 0.34,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "trousers"
+      ],
+      "x": 0.5,
+      "y": 0.68,
+      "width": 0.2533,
+      "height": 0.38,
+      "rotation": 0
+    }
+  ]
+}

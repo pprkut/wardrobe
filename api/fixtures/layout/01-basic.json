@@ -1,0 +1,64 @@
+{
+  "name": "01-basic",
+  "description": "A T-shirt, trousers and shoes, all in the main layer: one item per zone, each in the middle of its zone.",
+  "input": {
+    "members": [
+      {
+        "id": "shirt",
+        "type": "item",
+        "zone": "top",
+        "layer": 1,
+        "aspect": 0.9,
+        "placement": null
+      },
+      {
+        "id": "trousers",
+        "type": "item",
+        "zone": "bottom",
+        "layer": 1,
+        "aspect": 0.5,
+        "placement": null
+      },
+      {
+        "id": "shoes",
+        "type": "item",
+        "zone": "feet",
+        "layer": 1,
+        "aspect": 1.6,
+        "placement": null
+      }
+    ]
+  },
+  "output": [
+    {
+      "path": [
+        "shirt"
+      ],
+      "x": 0.5,
+      "y": 0.34,
+      "width": 0.408,
+      "height": 0.34,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "trousers"
+      ],
+      "x": 0.5,
+      "y": 0.68,
+      "width": 0.2533,
+      "height": 0.38,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "shoes"
+      ],
+      "x": 0.5,
+      "y": 0.92,
+      "width": 0.2987,
+      "height": 0.14,
+      "rotation": 0
+    }
+  ]
+}

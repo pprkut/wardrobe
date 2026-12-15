@@ -14,6 +14,9 @@ Within `v1`, changes only add.
   it isn't what their category says. `care_due` follows it, so a client
   that works out `care_due` itself has to look there first. A `PUT`
   without it leaves it as it is. (After `contract-1`.)
+- `fixtures/layout/`: examples of how the picture of an outfit arranges
+  members without a `placement` (`docs/outfit-layout.md`), for clients
+  that draw it. Nothing of `openapi.yaml` changed.
 - The files of a photo (`GET /photos/{id}/original`, `mask`, `cutout`,
   `displayed`) are served to a browser session without the request
   token, so that an image element can load them. (After `contract-1`.)

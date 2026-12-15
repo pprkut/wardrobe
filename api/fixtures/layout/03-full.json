@@ -1,0 +1,208 @@
+{
+  "name": "03-full",
+  "description": "An outfit of seed categories from hat to shoes, with a scarf and a bag at the sides: underwear, main layer, outerwear and accessories.",
+  "input": {
+    "members": [
+      {
+        "id": "hat",
+        "type": "item",
+        "zone": "head",
+        "layer": 3,
+        "aspect": 1.3,
+        "placement": null
+      },
+      {
+        "id": "undershirt",
+        "type": "item",
+        "zone": "top",
+        "layer": 0,
+        "aspect": 0.8,
+        "placement": null
+      },
+      {
+        "id": "shirt",
+        "type": "item",
+        "zone": "top",
+        "layer": 1,
+        "aspect": 0.9,
+        "placement": null
+      },
+      {
+        "id": "coat",
+        "type": "item",
+        "zone": "top",
+        "layer": 2,
+        "aspect": 0.7,
+        "placement": null
+      },
+      {
+        "id": "underpants",
+        "type": "item",
+        "zone": "bottom",
+        "layer": 0,
+        "aspect": 1.2,
+        "placement": null
+      },
+      {
+        "id": "trousers",
+        "type": "item",
+        "zone": "bottom",
+        "layer": 1,
+        "aspect": 0.5,
+        "placement": null
+      },
+      {
+        "id": "socks",
+        "type": "item",
+        "zone": "feet",
+        "layer": 0,
+        "aspect": 0.8,
+        "placement": null
+      },
+      {
+        "id": "shoes",
+        "type": "item",
+        "zone": "feet",
+        "layer": 1,
+        "aspect": 1.6,
+        "placement": null
+      },
+      {
+        "id": "gloves",
+        "type": "item",
+        "zone": "hand",
+        "layer": 3,
+        "aspect": 1,
+        "placement": null
+      },
+      {
+        "id": "bag",
+        "type": "item",
+        "zone": "hand",
+        "layer": 3,
+        "aspect": 0.9,
+        "placement": null
+      },
+      {
+        "id": "watch",
+        "type": "item",
+        "zone": null,
+        "layer": 3,
+        "aspect": 1,
+        "placement": null
+      }
+    ]
+  },
+  "output": [
+    {
+      "path": [
+        "undershirt"
+      ],
+      "x": 0.284,
+      "y": 0.34,
+      "width": 0.2539,
+      "height": 0.238,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "underpants"
+      ],
+      "x": 0.4055,
+      "y": 0.68,
+      "width": 0.357,
+      "height": 0.2231,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "socks"
+      ],
+      "x": 0.428,
+      "y": 0.92,
+      "width": 0.1269,
+      "height": 0.119,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "shirt"
+      ],
+      "x": 0.5,
+      "y": 0.34,
+      "width": 0.2856,
+      "height": 0.238,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "trousers"
+      ],
+      "x": 0.5945,
+      "y": 0.68,
+      "width": 0.2153,
+      "height": 0.323,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "shoes"
+      ],
+      "x": 0.572,
+      "y": 0.92,
+      "width": 0.2539,
+      "height": 0.119,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "coat"
+      ],
+      "x": 0.716,
+      "y": 0.34,
+      "width": 0.2221,
+      "height": 0.238,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "hat"
+      ],
+      "x": 0.5,
+      "y": 0.1,
+      "width": 0.24,
+      "height": 0.1385,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "gloves"
+      ],
+      "x": 0.87,
+      "y": 0.56,
+      "width": 0.187,
+      "height": 0.1402,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "bag"
+      ],
+      "x": 0.87,
+      "y": 0.7385,
+      "width": 0.187,
+      "height": 0.1558,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "watch"
+      ],
+      "x": 0.13,
+      "y": 0.3,
+      "width": 0.22,
+      "height": 0.165,
+      "rotation": 0
+    }
+  ]
+}

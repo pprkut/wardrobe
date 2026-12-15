@@ -1,0 +1,94 @@
+{
+  "name": "07-placement",
+  "description": "A dragged member is where its placement says, with its size multiplied and turned; it leaves the zone to the others, and its z puts it in front of everything.",
+  "input": {
+    "members": [
+      {
+        "id": "shirt",
+        "type": "item",
+        "zone": "top",
+        "layer": 1,
+        "aspect": 0.9,
+        "placement": {
+          "x": 0.25,
+          "y": 0.3,
+          "scale": 0.5,
+          "rotation": -15,
+          "z": 10
+        }
+      },
+      {
+        "id": "jacket",
+        "type": "item",
+        "zone": "top",
+        "layer": 2,
+        "aspect": 0.85,
+        "placement": null
+      },
+      {
+        "id": "trousers",
+        "type": "item",
+        "zone": "bottom",
+        "layer": 1,
+        "aspect": 0.5,
+        "placement": null
+      },
+      {
+        "id": "shoes",
+        "type": "item",
+        "zone": "feet",
+        "layer": 1,
+        "aspect": 1.6,
+        "placement": {
+          "x": 0.5,
+          "y": 0.95,
+          "scale": 1.2,
+          "rotation": 0,
+          "z": -1
+        }
+      }
+    ]
+  },
+  "output": [
+    {
+      "path": [
+        "shoes"
+      ],
+      "x": 0.5,
+      "y": 0.95,
+      "width": 0.3584,
+      "height": 0.168,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "trousers"
+      ],
+      "x": 0.5,
+      "y": 0.68,
+      "width": 0.2533,
+      "height": 0.38,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "jacket"
+      ],
+      "x": 0.5,
+      "y": 0.34,
+      "width": 0.3853,
+      "height": 0.34,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "shirt"
+      ],
+      "x": 0.25,
+      "y": 0.3,
+      "width": 0.204,
+      "height": 0.17,
+      "rotation": -15
+    }
+  ]
+}

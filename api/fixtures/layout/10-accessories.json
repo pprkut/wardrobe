@@ -1,0 +1,82 @@
+{
+  "name": "10-accessories",
+  "description": "Things without a body zone are stacked at the left, things for the hands at the right.",
+  "input": {
+    "members": [
+      {
+        "id": "umbrella",
+        "type": "item",
+        "zone": null,
+        "layer": 3,
+        "aspect": 0.3,
+        "placement": null
+      },
+      {
+        "id": "watch",
+        "type": "item",
+        "zone": "other",
+        "layer": 3,
+        "aspect": 1,
+        "placement": null
+      },
+      {
+        "id": "sunglasses",
+        "type": "item",
+        "zone": "other",
+        "layer": 3,
+        "aspect": 2.2,
+        "placement": null
+      },
+      {
+        "id": "gloves",
+        "type": "item",
+        "zone": "hand",
+        "layer": 3,
+        "aspect": 1,
+        "placement": null
+      }
+    ]
+  },
+  "output": [
+    {
+      "path": [
+        "umbrella"
+      ],
+      "x": 0.13,
+      "y": 0.3,
+      "width": 0.056,
+      "height": 0.14,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "watch"
+      ],
+      "x": 0.13,
+      "y": 0.447,
+      "width": 0.154,
+      "height": 0.1155,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "sunglasses"
+      ],
+      "x": 0.13,
+      "y": 0.594,
+      "width": 0.154,
+      "height": 0.0525,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "gloves"
+      ],
+      "x": 0.87,
+      "y": 0.56,
+      "width": 0.22,
+      "height": 0.165,
+      "rotation": 0
+    }
+  ]
+}

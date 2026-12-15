@@ -16,3 +16,15 @@ SPDX-License-Identifier = "CC0-1.0"
 path = [".editorconfig-checker.json", "package.json", "composer.json", "tsconfig.json"]
 SPDX-FileCopyrightText = "Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Examples that clients are tested with: data, as JSON.
+[[annotations]]
+path = ["api/fixtures/**"]
+SPDX-FileCopyrightText = "Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Pictures of the app with invented data, for the documentation.
+[[annotations]]
+path = ["docs/pictures/**"]
+SPDX-FileCopyrightText = "Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

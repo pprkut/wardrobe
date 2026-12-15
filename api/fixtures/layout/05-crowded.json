@@ -1,0 +1,100 @@
+{
+  "name": "05-crowded",
+  "description": "Five tops in one outfit: they get smaller, and the step between them shrinks so that all stay inside the picture.",
+  "input": {
+    "members": [
+      {
+        "id": "a",
+        "type": "item",
+        "zone": "top",
+        "layer": 1,
+        "aspect": 0.9,
+        "placement": null
+      },
+      {
+        "id": "b",
+        "type": "item",
+        "zone": "top",
+        "layer": 1,
+        "aspect": 0.9,
+        "placement": null
+      },
+      {
+        "id": "c",
+        "type": "item",
+        "zone": "top",
+        "layer": 1,
+        "aspect": 0.9,
+        "placement": null
+      },
+      {
+        "id": "d",
+        "type": "item",
+        "zone": "top",
+        "layer": 2,
+        "aspect": 0.9,
+        "placement": null
+      },
+      {
+        "id": "e",
+        "type": "item",
+        "zone": "top",
+        "layer": null,
+        "aspect": 0.9,
+        "placement": null
+      }
+    ]
+  },
+  "output": [
+    {
+      "path": [
+        "a"
+      ],
+      "x": 0.194,
+      "y": 0.34,
+      "width": 0.2448,
+      "height": 0.204,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "b"
+      ],
+      "x": 0.347,
+      "y": 0.34,
+      "width": 0.2448,
+      "height": 0.204,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "c"
+      ],
+      "x": 0.5,
+      "y": 0.34,
+      "width": 0.2448,
+      "height": 0.204,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "d"
+      ],
+      "x": 0.653,
+      "y": 0.34,
+      "width": 0.2448,
+      "height": 0.204,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "e"
+      ],
+      "x": 0.806,
+      "y": 0.34,
+      "width": 0.2448,
+      "height": 0.204,
+      "rotation": 0
+    }
+  ]
+}
