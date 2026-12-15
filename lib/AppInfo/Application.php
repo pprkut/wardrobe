@@ -10,10 +10,13 @@ declare(strict_types=1);
 namespace OCA\Wardrobe\AppInfo;
 
 use OCA\Wardrobe\Http\ApiMiddleware;
+use OCA\Wardrobe\Listener\PrincipalDeletedListener;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
+use OCP\Group\Events\GroupDeletedEvent;
+use OCP\User\Events\UserDeletedEvent;
 
 class Application extends App implements IBootstrap {
 	public const APP_ID = 'wardrobe';
@@ -28,6 +31,8 @@ class Application extends App implements IBootstrap {
 	#[\Override]
 	public function register(IRegistrationContext $context): void {
 		$context->registerMiddleware(ApiMiddleware::class);
+		$context->registerEventListener(UserDeletedEvent::class, PrincipalDeletedListener::class);
+		$context->registerEventListener(GroupDeletedEvent::class, PrincipalDeletedListener::class);
 	}
 
 	#[\Override]
