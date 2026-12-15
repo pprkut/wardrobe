@@ -82,9 +82,61 @@ abstract class EntityService {
 	}
 
 	/**
+	 * Whether the viewer may see a row of a wardrobe they may see. The
+	 * entities of the lists are seen with their wardrobe; what hangs on an
+	 * item asks the access check about the item.
+	 *
+	 * @param array<string, mixed> $row
+	 */
+	protected function sees(Viewer $viewer, array $row, WardrobeAccess $wardrobe): bool {
+		return true;
+	}
+
+	/**
+	 * The wardrobe a new entity belongs in when the body doesn't name
+	 * one: null for the viewer's own.
+	 *
+	 * @param array<string, mixed> $body
+	 */
+	protected function wardrobeFor(Viewer $viewer, array $body): ?WardrobeAccess {
+		return null;
+	}
+
+	/**
+	 * After a row was made or changed, in the same transaction.
+	 *
+	 * @param array<string, mixed> $row
+	 * @param array<string, mixed>|null $existing
+	 */
+	protected function afterPut(array $row, ?array $existing, WardrobeAccess $wardrobe, Input $input): void {
+	}
+
+	/**
+	 * Before a row is deleted, in the same transaction: the place to
+	 * refuse.
+	 *
+	 * @param array<string, mixed> $row
+	 */
+	protected function beforeDelete(array $row, WardrobeAccess $wardrobe): void {
+	}
+
+	/**
 	 * @param array<string, mixed> $row
 	 */
 	protected function afterDelete(array $row, WardrobeAccess $wardrobe): void {
+	}
+
+	/**
+	 * The rows of a list, before paging: the place to filter and sort by
+	 * what a query can't.
+	 *
+	 * @param list<array<string, mixed>> $rows
+	 * @param array<string, mixed> $query
+	 * @param array<int, WardrobeAccess> $wardrobes by id
+	 * @return list<array<string, mixed>>
+	 */
+	protected function refine(array $rows, array $query, array $wardrobes): array {
+		return $rows;
 	}
 
 	/**
@@ -108,6 +160,11 @@ abstract class EntityService {
 		// The viewer's own wardrobe first, then the others, each in order.
 		$position = array_flip(array_keys($byId));
 		usort($rows, static fn (array $a, array $b): int => $position[(int)$a['wardrobe_id']] <=> $position[(int)$b['wardrobe_id']]);
+		$rows = array_values(array_filter(
+			$rows,
+			fn (array $row): bool => $this->sees($viewer, $row, $byId[(int)$row['wardrobe_id']]),
+		));
+		$rows = $this->refine($rows, $query, $byId);
 		return Page::slice(
 			array_map(fn (array $row): array => $this->present($row, $byId[(int)$row['wardrobe_id']]), $rows),
 			$query['limit'] ?? null,
@@ -139,12 +196,16 @@ abstract class EntityService {
 				throw ApiException::validation(['wardrobe' => 'There is no such wardrobe.']);
 			}
 		} else {
-			$wardrobe = ($this->find($viewer, $uuid)[1] ?? null) ?? $viewer->own();
+			$wardrobe = ($this->find($viewer, $uuid)[1] ?? null) ?? $this->wardrobeFor($viewer, $body) ?? $viewer->own();
 		}
 		AccessService::need($wardrobe, Permission::Edit);
 
-		return $this->db->transaction(function () use ($uuid, $body, $wardrobe, $preconditions): array {
+		return $this->db->transaction(function () use ($viewer, $uuid, $body, $wardrobe, $preconditions): array {
 			$existing = $this->db->selectOne($this->table(), ['wardrobe_id' => $wardrobe->id, 'uuid' => $uuid]);
+			if ($existing !== null && !$this->sees($viewer, $existing, $wardrobe)) {
+				// The id is taken by something the viewer may not see.
+				throw new ApiException(Http::STATUS_FORBIDDEN, 'forbidden', 'You may not change this.');
+			}
 			$preconditions->check(
 				$existing === null ? null : (string)$existing['etag'],
 				fn (): ?array => $existing === null ? null : $this->present($existing, $wardrobe),
@@ -179,6 +240,7 @@ abstract class EntityService {
 			$this->refs->forget($this->table());
 			$this->changes->changed($wardrobe->id, $this->kind(), $uuid);
 			$row = $this->db->selectOne($this->table(), ['wardrobe_id' => $wardrobe->id, 'uuid' => $uuid]) ?? [];
+			$this->afterPut($row, $existing, $wardrobe, $input);
 			return [$this->present($row, $wardrobe), $existing === null];
 		});
 	}
@@ -198,6 +260,7 @@ abstract class EntityService {
 					['count' => $count],
 				);
 			}
+			$this->beforeDelete($row, $wardrobe);
 			$this->db->delete($this->table(), ['id' => (int)$row['id']]);
 			$this->refs->forget($this->table());
 			$this->changes->deleted($wardrobe->id, $this->kind(), (string)$row['uuid']);
@@ -222,7 +285,7 @@ abstract class EntityService {
 			$rows[(int)$row['wardrobe_id']] = $row;
 		}
 		foreach ($wardrobes as $wardrobe) {
-			if (isset($rows[$wardrobe->id])) {
+			if (isset($rows[$wardrobe->id]) && $this->sees($viewer, $rows[$wardrobe->id], $wardrobe)) {
 				return [$rows[$wardrobe->id], $wardrobe];
 			}
 		}
