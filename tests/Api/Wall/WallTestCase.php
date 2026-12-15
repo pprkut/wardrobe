@@ -79,5 +79,27 @@ abstract class WallTestCase extends ApiTestCase {
 	 * wardrobe, and records it in $things.
 	 */
 	protected function build(): void {
+		// What the wardrobe was seeded with, and one more of each.
+		foreach (Wall::ENTITIES as $kind => $path) {
+			$this->things[$kind] = self::ids(self::all(self::as(self::OWNER), $path));
+		}
+		$this->things['layer'][] = $layer = $this->make('/layers', ['name' => 'Rain']);
+		$this->things['care_kind'][] = $this->make('/care-kinds', ['name' => 'Aired']);
+		$this->things['storage_place'][] = $place = $this->make('/storage-places', ['name' => 'Hall cupboard', 'note' => 'Behind the coats']);
+		$this->things['storage_place'][] = $this->make('/storage-places', ['name' => 'Top shelf', 'parent' => $place]);
+		$this->things['category'][] = $category = $this->make('/categories', ['name' => 'Sport', 'default_layer' => $layer]);
+		$this->things['attribute'][] = $this->make('/attributes', ['category' => $category, 'key' => 'club', 'label' => 'Club', 'type' => 'text']);
+	}
+
+	/**
+	 * Makes an entity in the owner's wardrobe.
+	 *
+	 * @param array<string, mixed> $body
+	 */
+	protected function make(string $path, array $body): string {
+		$id = self::uuid();
+		$response = self::as(self::OWNER)->put("$path/$id", $body);
+		self::assertSame(201, $response->status, $response->body);
+		return $id;
 	}
 }
