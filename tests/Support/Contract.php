@@ -80,7 +80,10 @@ final class Contract {
 			if (!isset($item[$method])) {
 				continue;
 			}
-			$pattern = '#^' . preg_replace('/\\{[^}]+\\}/', '[^/]+', preg_quote((string)$template, '#')) . '$#';
+			$pattern = '#^' . implode('[^/]+', array_map(
+				static fn (string $part): string => preg_quote($part, '#'),
+				preg_split('/\{[^}]+\}/', (string)$template) ?: [],
+			)) . '$#';
 			if (preg_match($pattern, $path) !== 1) {
 				continue;
 			}

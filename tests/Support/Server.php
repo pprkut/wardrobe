@@ -23,6 +23,8 @@ final class Server {
 
 	/** @var array<string, string> user => app password */
 	private array $passwords = [];
+	/** @var array<string, true> the users who made a request since the last reset */
+	private array $active = [];
 	private readonly string $cacheFile;
 
 	private function __construct(
@@ -67,13 +69,22 @@ final class Server {
 			$output = $this->occ(['user:auth-tokens:add', '--name', 'wardrobe-tests', $user]);
 			$lines = array_values(array_filter(array_map('trim', explode("\n", $output))));
 			$this->passwords[$user] = (string)end($lines);
-			@mkdir(dirname($this->cacheFile), 0o777, true);
-			file_put_contents($this->cacheFile, json_encode([
-				'instance' => $this->instanceId(),
-				'passwords' => $this->passwords,
-			], JSON_THROW_ON_ERROR));
+			$this->remember();
 		}
+		$this->active[$user] = true;
 		return new Client($this->baseUrl, $user, $this->passwords[$user]);
+	}
+
+	/**
+	 * The users who made a request since this was last asked, and so may
+	 * have left something on the server.
+	 *
+	 * @return list<string>
+	 */
+	public function takeActiveUsers(): array {
+		$users = array_map(strval(...), array_keys($this->active));
+		$this->active = [];
+		return $users;
 	}
 
 	public function anonymous(): Client {
@@ -86,6 +97,20 @@ final class Server {
 			// The password is never used: the tests log in with app passwords.
 			$this->occ(['user:add', '--password-from-env', $user], ['OC_PASS' => bin2hex(random_bytes(24))]);
 		}
+	}
+
+	public function deleteUser(string $user): void {
+		$this->occ(['user:delete', $user]);
+		unset($this->passwords[$user], $this->active[$user]);
+		$this->remember();
+	}
+
+	private function remember(): void {
+		@mkdir(dirname($this->cacheFile), 0o777, true);
+		file_put_contents($this->cacheFile, json_encode([
+			'instance' => $this->instanceId(),
+			'passwords' => $this->passwords,
+		], JSON_THROW_ON_ERROR));
 	}
 
 	public function ensureGroup(string $group): void {
