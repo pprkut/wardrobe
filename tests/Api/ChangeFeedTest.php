@@ -1,0 +1,421 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Wardrobe\Tests\Api;
+
+/**
+ * Combos and outfits (docs/spec.md §8): members, layers, nesting, the
+ * flattened list, and what happens across wardrobes (§9).
+ */
+use OCA\Wardrobe\Tests\Support\ApiTestCase;
+use OCA\Wardrobe\Tests\Support\Client;
+use OCA\Wardrobe\Tests\Support\Pictures;
+use OCA\Wardrobe\Tests\Support\SyncClient;
+
+/**
+ * The change feed (docs/spec.md §10): replaying it gives what fetching
+ * everything gives, a change of what a user may see gives `reset`, and
+ * nothing is sent that the user may not see.
+ */
+final class ChangeFeedTest extends ApiTestCase {
+	/**
+	 * @param array<string, array<string, mixed>> $expected
+	 * @param array<string, array<string, mixed>> $actual
+	 */
+	private static function assertSameState(array $expected, array $actual, string $message): void {
+		ksort($expected);
+		ksort($actual);
+		self::assertSame(array_keys($expected), array_keys($actual), $message . ' The entities differ.');
+		foreach ($expected as $key => $entity) {
+			self::assertEquals($entity, $actual[$key], "$message $key differs.");
+		}
+	}
+
+	public function testReplayingTheFeedGivesWhatFetchingEverythingGives(): void {
+		$seed = (int)(getenv('WARDROBE_FEED_SEED') ?: random_int(1, 1_000_000));
+		mt_srand($seed);
+		$message = "With WARDROBE_FEED_SEED=$seed.";
+		$actors = ['alice', 'bob', 'frank'];
+		$wardrobes = [];
+		foreach ($actors as $actor) {
+			$wardrobes[$actor] = self::wardrobeId($actor);
+		}
+		// alice and bob follow the feed from the start; frank only acts.
+		$following = ['alice' => new SyncClient(self::as('alice')), 'bob' => new SyncClient(self::as('bob'), 50)];
+		$grants = [];
+		$log = [];
+		$pick = static fn (array $from): mixed => $from === [] ? null : $from[mt_rand(0, count($from) - 1)];
+		$some = static function (array $from, int $max) use ($pick): array {
+			$chosen = [];
+			for ($i = mt_rand(0, $max); $i > 0 && $from !== []; $i--) {
+				$one = $pick($from);
+				$chosen[$one['wardrobe'] . $one['id']] = $one;
+			}
+			return array_values($chosen);
+		};
+
+		for ($step = 0; $step < 260; $step++) {
+			$actor = (string)$pick(['alice', 'alice', 'bob', 'bob', 'frank']);
+			$client = self::as($actor);
+			// Something the actor can see, of any wardrobe, or of a wardrobe they may write to.
+			$seen = static fn (string $path, array $query = []): array => $client->get($path, $query + ['limit' => 500])->json()['items'];
+			$target = (string)$pick([$actor, $actor, 'alice']);
+			$in = ['wardrobe' => $wardrobes[$target]];
+			$op = mt_rand(0, 99);
+			$response = null;
+			$name = '';
+			if ($op < 14) {
+				$name = 'put item';
+				$category = $pick($client->get('/categories', $in)->json()['items']);
+				$existing = $pick($seen('/items', ['state' => 'all']));
+				$id = $existing !== null && mt_rand(0, 2) === 0 ? $existing['id'] : self::uuid();
+				$response = $client->put("/items/$id", $in + [
+					'category' => $category['id'] ?? self::uuid(),
+					'name' => 'Item ' . mt_rand(0, 9),
+					'state' => $pick(['active', 'active', 'stored', 'retired', 'wanted']),
+					'tags' => mt_rand(0, 1) === 1 ? ['t' . mt_rand(0, 3)] : [],
+					'purchase' => mt_rand(0, 1) === 1 ? ['price' => mt_rand(100, 9000), 'currency' => 'EUR'] : null,
+				]);
+			} elseif ($op < 20) {
+				$name = 'delete item';
+				$item = $pick($seen('/items', ['state' => 'all']));
+				$response = $item === null ? null : $client->delete('/items/' . $item['id'] . '?wardrobe=' . $item['wardrobe']);
+			} elseif ($op < 27) {
+				$name = 'put condition';
+				$item = $pick($seen('/items', ['state' => 'all']));
+				$response = $item === null ? null : $client->put('/conditions/' . self::uuid(), [
+					'wardrobe' => $item['wardrobe'], 'item' => $item['id'], 'kind' => 'damaged',
+					'resolved_at' => mt_rand(0, 1) === 1 ? gmdate('Y-m-d') : null,
+				]);
+			} elseif ($op < 30) {
+				$name = 'delete condition';
+				$condition = $pick($seen('/conditions'));
+				$response = $condition === null ? null : $client->delete('/conditions/' . $condition['id'] . '?wardrobe=' . $condition['wardrobe']);
+			} elseif ($op < 38) {
+				[$path, $body] = $pick([
+					['/layers', ['name' => 'Layer ' . mt_rand(0, 9)]],
+					['/care-kinds', ['name' => 'Kind ' . mt_rand(0, 9), 'resets_wear_counter' => mt_rand(0, 1) === 1]],
+					['/storage-places', ['name' => 'Place ' . mt_rand(0, 9)]],
+					['/categories', ['name' => 'Category ' . mt_rand(0, 9), 'wears_before_care' => mt_rand(1, 3)]],
+				]);
+				$name = "put $path";
+				$existing = $pick($client->get($path, $in)->json()['items']);
+				$id = $existing !== null && mt_rand(0, 1) === 0 ? $existing['id'] : self::uuid();
+				$response = $client->put("$path/$id", $in + $body);
+			} elseif ($op < 43) {
+				$path = (string)$pick(['/layers', '/care-kinds', '/storage-places', '/categories', '/attributes']);
+				$name = "delete $path";
+				$existing = $pick($seen($path));
+				$response = $existing === null ? null : $client->delete("$path/" . $existing['id'] . '?wardrobe=' . $existing['wardrobe']);
+			} elseif ($op < 56) {
+				$name = 'put combo';
+				$members = [];
+				foreach ($some($seen('/items', ['state' => 'all']), 3) as $item) {
+					$members[] = ['type' => 'item', 'item' => $item['id'], 'item_wardrobe' => $item['wardrobe']];
+				}
+				foreach ($some($seen('/combos'), 2) as $combo) {
+					$members[] = ['type' => 'combo', 'combo' => $combo['id'], 'combo_wardrobe' => $combo['wardrobe']];
+				}
+				$existing = $pick($seen('/combos'));
+				$update = $existing !== null && mt_rand(0, 2) === 0;
+				$response = $client->put('/combos/' . ($update ? $existing['id'] : self::uuid()), [
+					'wardrobe' => $update ? $existing['wardrobe'] : $wardrobes[$target],
+					'name' => 'Combo ' . mt_rand(0, 9), 'listed' => mt_rand(0, 1) === 1, 'members' => $members,
+				]);
+			} elseif ($op < 60) {
+				$name = 'delete combo';
+				$combo = $pick($seen('/combos'));
+				$response = $combo === null ? null : $client->delete('/combos/' . $combo['id'] . '?wardrobe=' . $combo['wardrobe']);
+			} elseif ($op < 74) {
+				$name = 'put wear';
+				$items = [];
+				foreach ($some($seen('/items', ['state' => 'all']), 3) as $item) {
+					$items[] = ['item' => $item['id'], 'item_wardrobe' => $item['wardrobe']];
+				}
+				$outfit = $pick($seen('/combos'));
+				$existing = $pick(array_values(array_filter($seen('/wear-events'), static fn (array $event): bool => !$event['partial'])));
+				$update = $existing !== null && mt_rand(0, 2) === 0;
+				$response = $client->put('/wear-events/' . ($update ? $existing['id'] : self::uuid()), [
+					'wardrobe' => $update ? $existing['wardrobe'] : $wardrobes[$target],
+					'date' => '2026-01-' . sprintf('%02d', mt_rand(1, 28)), 'status' => $pick(['worn', 'worn', 'planned']), 'items' => $items,
+				] + ($outfit !== null && mt_rand(0, 1) === 1 ? ['outfit' => $outfit['id'], 'outfit_wardrobe' => $outfit['wardrobe']] : []));
+			} elseif ($op < 78) {
+				$name = 'delete wear';
+				$event = $pick($seen('/wear-events'));
+				$response = $event === null ? null : $client->delete('/wear-events/' . $event['id'] . '?wardrobe=' . $event['wardrobe']);
+			} elseif ($op < 85) {
+				$name = 'put care';
+				$item = $pick($client->get('/items', $in + ['state' => 'all'])->json()['items']);
+				$kind = $pick($client->get('/care-kinds', $in)->json()['items']);
+				$response = $item === null || $kind === null ? null : $client->put('/care-events/' . self::uuid(), $in + [
+					'items' => [$item['id']], 'kind' => $kind['id'], 'date' => '2026-01-' . sprintf('%02d', mt_rand(1, 28)),
+				]);
+			} elseif ($op < 88) {
+				$name = 'delete care';
+				$event = $pick($seen('/care-events'));
+				$response = $event === null ? null : $client->delete('/care-events/' . $event['id'] . '?wardrobe=' . $event['wardrobe']);
+			} elseif ($op < 91) {
+				$name = 'photo';
+				$item = $pick($client->get('/items', ['wardrobe' => $wardrobes[$actor], 'state' => 'all'])->json()['items']);
+				if ($item !== null) {
+					$id = self::uuid();
+					$response = $client->put("/photos/$id", ['item' => $item['id']]);
+					$client->upload('PUT', "/photos/$id/original", Pictures::png(8, 8), 'image/png');
+				}
+			} elseif ($op < 94) {
+				$name = 'move item';
+				$item = $pick($client->get('/items', ['wardrobe' => $wardrobes[$actor], 'state' => 'all'])->json()['items']);
+				$to = (string)$pick($actors);
+				$category = $pick($client->get('/categories', ['wardrobe' => $wardrobes[$to]])->json()['items']);
+				$response = $item === null ? null : $client->post('/items/' . $item['id'] . '/move', ['wardrobe' => $wardrobes[$to], 'category' => $category['id'] ?? self::uuid()]);
+			} else {
+				// Who may see what changes: between alice and bob, both
+				// ways, and whether alice sees frank's wardrobe.
+				[$owner, $grantee] = $pick([['alice', 'bob'], ['alice', 'bob'], ['bob', 'alice'], ['frank', 'alice'], ['frank', 'bob']]);
+				$name = "grant $owner $grantee";
+				$key = "$owner $grantee";
+				$owned = self::as($owner);
+				$permission = $pick(['view', 'edit', 'edit', null]);
+				if ($permission === null) {
+					$response = isset($grants[$key]) ? $owned->delete('/grants/' . $grants[$key]) : null;
+					unset($grants[$key]);
+				} else {
+					$grants[$key] ??= self::uuid();
+					$response = $owned->put('/grants/' . $grants[$key], ['scope' => 'wardrobe', 'grantee' => ['type' => 'user', 'id' => $grantee], 'permission' => $permission]);
+				}
+			}
+			$log[] = "$step $actor $name " . ($response === null ? '-' : $response->status);
+			if ($response !== null) {
+				self::assertLessThan(500, $response->status, $message . "\n" . implode("\n", array_slice($log, -10)) . "\n" . $response->body);
+			}
+			if ($step % 6 === 5) {
+				$following[(string)$pick(array_keys($following))]->sync();
+			}
+			if ($step % 65 === 64) {
+				foreach ($following as $user => $follower) {
+					$follower->sync();
+					self::assertSameState(SyncClient::fetchAll(self::as($user)), $follower->state, "$message After step $step, for $user.");
+				}
+			}
+		}
+
+		foreach ($following as $user => $follower) {
+			$follower->sync();
+			self::assertSameState(SyncClient::fetchAll(self::as($user)), $follower->state, "$message At the end, for $user.");
+			// The run was worth its name.
+			self::assertGreaterThan(100, $follower->changes, $message);
+			self::assertGreaterThan(0, $follower->resets, $message);
+			self::assertGreaterThan(20, count($follower->state), $message);
+		}
+		// And one that starts now gets the same from the start.
+		foreach (array_keys($following) as $user) {
+			$late = new SyncClient(self::as($user), 500);
+			$late->sync();
+			self::assertSameState(SyncClient::fetchAll(self::as($user)), $late->state, "$message From the start, for $user.");
+			self::assertSame(0, $late->resets);
+		}
+	}
+
+	public function testAGrantMadeChangedOrRemovedGivesResetAndNeverLeaks(): void {
+		$alice = self::as('alice');
+		$bob = self::as('bob');
+		$item = self::item(['name' => 'A hidden coat']);
+		$next = static function (Client $client, ?string $since): array {
+			$response = $client->get('/changes', $since === null ? [] : ['since' => $since]);
+			self::assertSame(200, $response->status, $response->body);
+			return $response->json() + ['body' => $response->body];
+		};
+
+		// Before any grant, the feed tells bob nothing of alice's.
+		$start = $next($bob, null);
+		self::assertFalse($start['reset']);
+		self::assertStringNotContainsString($item, $start['body']);
+		self::assertStringNotContainsString(self::wardrobeId('alice'), $start['body']);
+		$quiet = $next($bob, $start['cursor']);
+		self::assertSame([false, [], false], [$quiet['reset'], $quiet['changes'], $quiet['has_more']]);
+
+		// Made: reset, and nothing but that.
+		$grant = self::grant('alice', 'user', 'bob', 'view');
+		$made = $next($bob, $start['cursor']);
+		self::assertSame([true, [], false], [$made['reset'], $made['changes'], $made['has_more']]);
+		self::assertStringNotContainsString($item, $made['body']);
+		// From then on, what changes there is told.
+		self::assertSame([false, []], [$next($bob, $made['cursor'])['reset'], $next($bob, $made['cursor'])['changes']]);
+		$row = $alice->get("/items/$item")->json();
+		self::assertSame(200, $alice->put("/items/$item", ['name' => 'A coat'] + $row)->status);
+		$told = $next($bob, $made['cursor']);
+		self::assertFalse($told['reset']);
+		self::assertSame([['item', $item, self::wardrobeId('alice'), false]], array_map(
+			static fn (array $change): array => [$change['kind'], $change['id'], $change['wardrobe'], $change['deleted']],
+			$told['changes'],
+		));
+		self::assertSame($bob->get("/items/$item")->json(), $told['changes'][0]['entity']);
+
+		// Changed: reset.
+		$body = $alice->get("/grants/$grant")->json();
+		self::assertSame(200, $alice->put("/grants/$grant", ['permission' => 'edit'] + $body)->status);
+		$changed = $next($bob, $told['cursor']);
+		self::assertSame([true, []], [$changed['reset'], $changed['changes']]);
+		// What bob chose for the grant is part of what he sees, too.
+		self::assertSame(200, $bob->patch('/received-grants/' . self::wardrobeId('alice') . "/$grant", ['merged' => true])->status);
+		$merged = $next($bob, $changed['cursor']);
+		self::assertTrue($merged['reset']);
+
+		// Removed: reset, and from then on nothing, whatever happens there
+		// and wherever bob starts from.
+		self::assertSame(204, $alice->delete("/grants/$grant")->status);
+		$removed = $next($bob, $merged['cursor']);
+		self::assertSame([true, []], [$removed['reset'], $removed['changes']]);
+		self::assertSame(200, $alice->put("/items/$item", ['name' => 'A coat again'] + $row)->status);
+		self::assertSame(204, $alice->delete("/items/$item")->status);
+		foreach ([$removed['cursor'], $told['cursor'], $made['cursor'], $start['cursor'], null] as $since) {
+			$after = $next($bob, $since);
+			if ($since !== null) {
+				self::assertSame([], $after['changes']);
+			}
+			self::assertStringNotContainsString($item, $after['body']);
+			self::assertStringNotContainsString(self::wardrobeId('alice'), $after['body']);
+		}
+		// The owner's own feed is not disturbed by her grants.
+		$owners = new SyncClient($alice, 500);
+		$owners->sync();
+		self::assertSame(0, $owners->resets);
+		self::assertArrayNotHasKey('item ' . self::wardrobeId('alice') . " $item", $owners->state);
+	}
+
+	public function testTheFeedIsPagedAndTellsWhatIsGone(): void {
+		$alice = self::as('alice');
+		$wardrobe = self::wardrobeId('alice');
+		$first = $alice->get('/changes', ['limit' => 5])->json();
+		self::assertCount(5, $first['changes']);
+		self::assertTrue($first['has_more']);
+		$follower = new SyncClient($alice, 500);
+		$follower->sync();
+		$seeded = count($follower->state);
+		self::assertGreaterThan(10, $seeded);
+
+		// Made and deleted between two reads: an id the client never had.
+		$gone = self::item();
+		self::assertSame(204, $alice->delete("/items/$gone")->status);
+		$kept = self::item();
+		$follower->sync();
+		self::assertCount($seeded + 1, $follower->state);
+		self::assertArrayHasKey("item $wardrobe $kept", $follower->state);
+		self::assertSame(204, $alice->delete("/items/$kept")->status);
+		$follower->sync();
+		self::assertCount($seeded, $follower->state);
+
+		self::assertError(400, 'bad_request', $alice->get('/changes', ['since' => 'yesterday']));
+		self::assertError(400, 'bad_request', $alice->get('/changes', ['since' => rtrim(base64_encode('{"p":"1"}'), '=')]));
+		self::assertError(400, 'bad_request', $alice->get('/changes', ['limit' => 0]));
+		self::assertSame(401, self::anonymous()->get('/changes')->status);
+
+		// A cursor that was last up to date before the deletions that
+		// are still remembered.
+		$cursor = $alice->get('/changes', ['limit' => 1])->json()['cursor'];
+		$parts = json_decode((string)base64_decode(strtr($cursor, '-_', '+/'), true), true, 4, JSON_THROW_ON_ERROR);
+		self::assertSame(['p', 'f', 't'], array_keys($parts));
+		$parts['t'] -= 401 * 86_400;
+		$old = rtrim(strtr(base64_encode(json_encode($parts, JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+		$answer = $alice->get('/changes', ['since' => $old])->json();
+		self::assertSame([true, []], [$answer['reset'], $answer['changes']]);
+		// From there on, nothing is reset, and nothing is told again.
+		$next = $alice->get('/changes', ['since' => $answer['cursor']])->json();
+		self::assertSame([false, [], false], [$next['reset'], $next['changes'], $next['has_more']]);
+		// From the start nothing was missed, so nothing is reset.
+		self::assertFalse($alice->get('/changes')->json()['reset']);
+
+		// A cursor says nothing of what others do: bob's is the same
+		// whatever alice does in the meantime, reset or not.
+		$bob = self::as('bob');
+		$bobs = $bob->get('/changes', ['limit' => 100])->json();
+		self::assertFalse($bobs['has_more']);
+		$stale = json_decode((string)base64_decode(strtr($bobs['cursor'], '-_', '+/'), true), true, 4, JSON_THROW_ON_ERROR);
+		$stale['f'] = str_repeat('0', 32);
+		$stale = rtrim(strtr(base64_encode(json_encode($stale, JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+		$position = static fn (string $cursor): int => json_decode((string)base64_decode(strtr($cursor, '-_', '+/'), true), true, 4, JSON_THROW_ON_ERROR)['p'];
+		$before = [$position($bob->get('/changes', ['since' => $bobs['cursor']])->json()['cursor']), $position($bob->get('/changes', ['since' => $stale])->json()['cursor'])];
+		self::item();
+		self::item();
+		$after = [$position($bob->get('/changes', ['since' => $bobs['cursor']])->json()['cursor']), $position($bob->get('/changes', ['since' => $stale])->json()['cursor'])];
+		self::assertSame($before, $after);
+		self::assertSame($before[0], $before[1]);
+	}
+
+	public function testWhatExistsForSomeAndNotForOthersIsToldToEachAsItIsForThem(): void {
+		$alice = self::as('alice');
+		$bob = self::as('bob');
+		$frank = self::as('frank');
+		$alices = self::wardrobeId('alice');
+		$bobs = self::wardrobeId('bob');
+		self::grant('alice', 'user', 'bob', 'edit');
+		self::grant('frank', 'user', 'alice', 'edit');
+		$jacket = self::item(['name' => 'A jacket']);
+		$hat = self::item(['name' => 'A hat'], 'frank');
+		$following = ['alice' => new SyncClient($alice, 500), 'bob' => new SyncClient($bob, 500), 'frank' => new SyncClient($frank, 500)];
+		$sync = static function () use ($following): void {
+			foreach ($following as $user => $follower) {
+				$follower->sync();
+				self::assertSameState(SyncClient::fetchAll(self::as($user)), $follower->state, "For $user.");
+			}
+		};
+		$sync();
+
+		// A combo of alice's that bob sees, until it holds frank's hat,
+		// and again when it no longer does. So with the combo around it.
+		$inner = self::make('/combos', ['name' => 'Inner', 'members' => [['type' => 'item', 'item' => $jacket]]]);
+		$outer = self::make('/combos', ['name' => 'Outer', 'listed' => true, 'members' => [['type' => 'combo', 'combo' => $inner]]]);
+		$wear = self::make('/wear-events', ['date' => '2026-02-02', 'outfit' => $outer, 'items' => [['item' => $jacket]]]);
+		$sync();
+		self::assertArrayHasKey("combo $alices $outer", $following['bob']->state);
+		self::assertSame($outer, $following['bob']->state["wear_event $alices $wear"]['outfit']);
+
+		$body = $alice->get("/combos/$inner")->json();
+		self::assertSame(200, $alice->put("/combos/$inner", ['members' => [['type' => 'item', 'item' => $jacket], ['type' => 'item', 'item' => $hat]]] + $body)->status);
+		$sync();
+		self::assertArrayNotHasKey("combo $alices $inner", $following['bob']->state);
+		self::assertArrayNotHasKey("combo $alices $outer", $following['bob']->state);
+		self::assertNull($following['bob']->state["wear_event $alices $wear"]['outfit']);
+		self::assertArrayHasKey("combo $alices $outer", $following['alice']->state);
+
+		self::assertSame(200, $alice->put("/combos/$inner", ['members' => [['type' => 'item', 'item' => $jacket]]] + $body)->status);
+		$sync();
+		self::assertArrayHasKey("combo $alices $outer", $following['bob']->state);
+		self::assertSame($outer, $following['bob']->state["wear_event $alices $wear"]['outfit']);
+
+		// bob wears alice's jacket in his own wardrobe: alice is told,
+		// with what she may see of it, and told again when it is over.
+		$bobsWear = self::make('/wear-events', ['date' => '2026-02-03', 'note' => 'Borrowed.', 'items' => [['item' => $jacket]]], 'bob');
+		$sync();
+		$hers = $following['alice']->state["wear_event $bobs $bobsWear"];
+		self::assertSame([true, null, [$jacket]], [$hers['partial'], $hers['note'], array_column($hers['items'], 'item')]);
+		self::assertSame(2, $following['alice']->state["item $alices $jacket"]['wear_count']);
+		self::assertArrayNotHasKey("wear_event $bobs $bobsWear", $following['frank']->state);
+
+		$event = $bob->get("/wear-events/$bobsWear")->json();
+		$own = self::item([], 'bob');
+		self::assertSame(200, $bob->put("/wear-events/$bobsWear", ['items' => [['item' => $own]]] + $event)->status);
+		$sync();
+		self::assertArrayNotHasKey("wear_event $bobs $bobsWear", $following['alice']->state);
+		self::assertSame(1, $following['alice']->state["item $alices $jacket"]['wear_count']);
+
+		self::assertSame(200, $bob->put("/wear-events/$bobsWear", ['items' => [['item' => $jacket]]] + $event)->status);
+		$sync();
+		self::assertArrayHasKey("wear_event $bobs $bobsWear", $following['alice']->state);
+		self::assertSame(204, $bob->delete("/wear-events/$bobsWear")->status);
+		$sync();
+		self::assertArrayNotHasKey("wear_event $bobs $bobsWear", $following['alice']->state);
+		// Nothing of bob's wardrobe was ever told to frank, nor of frank's to bob.
+		foreach ([['frank', $bobs], ['bob', self::wardrobeId('frank')]] as [$user, $hidden]) {
+			$all = self::as($user)->get('/changes', ['limit' => 500]);
+			self::assertStringNotContainsString($hidden, $all->body);
+		}
+		self::assertStringNotContainsString($hat, $bob->get('/changes', ['limit' => 500])->body);
+	}
+}

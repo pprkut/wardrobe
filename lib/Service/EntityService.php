@@ -238,9 +238,11 @@ abstract class EntityService {
 				], ['id' => (int)$existing['id']]);
 			}
 			$this->refs->forget($this->table());
-			$this->changes->changed($wardrobe->id, $this->kind(), $uuid);
 			$row = $this->db->selectOne($this->table(), ['wardrobe_id' => $wardrobe->id, 'uuid' => $uuid]) ?? [];
 			$this->afterPut($row, $existing, $wardrobe, $input);
+			// After what belongs to the entity is stored: the log looks
+			// at it.
+			$this->changes->changed($wardrobe->id, $this->kind(), $uuid);
 			return [$this->present($row, $wardrobe), $existing === null];
 		});
 	}

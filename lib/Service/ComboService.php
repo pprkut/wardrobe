@@ -344,6 +344,9 @@ class ComboService extends EntityService {
 			foreach ($this->pending ?? [] as $member) {
 				$this->db->insert(Tables::COMBO_MEMBERS, $member + ['wardrobe_id' => $wardrobe->id, 'combo_id' => (int)$row['id']]);
 			}
+			if ($existing !== null) {
+				$this->comboMembers->comboChanged((int)$row['id']);
+			}
 		}
 		$this->forget();
 	}
