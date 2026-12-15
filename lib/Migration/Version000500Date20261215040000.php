@@ -95,7 +95,13 @@ class Version000500Date20261215040000 extends SimpleMigrationStep {
 		return $schema;
 	}
 
-	private function entity(\OCP\DB\Schema\ITable $table): void {
+	/**
+	 * No native type: the schema of Nextcloud 34 gives Doctrine's table,
+	 * the one of 35 the server's own interface.
+	 *
+	 * @param \OCP\DB\Schema\ITable $table
+	 */
+	private function entity($table): void {
 		$table->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true]);
 		$table->addColumn('wardrobe_id', Types::BIGINT, ['notnull' => true]);
 		$table->addColumn('uuid', Types::STRING, ['notnull' => true, 'length' => 36]);
