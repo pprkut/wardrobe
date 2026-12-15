@@ -14,3 +14,4 @@ one it replaces.
 | No. | Decision |
 |---|---|
 | [0001](0001-stack-and-layout.md) | The stack, the layout of the repository, and how the checks run |
+| [0002](0002-access-and-ids.md) | The access check, scopes that are not implemented, ids unique within a wardrobe, conditional writes |
