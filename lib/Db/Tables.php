@@ -27,6 +27,8 @@ final class Tables {
 	public const ITEM_STATES = 'wdr_item_states';
 	public const CONDITIONS = 'wdr_conditions';
 	public const PHOTOS = 'wdr_photos';
+	public const COMBOS = 'wdr_combos';
+	public const COMBO_MEMBERS = 'wdr_combo_members';
 
 	/**
 	 * The tables whose rows belong to one wardrobe, by their column
@@ -45,6 +47,8 @@ final class Tables {
 		self::ITEM_STATES,
 		self::CONDITIONS,
 		self::PHOTOS,
+		self::COMBOS,
+		self::COMBO_MEMBERS,
 	];
 
 	/**
@@ -57,6 +61,7 @@ final class Tables {
 	public const USED_BY = [
 		self::LAYERS => [
 			[self::CATEGORIES, 'default_layer_id'],
+			[self::COMBO_MEMBERS, 'layer_id'],
 		],
 		self::STORAGE_PLACES => [
 			[self::STORAGE_PLACES, 'parent_id'],
@@ -66,6 +71,7 @@ final class Tables {
 		self::CATEGORIES => [
 			[self::CATEGORIES, 'parent_id'],
 			[self::ITEMS, 'category_id'],
+			[self::COMBO_MEMBERS, 'category_id'],
 		],
 	];
 }

@@ -17,7 +17,7 @@ namespace OCA\Wardrobe\Tests\Support;
  */
 final class Server {
 	/** The users of the tests. More are made on demand. */
-	public const USERS = ['alice', 'bob', 'carol', 'dave', 'erin'];
+	public const USERS = ['alice', 'bob', 'carol', 'dave', 'erin', 'frank'];
 
 	private static ?self $instance = null;
 
