@@ -391,6 +391,652 @@ paths:
         "422":
           $ref: "#/components/responses/Invalid"
 
+  /layers:
+    get:
+      operationId: listLayers
+      summary: The layers this user may see
+      description: >
+        Of the user's own wardrobe first, then of the wardrobes shared
+        with them.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The layers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Layer"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+              example:
+                items:
+                  - {id: 1d0c6a52-4b53-4b8e-9f6e-2f1f1f6d9a01, wardrobe: 6f1c1f0e-3a55-4c39-9d0b-0f6f3f1f7a10, name: Main, position: 1, created_at: "2026-12-15T19:00:00.000Z", updated_at: "2026-12-15T19:00:00.000Z", etag: 5d41402abc4b2a76b9719d911017c592}
+                next_cursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /layers/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getLayer
+      summary: One of the layers
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The entity.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Layer"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putLayer
+      summary: Make or replace one of the layers
+      description: >
+        Made in the wardrobe the body names, or else in the user's own.
+        Needs the permission to edit that wardrobe.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LayerInput"
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Layer"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Layer"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deleteLayer
+      summary: Delete one of the layers
+      description: >
+        A layer that is in use (as the default layer of a category, in a combo, in a wear event) can't be deleted: the answer is 409 `in_use` with the number of uses.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/InUse"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+
+  /storage-places:
+    get:
+      operationId: listStoragePlaces
+      summary: The storage places this user may see
+      description: >
+        Of the user's own wardrobe first, then of the wardrobes shared
+        with them.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The storage places.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/StoragePlace"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+              example:
+                items:
+                  - {id: 8a2f2c11-6d1e-4d6b-b0c0-7b1a55d0e002, wardrobe: 6f1c1f0e-3a55-4c39-9d0b-0f6f3f1f7a10, name: Hall cupboard, parent: null, note: null, created_at: "2026-12-15T19:00:00.000Z", updated_at: "2026-12-15T19:00:00.000Z", etag: 5d41402abc4b2a76b9719d911017c592}
+                next_cursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /storage-places/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getStoragePlace
+      summary: One of the storage places
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The entity.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoragePlace"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putStoragePlace
+      summary: Make or replace one of the storage places
+      description: >
+        Made in the wardrobe the body names, or else in the user's own.
+        Needs the permission to edit that wardrobe.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StoragePlaceInput"
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoragePlace"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoragePlace"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deleteStoragePlace
+      summary: Delete one of the storage places
+      description: >
+        A storage place that items are in, or that has places below it, can't be deleted: the answer is 409 `in_use` with the number of uses.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/InUse"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+
+  /care-kinds:
+    get:
+      operationId: listCareKinds
+      summary: The kinds of care this user may see
+      description: >
+        Of the user's own wardrobe first, then of the wardrobes shared
+        with them.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The kinds of care.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CareKind"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+              example:
+                items:
+                  - {id: 4c7b9d20-0c0d-4f4b-8f5e-6a3d2b1c0e03, wardrobe: 6f1c1f0e-3a55-4c39-9d0b-0f6f3f1f7a10, name: Washed, resets_wear_counter: true, position: 0, created_at: "2026-12-15T19:00:00.000Z", updated_at: "2026-12-15T19:00:00.000Z", etag: 5d41402abc4b2a76b9719d911017c592}
+                next_cursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /care-kinds/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getCareKind
+      summary: One of the kinds of care
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The entity.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareKind"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putCareKind
+      summary: Make or replace one of the kinds of care
+      description: >
+        Made in the wardrobe the body names, or else in the user's own.
+        Needs the permission to edit that wardrobe.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareKindInput"
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareKind"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareKind"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deleteCareKind
+      summary: Delete one of the kinds of care
+      description: >
+        A kind of care that care events use can't be deleted: the answer is 409 `in_use` with the number of uses.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/InUse"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+
+  /categories:
+    get:
+      operationId: listCategories
+      summary: The categories this user may see
+      description: >
+        Of the user's own wardrobe first, then of the wardrobes shared
+        with them.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The categories.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Category"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+              example:
+                items:
+                  - {id: 2b9e5f0a-1c3d-4e5f-8a7b-9c0d1e2f3a04, wardrobe: 6f1c1f0e-3a55-4c39-9d0b-0f6f3f1f7a10, name: Tops, parent: 7e1d4c3b-2a19-4f08-b7c6-d5e4f3a2b105, position: 0, default_layer: 1d0c6a52-4b53-4b8e-9f6e-2f1f1f6d9a01, wears_before_care: 2, icon: tshirt-crew, body_zone: top, created_at: "2026-12-15T19:00:00.000Z", updated_at: "2026-12-15T19:00:00.000Z", etag: 5d41402abc4b2a76b9719d911017c592}
+                next_cursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /categories/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getCategory
+      summary: One of the categories
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The entity.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putCategory
+      summary: Make or replace one of the categories
+      description: >
+        Made in the wardrobe the body names, or else in the user's own.
+        Needs the permission to edit that wardrobe. A category can't be moved under itself or one of its descendants.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryInput"
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deleteCategory
+      summary: Delete one of the categories
+      description: >
+        A category that items use, or that has subcategories, can't be deleted: the answer is 409 `in_use` with the number of uses. Its attribute definitions are deleted with it.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/InUse"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+
+  /attributes:
+    get:
+      operationId: listAttributes
+      summary: The attribute definitions this user may see
+      description: >
+        Of the user's own wardrobe first, then of the wardrobes shared
+        with them.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - name: category
+          in: query
+          description: Only the definitions of this category.
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - name: inherited
+          in: query
+          description: With `category`, also the definitions of the categories above it, which its items have as well.
+          schema:
+            type: boolean
+            default: false
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The attribute definitions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Attribute"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+              example:
+                items:
+                  - {id: 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b06, wardrobe: 6f1c1f0e-3a55-4c39-9d0b-0f6f3f1f7a10, category: 7e1d4c3b-2a19-4f08-b7c6-d5e4f3a2b105, key: warmth, label: Warmth, type: choice, options: [{value: light, label: Light}, {value: warm, label: Warm}], unit: null, position: 3, created_at: "2026-12-15T19:00:00.000Z", updated_at: "2026-12-15T19:00:00.000Z", etag: 5d41402abc4b2a76b9719d911017c592}
+                next_cursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /attributes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getAttribute
+      summary: One of the attribute definitions
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The entity.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attribute"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putAttribute
+      summary: Make or replace one of the attribute definitions
+      description: >
+        Made in the wardrobe the body names, or else in the user's own.
+        Needs the permission to edit that wardrobe. The `key` and the `type` of a definition can't be changed.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttributeInput"
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attribute"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attribute"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deleteAttribute
+      summary: Delete one of the attribute definitions
+      description: >
+        The values that items hold for the definition are kept, and returned as `orphaned`.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/InUse"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+
 components:
   securitySchemes:
     appPassword:
@@ -406,6 +1052,21 @@ components:
       name: id
       in: path
       required: true
+      schema:
+        $ref: "#/components/schemas/Uuid"
+    WardrobeFilter:
+      name: wardrobe
+      in: query
+      description: Only what is in this wardrobe.
+      schema:
+        $ref: "#/components/schemas/Uuid"
+    WardrobeOfId:
+      name: wardrobe
+      in: query
+      description: >
+        The wardrobe the entity is in. Only needed if more than one
+        wardrobe this user may see has an entity of this id; without it
+        the user's own wardrobe wins.
       schema:
         $ref: "#/components/schemas/Uuid"
     Limit:
@@ -512,6 +1173,17 @@ components:
           example:
             code: grant_exists
             message: There is a grant for this grantee and scope already.
+    InUse:
+      description: >
+        What was to be deleted is in use. `count` says by how many things.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: in_use
+            message: This layer is in use and can't be deleted.
+            count: 3
     PreconditionFailed:
       description: >
         `If-Match` or `If-None-Match` didn't hold (`etag_mismatch`):
@@ -587,6 +1259,368 @@ components:
       description: >
         Made by whoever creates the entity, in lower case. Unique within
         the entity's wardrobe.
+
+    Layer:
+      type: object
+      description: A level of an outfit. Layers are ordered by `position` from the body outwards.
+      required: [id, wardrobe, name, position, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        position:
+          type: integer
+          minimum: 0
+          description: Where it stands among the others. A new one goes after the last by default.
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    LayerInput:
+      type: object
+      description: >
+        What a client sends to make or replace the entity. Members that
+        are left out are null or their default. Other members, like those
+        of the entity as it was read, are ignored.
+      required: [name]
+      additionalProperties: true
+      properties:
+        wardrobe:
+          description: The wardrobe to make the entity in. Without it, where an entity of this id is, or else the user's own.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        position:
+          type: integer
+          minimum: 0
+          description: Where it stands among the others. A new one goes after the last by default.
+
+    StoragePlace:
+      type: object
+      description: Where things are kept.
+      required: [id, wardrobe, name, parent, note, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        parent:
+          description: The place this one is in.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        note:
+          type: [string, "null"]
+          maxLength: 10000
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    StoragePlaceInput:
+      type: object
+      description: >
+        What a client sends to make or replace the entity. Members that
+        are left out are null or their default. Other members, like those
+        of the entity as it was read, are ignored.
+      required: [name]
+      additionalProperties: true
+      properties:
+        wardrobe:
+          description: The wardrobe to make the entity in. Without it, where an entity of this id is, or else the user's own.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        parent:
+          description: The place this one is in.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        note:
+          type: [string, "null"]
+          maxLength: 10000
+
+    CareKind:
+      type: object
+      description: A kind of care.
+      required: [id, wardrobe, name, resets_wear_counter, position, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        resets_wear_counter:
+          type: boolean
+          default: false
+          description: Whether care of this kind sets the count of wears since the last care back to zero.
+        position:
+          type: integer
+          minimum: 0
+          description: Where it stands among the others. A new one goes after the last by default.
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    CareKindInput:
+      type: object
+      description: >
+        What a client sends to make or replace the entity. Members that
+        are left out are null or their default. Other members, like those
+        of the entity as it was read, are ignored.
+      required: [name]
+      additionalProperties: true
+      properties:
+        wardrobe:
+          description: The wardrobe to make the entity in. Without it, where an entity of this id is, or else the user's own.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        resets_wear_counter:
+          type: boolean
+          default: false
+          description: Whether care of this kind sets the count of wears since the last care back to zero.
+        position:
+          type: integer
+          minimum: 0
+          description: Where it stands among the others. A new one goes after the last by default.
+
+    Category:
+      type: object
+      description: A node of the tree of categories.
+      required: [id, wardrobe, name, parent, position, default_layer, wears_before_care, icon, body_zone, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        parent:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        position:
+          type: integer
+          minimum: 0
+          description: Where it stands among the others. A new one goes after the last by default.
+        default_layer:
+          description: The layer an item of this category goes into in a combo.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        wears_before_care:
+          type: [integer, "null"]
+          minimum: 1
+          description: After this many wears since the last care, an item of this category has `care_due`.
+        icon:
+          type: [string, "null"]
+          maxLength: 64
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          description: A name from the icon set the UI ships.
+        body_zone:
+          type: [string, "null"]
+          enum: [head, top, bottom, feet, whole, hand, other, null]
+          description: Where on the body things of this category are worn. The picture of an outfit arranges by it.
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    CategoryInput:
+      type: object
+      description: >
+        What a client sends to make or replace the entity. Members that
+        are left out are null or their default. Other members, like those
+        of the entity as it was read, are ignored.
+      required: [name]
+      additionalProperties: true
+      properties:
+        wardrobe:
+          description: The wardrobe to make the entity in. Without it, where an entity of this id is, or else the user's own.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        parent:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        position:
+          type: integer
+          minimum: 0
+          description: Where it stands among the others. A new one goes after the last by default.
+        default_layer:
+          description: The layer an item of this category goes into in a combo.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        wears_before_care:
+          type: [integer, "null"]
+          minimum: 1
+          description: After this many wears since the last care, an item of this category has `care_due`.
+        icon:
+          type: [string, "null"]
+          maxLength: 64
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          description: A name from the icon set the UI ships.
+        body_zone:
+          type: [string, "null"]
+          enum: [head, top, bottom, feet, whole, hand, other, null]
+          description: Where on the body things of this category are worn. The picture of an outfit arranges by it.
+
+    Attribute:
+      type: object
+      description: A field that a category defines for its items and those of its subcategories.
+      required: [id, wardrobe, category, key, label, type, options, unit, position, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        category:
+          $ref: "#/components/schemas/Uuid"
+        key:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{0,63}$"
+          description: Stable and unique within the wardrobe. The values of items are stored by it. Can't be changed.
+        label:
+          type: string
+          minLength: 1
+          maxLength: 255
+        type:
+          $ref: "#/components/schemas/AttributeType"
+        options:
+          description: For `choice` and `choices`, what can be chosen; null otherwise.
+          oneOf:
+            - type: array
+              minItems: 1
+              items:
+                type: object
+                required: [value, label]
+                properties:
+                  value:
+                    type: string
+                    pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+                    description: What items store. Changing it orphans the values.
+                  label:
+                    type: string
+                    minLength: 1
+                    maxLength: 255
+            - type: "null"
+        unit:
+          type: [string, "null"]
+          description: For `measurement`, one of mm, cm, m, in, g, kg, oz, lb. For `number`, any short text or null. Null otherwise.
+        position:
+          type: integer
+          minimum: 0
+          description: Where it stands among the others. A new one goes after the last by default.
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    AttributeInput:
+      type: object
+      description: >
+        What a client sends to make or replace the entity. Members that
+        are left out are null or their default. Other members, like those
+        of the entity as it was read, are ignored.
+      required: [category, key, label, type]
+      additionalProperties: true
+      properties:
+        wardrobe:
+          description: The wardrobe to make the entity in. Without it, where an entity of this id is, or else the user's own.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        category:
+          $ref: "#/components/schemas/Uuid"
+        key:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{0,63}$"
+          description: Stable and unique within the wardrobe. The values of items are stored by it. Can't be changed.
+        label:
+          type: string
+          minLength: 1
+          maxLength: 255
+        type:
+          $ref: "#/components/schemas/AttributeType"
+        options:
+          description: For `choice` and `choices`, what can be chosen; null otherwise.
+          oneOf:
+            - type: array
+              minItems: 1
+              items:
+                type: object
+                required: [value, label]
+                properties:
+                  value:
+                    type: string
+                    pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+                    description: What items store. Changing it orphans the values.
+                  label:
+                    type: string
+                    minLength: 1
+                    maxLength: 255
+            - type: "null"
+        unit:
+          type: [string, "null"]
+          description: For `measurement`, one of mm, cm, m, in, g, kg, oz, lb. For `number`, any short text or null. Null otherwise.
+        position:
+          type: integer
+          minimum: 0
+          description: Where it stands among the others. A new one goes after the last by default.
+
+    AttributeType:
+      type: string
+      enum: [text, number, boolean, date, choice, choices, measurement]
+      description: >
+        What a value is: `text` a string, `number` a number, `boolean`
+        true or false, `date` a calendar date, `choice` the value of one
+        option, `choices` a list of values of options, `measurement` a
+        number in the definition's unit. Can't be changed.
 
     Timestamp:
       type: string

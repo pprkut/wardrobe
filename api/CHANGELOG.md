@@ -10,6 +10,19 @@ Within `v1`, changes only add.
 
 ## Unreleased
 
+- The user-defined lists: `/layers`, `/storage-places`, `/care-kinds`,
+  `/categories` and `/attributes`, each with `GET` (list), and `GET`,
+  `PUT` and `DELETE` by id. An entity carries its `wardrobe`; a body may
+  name the `wardrobe` to make it in, a list can be narrowed with
+  `?wardrobe=`, and a by-id request can say which one it means the same
+  way.
+- `PUT` replaces: members that are left out are null or their default
+  (but `position`, which stays). Members a body has beyond those of the
+  input are ignored, so an entity can be sent back as it was read.
+- Deleting what is in use is 409 `in_use` with `count`.
+- A new wardrobe starts with layers, kinds of care, categories and
+  attribute definitions, in the language of its owner. They are ordinary
+  entities.
 - Wardrobes: `GET /wardrobe` (made on first use), `DELETE /wardrobe`,
   `GET /wardrobes`, `GET /wardrobes/{id}`.
 - Grants: `/grants` and `/grants/{id}` for the owner; `/received-grants`
