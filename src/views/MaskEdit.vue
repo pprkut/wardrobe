@@ -1,0 +1,342 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
+<template>
+	<div class="wdr-page">
+		<h2>{{ t('wardrobe', 'Cut out the photo') }}</h2>
+		<p v-if="photo === null" role="status" :class="{ 'wdr-error': task.error.value !== '' }">
+			{{ task.error.value !== '' ? task.error.value : t('wardrobe', 'Loading …') }}
+		</p>
+		<template v-else>
+			<p class="wdr-hint">
+				{{ t('wardrobe', 'Paint over what should not be in the picture. What is hidden is shown faintly here, and is not in the cut-out. With the keyboard: move the brush with the arrow keys and paint with the space bar.') }}
+			</p>
+			<div class="wdr-row">
+				<fieldset class="wdr-group">
+					<legend>{{ t('wardrobe', 'The brush') }}</legend>
+					<label class="wdr-check">
+						<input
+							v-model="mode"
+							type="radio"
+							name="wdr-mask-mode"
+							value="hide">
+						{{ t('wardrobe', 'Hides') }}
+					</label>
+					<label class="wdr-check">
+						<input
+							v-model="mode"
+							type="radio"
+							name="wdr-mask-mode"
+							value="show">
+						{{ t('wardrobe', 'Brings back') }}
+					</label>
+				</fieldset>
+				<div class="wdr-field">
+					<label for="wdr-mask-size">{{ t('wardrobe', 'Size of the brush') }}</label>
+					<input
+						id="wdr-mask-size"
+						v-model.number="size"
+						type="range"
+						min="1"
+						max="30">
+				</div>
+			</div>
+			<div class="wdr-row">
+				<NcButton :disabled="count === 0" @click="undo">
+					{{ t('wardrobe', 'Undo') }}
+				</NcButton>
+				<NcButton :disabled="undone === 0" @click="redo">
+					{{ t('wardrobe', 'Redo') }}
+				</NcButton>
+				<NcButton @click="everything('hide')">
+					{{ t('wardrobe', 'Hide everything') }}
+				</NcButton>
+				<NcButton @click="everything('show')">
+					{{ t('wardrobe', 'Show everything') }}
+				</NcButton>
+			</div>
+			<canvas
+				ref="canvas"
+				class="wdr-mask"
+				tabindex="0"
+				role="img"
+				:aria-label="t('wardrobe', 'The photo; what is hidden is faint. Brush at {x} % from the left, {y} % from the top.', { x: Math.round(cursor[0] * 100), y: Math.round(cursor[1] * 100) })"
+				@pointerdown="down"
+				@pointermove="moved"
+				@pointerup="up"
+				@pointercancel="up"
+				@keydown="key" />
+			<p role="status" aria-live="polite" :class="{ 'wdr-error': task.error.value !== '' }">
+				{{ task.error.value !== '' ? task.error.value : (task.busy.value ? t('wardrobe', 'Working …') : '') }}
+			</p>
+			<div class="wdr-row">
+				<NcButton variant="primary" :disabled="task.busy.value" @click="save">
+					{{ t('wardrobe', 'Save the cut-out') }}
+				</NcButton>
+				<NcButton v-if="photo.has_mask" :disabled="task.busy.value" @click="removeMask">
+					{{ t('wardrobe', 'Show the photo as it is') }}
+				</NcButton>
+				<NcButton :to="back">
+					{{ t('wardrobe', 'Cancel') }}
+				</NcButton>
+			</div>
+		</template>
+	</div>
+</template>
+
+<script setup lang="ts">
+import type { Photo } from '../api/types.ts'
+import type { Stroke } from '../outfit/mask.ts'
+
+import { t } from '@nextcloud/l10n'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import { Drawing, maskToKept, paintKept, renderMask } from '../outfit/mask.ts'
+import { useStore } from '../store.ts'
+import { useTask } from '../task.ts'
+
+const props = defineProps<{ wardrobe: string, id: string }>()
+
+const store = useStore()
+const router = useRouter()
+const task = useTask()
+const photo = ref<Photo | null>(null)
+const canvas = ref<HTMLCanvasElement | null>(null)
+const mode = ref<Stroke['mode']>('hide')
+/** The diameter of the brush, in hundredths of the width. */
+const size = ref(8)
+/** Where the keyboard's brush is. */
+const cursor = ref<[number, number]>([0.5, 0.5])
+const count = ref(0)
+const undone = ref(0)
+
+const drawing = new Drawing()
+let image: HTMLImageElement | null = null
+/** What the stored mask keeps, in the form the painting works with. */
+let base: HTMLCanvasElement | null = null
+let current: Stroke | null = null
+const kept = document.createElement('canvas')
+const cut = document.createElement('canvas')
+
+const back = computed(() => (photo.value === null ? { name: 'items' } : { name: 'item', params: { wardrobe: props.wardrobe, id: photo.value.item } }))
+
+/**
+ * @param source the address of an image
+ */
+function fetchImage(source: string): Promise<HTMLImageElement | null> {
+	return new Promise((resolve) => {
+		const element = new Image()
+		element.onload = () => resolve(element)
+		element.onerror = () => resolve(null)
+		element.src = source
+	})
+}
+
+/**
+ * Draws the photo with what is hidden faint, and the keyboard's brush.
+ */
+function redraw(): void {
+	const view = canvas.value?.getContext('2d') ?? null
+	const surface = kept.getContext('2d')
+	const cutting = cut.getContext('2d')
+	if (canvas.value === null || view === null || surface === null || cutting === null || image === null) {
+		count.value = drawing.strokes.length
+		undone.value = drawing.undone.length
+		return
+	}
+	const { width, height } = canvas.value
+	paintKept(surface, width, height, base, drawing.strokes)
+	cutting.globalCompositeOperation = 'source-over'
+	cutting.clearRect(0, 0, width, height)
+	cutting.drawImage(kept, 0, 0)
+	cutting.globalCompositeOperation = 'source-in'
+	cutting.drawImage(image, 0, 0, width, height)
+	view.clearRect(0, 0, width, height)
+	view.globalAlpha = 0.25
+	view.drawImage(image, 0, 0, width, height)
+	view.globalAlpha = 1
+	view.drawImage(cut, 0, 0)
+	if (document.activeElement === canvas.value) {
+		view.beginPath()
+		view.arc(cursor.value[0] * width, cursor.value[1] * height, Math.max(2, size.value / 100 * width / 2), 0, 2 * Math.PI)
+		view.lineWidth = 2
+		view.strokeStyle = '#000'
+		view.setLineDash([4, 4])
+		view.stroke()
+		view.strokeStyle = '#fff'
+		view.lineDashOffset = 4
+		view.stroke()
+		view.setLineDash([])
+		view.lineDashOffset = 0
+	}
+	count.value = drawing.strokes.length
+	undone.value = drawing.undone.length
+}
+
+/**
+ * Where on the photo a pointer is.
+ *
+ * @param event the pointer's event
+ */
+function at(event: PointerEvent): [number, number] {
+	const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+	return box.width === 0 ? [0.5, 0.5] : [(event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height]
+}
+
+/**
+ * @param event the pointer going down
+ */
+function down(event: PointerEvent): void {
+	current = { mode: mode.value, size: size.value / 100, points: [at(event)] }
+	drawing.add(current)
+	;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
+	redraw()
+}
+
+/**
+ * @param event the pointer moving
+ */
+function moved(event: PointerEvent): void {
+	if (current !== null) {
+		current.points.push(at(event))
+		redraw()
+	}
+}
+
+/**
+ * The stroke is done.
+ */
+function up(): void {
+	current = null
+}
+
+/**
+ * The brush for a keyboard: the arrows move it, the space bar paints.
+ *
+ * @param event the key
+ */
+function key(event: KeyboardEvent): void {
+	const step = event.shiftKey ? 0.1 : 0.02
+	const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
+	const move = moves[event.key]
+	if (move !== undefined) {
+		cursor.value = [Math.min(1, Math.max(0, cursor.value[0] + move[0])), Math.min(1, Math.max(0, cursor.value[1] + move[1]))]
+	} else if (event.key === ' ' || event.key === 'Enter') {
+		drawing.add({ mode: mode.value, size: size.value / 100, points: [[...cursor.value]] })
+	} else {
+		return
+	}
+	event.preventDefault()
+	redraw()
+}
+
+/**
+ * Takes the last stroke back.
+ */
+function undo(): void {
+	drawing.undo()
+	redraw()
+}
+
+/**
+ * Brings back the stroke that was taken back last.
+ */
+function redo(): void {
+	drawing.redo()
+	redraw()
+}
+
+/**
+ * @param what whether the whole photo is hidden or shown
+ */
+function everything(what: Stroke['mode']): void {
+	drawing.add({ mode: what, size: 0, points: [], everything: true })
+	redraw()
+}
+
+/**
+ * Sends the mask in the photo's size and goes back to the item.
+ */
+async function save(): Promise<void> {
+	const stored = photo.value
+	if (stored === null || stored.width === null || stored.height === null) {
+		return
+	}
+	const { width, height } = stored
+	let mask: Blob
+	try {
+		mask = await renderMask(width, height, base, drawing.strokes)
+	} catch (error) {
+		task.error.value = error instanceof Error ? error.message : String(error)
+		return
+	}
+	if (await task.run(async () => {
+		await store.api.upload<Photo>(`/photos/${stored.id}/mask`, mask, { wardrobe: stored.wardrobe })
+	})) {
+		await router.push(back.value)
+	}
+}
+
+/**
+ * Removes the mask, so that the photo is shown as it was taken.
+ */
+async function removeMask(): Promise<void> {
+	const stored = photo.value
+	if (stored !== null && await task.run(() => store.api.remove(`/photos/${stored.id}/mask`, stored))) {
+		await router.push(back.value)
+	}
+}
+
+onMounted(() => task.run(async () => {
+	const loaded = await store.api.get<Photo>(`/photos/${props.id}`, { wardrobe: props.wardrobe })
+	const [original, mask] = await Promise.all([
+		fetchImage(store.api.image(loaded, 1024, 'original')),
+		loaded.has_mask ? fetchImage(store.api.image(loaded, 1024, 'mask')) : null,
+	])
+	photo.value = loaded
+	await nextTick()
+	if (canvas.value === null || original === null) {
+		return
+	}
+	image = original
+	const width = canvas.value.width = kept.width = cut.width = original.naturalWidth
+	const height = canvas.value.height = kept.height = cut.height = original.naturalHeight
+	if (mask !== null) {
+		base = document.createElement('canvas')
+		base.width = width
+		base.height = height
+		const surface = base.getContext('2d')
+		if (surface !== null) {
+			surface.drawImage(mask, 0, 0, width, height)
+			const pixels = surface.getImageData(0, 0, width, height)
+			maskToKept(pixels.data)
+			surface.putImageData(pixels, 0, 0)
+		}
+	}
+	canvas.value.addEventListener('focus', redraw)
+	canvas.value.addEventListener('blur', redraw)
+	redraw()
+}))
+</script>
+
+<style scoped>
+.wdr-mask {
+	display: block;
+	max-width: min(100%, 640px);
+	max-height: 70vh;
+	border: 1px solid var(--color-border-maxcontrast);
+	border-radius: var(--border-radius-large);
+	/* A pattern behind the photo, so that what is hidden is seen as such. */
+	background: repeating-conic-gradient(var(--color-background-dark) 0% 25%, var(--color-main-background) 0% 50%) 50% / 20px 20px;
+	touch-action: none;
+	cursor: crosshair;
+}
+
+.wdr-mask:focus-visible {
+	outline: 2px solid var(--color-primary-element);
+	outline-offset: 2px;
+}
+</style>

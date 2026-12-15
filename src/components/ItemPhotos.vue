@@ -39,6 +39,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						</select>
 					</div>
 					<div class="wdr-row">
+						<NcButton
+							v-if="photo.has_original && !photo.missing"
+							:to="{ name: 'photo-mask', params: { wardrobe: photo.wardrobe, id: photo.id } }"
+							:aria-label="t('wardrobe', 'Cut out photo {number}', { number: index + 1 })">
+							{{ t('wardrobe', 'Cut out') }}
+						</NcButton>
 						<NcButton :disabled="index === 0 || task.busy.value" :aria-label="t('wardrobe', 'Move photo {number} forward', { number: index + 1 })" @click="move(index, -1)">
 							{{ t('wardrobe', 'Forward') }}
 						</NcButton>
