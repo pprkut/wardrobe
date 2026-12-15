@@ -1,0 +1,130 @@
+# SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# The contract between the Wardrobe server and its clients. This file is
+# the source of truth: it is changed before or with the code, the API
+# tests check every response against it, and the Android repository keeps
+# a pinned copy. See docs/spec.md §10 and api/CHANGELOG.md.
+#
+# This is the skeleton. Each API milestone adds its paths and schemas.
+
+openapi: 3.1.0
+info:
+  title: Wardrobe
+  version: 1.0.0-dev
+  license:
+    name: AGPL-3.0-or-later
+    identifier: AGPL-3.0-or-later
+  description: >
+    An inventory of clothes and other personal items, outfits and a record
+    of wearing and care, as a Nextcloud app. Within v1, changes only add;
+    clients ignore fields they don't know.
+
+servers:
+  - url: "{nextcloud}/apps/wardrobe/api/v1"
+    variables:
+      nextcloud:
+        default: https://cloud.example.org
+        description: The address of the Nextcloud instance.
+
+security:
+  - appPassword: []
+
+paths:
+  /capabilities:
+    get:
+      operationId: getCapabilities
+      summary: What this server supports
+      description: >
+        The first request of a client. Says which version of the contract
+        the server implements and which optional parts are available.
+      responses:
+        "200":
+          description: The server's capabilities.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Capabilities"
+              example:
+                api_version: "1.0.0"
+                app_version: "0.1.0"
+                prettifier:
+                  available: false
+                grant_scopes: [wardrobe]
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+
+components:
+  securitySchemes:
+    appPassword:
+      type: http
+      scheme: basic
+      description: >
+        A Nextcloud user name and an app password. The web UI uses the
+        Nextcloud session instead.
+
+  responses:
+    Unauthorised:
+      description: No valid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: >
+        The thing doesn't exist, or this user may not see it. The two are
+        never told apart.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Capabilities:
+      type: object
+      required: [api_version, app_version, prettifier, grant_scopes]
+      properties:
+        api_version:
+          type: string
+          description: The version of this contract the server implements.
+        app_version:
+          type: string
+        prettifier:
+          type: object
+          required: [available]
+          properties:
+            available:
+              type: boolean
+              description: Whether an administrator has configured it.
+            attempts_left:
+              type: integer
+              minimum: 0
+              description: This user's remaining attempts this month.
+        grant_scopes:
+          type: array
+          description: The scopes of grants this server implements.
+          items:
+            type: string
+            enum: [wardrobe, category, item]
+
+    Uuid:
+      type: string
+      format: uuid
+      description: Made by whoever creates the entity.
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Stable, for programs.
+          examples: [not_found, validation_failed, scope_not_implemented]
+        message:
+          type: string
+          description: For people. Never contains the content of an item.
+        fields:
+          type: object
+          description: For validation errors, the message per field.
+          additionalProperties:
+            type: string
