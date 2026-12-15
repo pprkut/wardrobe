@@ -16,3 +16,4 @@ one it replaces.
 | [0001](0001-stack-and-layout.md) | The stack, the layout of the repository, and how the checks run |
 | [0002](0002-access-and-ids.md) | The access check, scopes that are not implemented, ids unique within a wardrobe, conditional writes |
 | [0003](0003-lists-and-seed.md) | The user-defined lists: one service for five kinds, what "in use" means, options, body zones, units, and the seed |
+| [0004](0004-items-and-photos.md) | Items and photos: orphaned values, the list in PHP, photos as record and files, the mask's orientation, the cut-out, `missing` |
