@@ -10,6 +10,10 @@ Within `v1`, changes only add.
 
 ## Unreleased
 
+- `/changes`: the change feed, with `cursor`, `has_more` and `reset`.
+- `GET /export` and `POST /import` for an archive of one's own wardrobe
+  (`docs/export-format.md`).
+- A combo's `etag` changes when a combo nested in it changes.
 - Wear events: `/wear-events` and `/wear-events/{id}`, with the `items`
   that were worn and their layers, a `status` (`planned` or `worn`) and
   the `outfit` they started from. An event is shown per item: a user who
