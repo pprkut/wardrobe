@@ -10,10 +10,11 @@ the work. A new session starts here.
 
 ## State
 
-Milestones 0 and 1 are done: the scaffold with its checks, and wardrobes
-and grants with the access service and the harness of the wall tests.
+Milestones 0 to 2 are done: the scaffold with its checks, wardrobes and
+grants with the access service and the harness of the wall tests, and the
+user-defined lists with the seed.
 
-Next: milestone 2, `m02-categories`.
+Next: milestone 3, `m03-items-photos`.
 
 ## Needs the maintainer
 
@@ -141,3 +142,59 @@ Measured:
   change of a group's members goes through `occ`, about 0.3 s each).
 - The wall tests fail when the access check is broken on purpose
   (every grant applied to every user: 4 of 7 fail).
+
+### 2. Categories and the other lists — `m02-categories`
+
+Built:
+
+- Migrations for layers, storage places, kinds of care, categories and
+  attribute definitions.
+- `EntityService` and `EntityController`: what the five have in common
+  (list, read, `PUT`, delete, the wardrobe they are in, conditional
+  writes, the log of changes), each with its own validation. `Input`
+  collects every mistake of a body by its member.
+- Validation: cycles in the trees of categories and storage places,
+  references that must be in the same wardrobe, deleting what is in use
+  (409 `in_use` with `count`), the types of attributes with their options
+  and units, the key and type of a definition that can't change.
+- `AttributeTypes::checkValue`, which milestone 3 validates the values
+  of items with.
+- The seed (`lib/Seed`): layers, kinds of care, a tree of categories and
+  attribute definitions, given to a wardrobe in the transaction that
+  makes it, in the language of its owner.
+- The wall tests cover the five kinds: seeded and made, by id with and
+  without `?wardrobe=`, writes that name the wardrobe or refer to
+  something in it, lists narrowed to it.
+- `scripts/api-tests.sh` disables and enables the app before a run, so
+  that new migrations are applied to a server that is already installed.
+
+Decided (where the specification was silent), see
+[decision 0003](decisions/0003-lists-and-seed.md):
+
+- A category with subcategories and a storage place with places below it
+  are in use too, and can't be deleted.
+- Deleting a category deletes its attribute definitions.
+- Options of a choice are `{value, label}`; items store the value.
+- A category has a `body_zone` (optional), so that the picture of an
+  outfit can arrange items without the code naming a category.
+- A measurement has one of a fixed list of units; values are not
+  converted.
+- `PUT` replaces: a member that is left out is null or its default,
+  except `position`, which stays.
+- The seed is PHP, so that it is translated with the app.
+
+Left out, and why:
+
+- Counting items in "in use": the items come with milestone 3, which
+  adds their columns to `Tables::USED_BY`.
+- Orphaned values: they are a matter of items (milestone 3).
+- Reordering several entities in one request: a client sends the ones
+  whose position changed.
+
+Measured:
+
+- 98 API tests in 70 s (50 in 23 s before): every test starts with new
+  wardrobes, and making one now writes about 50 rows of seed and as many
+  of the log of changes.
+- The wall tests fail when the lists are read without their wardrobe on
+  purpose: 8 of 8.
