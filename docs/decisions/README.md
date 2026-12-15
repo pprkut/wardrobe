@@ -20,3 +20,4 @@ one it replaces.
 | [0005](0005-combos.md) | Combos: members, layers, what exists for whom across wardrobes, and what happens when an item goes |
 | [0006](0006-wearing-and-care.md) | Wear events shown per item, who may log a wear, what counts since the last care, care events, and moving an item |
 | [0007](0007-feed-and-export.md) | The change feed: positions under a lock, a cursor that follows only what a user is told, `reset`, who is told that a hidden thing is gone; the export format and what an import does |
+| [0008](0008-web-ui.md) | The web UI: addresses after the `#`, plain form controls, one store, the API behind a transport with a fake, changes in bulk, photos in image elements |

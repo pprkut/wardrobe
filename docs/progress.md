@@ -10,19 +10,31 @@ the work. A new session starts here.
 
 ## State
 
-Milestones 0 to 6 are done: the scaffold with its checks, wardrobes and
+Milestones 0 to 7 are done: the scaffold with its checks, wardrobes and
 grants with the access service and the harness of the wall tests, the
 user-defined lists with the seed, items with their conditions and
 photos, combos, wear and care events with what is counted from them,
-and the change feed with export and import. The contract as it is after
-milestone 6 is tagged `contract-1`.
+the change feed with export and import, and the web UI for items and
+the lists.
 
-Next: milestone 7, `m07-web-items`.
+Next: milestone 8, `m08-web-outfits`.
 
 ## Needs the maintainer
 
 Things only the maintainer can do or give. Work goes on without them.
 
+- The tag `contract-1` on the last commit of `m06-sync-export`
+  (`2002873`): this session may push branches, but its push of a tag was
+  refused. On a checkout with the branch:
+  `git tag -a contract-1 20028738d161e4d3f272fca25fc696caf19eae77 -m "The contract after milestone 6" && git push origin contract-1`
+- A look at the web UI: `just serve` builds it, starts the installed
+  server and prints an address and a user to log in as. To look for:
+  whether the item grid, the item page, the item form and the lists
+  look and behave like the rest of Nextcloud, in light and dark, and
+  whether the forms (plain selects and inputs with Nextcloud's styles,
+  decision 0008) are acceptable or should become Nextcloud's own select
+  and date components. `just web-smoke` walks through the same views in
+  a headless browser and leaves screenshots in `build/screenshots/`.
 - A provider and a key for a trial of the prettifier (milestone 9).
 
 ## Milestones
@@ -481,3 +493,73 @@ Fixes to earlier milestones:
   for the schema's table, which 34 gives as Doctrine's). Fixed on
   `m05-wear-care`, whose pull request was still a draft, and merged
   into this branch.
+
+### 7. Web: items and lists — `m07-web-items`
+
+Built:
+
+- The web UI as a Vue app in Nextcloud's page: a navigation, and views
+  for the items, an item, the item form, the categories with their
+  attributes, and the layers, storage places and kinds of care.
+- Items: a grid of pictures and a table, with the filters of the API
+  (search, category, state, storage place, tag, colour, brand, open
+  remarks, due for care) and its orders; selection of several for a
+  change of state, storage place or tag, or to delete them.
+- The item page: photos (upload, order, role, the remark a photo of
+  damage belongs to), every field with a value, remarks (add, change,
+  resolve, delete), and the history of states, wears, care and outfits.
+- The item form: every field of §5 and, by type, the attributes the
+  category and those above it define; orphaned values can be removed.
+- The lists: the tree of categories with every field of §4 and the
+  definitions of attributes with options and units; layers, storage
+  places and kinds of care.
+- `src/api`: the API behind a transport, with one over HTTP and an
+  in-memory fake for the tests of the views (`src/testing/`).
+- `just web-smoke` and `just serve` (`scripts/web-smoke.sh`).
+- The files of a photo are served without the request token, so that
+  an image element can load them (tested, with the wall).
+
+Decided (where the specification was silent), see
+[decision 0008](decisions/0008-web-ui.md):
+
+- The address of a view is after the `#`; the server knows one page.
+- Form controls are HTML's own with Nextcloud's styles, each with a
+  label; Nextcloud's components for the page, navigation, buttons,
+  notes and empty states.
+- No state library: one store for the lists, views read what they show.
+- A change in bulk is one request per item, each for the version that
+  was shown; it stops at the first failure and says how far it got.
+- A write names the version it changes; a conflict is said, never
+  overwritten.
+
+Left out, and why:
+
+- Icons: a category's `icon` is entered as a name and not drawn. An
+  icon set with all names is some megabytes; which names the app ships
+  is decided with the outfit views (milestone 8).
+- The filter by an attribute's value (`attr[key]`): the API has it, the
+  view doesn't yet.
+- Moving an item to another wardrobe, and marking what is shared:
+  milestone 11, with the sharing view.
+- Logging a wear or a care from the item page: milestones 8 and 10,
+  with the outfit and calendar views. The page shows the history.
+- `web-smoke` in CI: it needs a browser there; it runs locally and is
+  not part of `just check`.
+
+Measured:
+
+- 25 tests of the views against the fake API, among them one per view
+  that every control has a label, every button a name and every image
+  an alternative.
+- `just web-smoke` in a headless Chromium against Nextcloud 35 on
+  SQLite: an item made with the form, a photo uploaded and shown, a
+  remark added, every view opened, without an error of the page or the
+  API. I looked at its screenshots: the views are laid out and
+  readable; whether they look right is the maintainer's to say.
+- The built app: 452 kB of JavaScript (148 kB gzipped), 43 kB of CSS.
+
+Open:
+
+- Keyboard use was checked by construction (links, buttons, labelled
+  controls, no handler on anything else), not by walking through the
+  views with a screen reader.

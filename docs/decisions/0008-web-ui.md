@@ -1,0 +1,87 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
+# 0008. How the web UI is built
+
+Milestone 7, December 2026.
+
+## Context
+
+`docs/spec.md` §12 asks for a web UI built with Nextcloud's own
+components that uses the same API as every other client, and the
+milestone for views that are tested with a fake API and usable with a
+keyboard and a screen reader. Decision 0001 chose Vue 3, TypeScript and
+Vite. Open was how the app is put together.
+
+## Decisions
+
+### The address of a view is after the `#`
+
+`vue-router` with hash history: `…/apps/wardrobe/#/items/<wardrobe>/<id>`.
+The server keeps one page and one route, and a reload or a bookmark
+works without the server knowing the views. History in the path would
+need a catch-all route and nothing would be gained.
+
+### The API behind a transport, and a fake for the tests
+
+`src/api/api.ts` is what views call: lists, entities, writes. Below it
+is a `Transport` with two implementations: `HttpTransport`
+(`@nextcloud/axios`, which adds the request token) and
+`testing/FakeServer.ts`, which keeps everything in memory and answers
+as the server would, as far as the UI depends on it. The fake doesn't
+repeat the server's rules: an error is what a test tells it to answer.
+What keeps the fake honest is `just web-smoke`, which runs the built app
+against the real server.
+
+### Every write names the version it changes
+
+A view sends `If-Match` with the `etag` it read, or `If-None-Match: *`
+for something new. A conflict is told to the user; nothing is
+overwritten or merged silently.
+
+### One store for the lists, no state library
+
+The wardrobes and the user-defined lists are needed by every view and
+change rarely: a reactive `Store` loads them once and again after a
+view changed one. Everything else a view reads when it is shown. Pinia
+would add a dependency for one object.
+
+### Nextcloud's components for the page, HTML's controls for the forms
+
+The page, the navigation, buttons, notes, empty and loading states are
+`@nextcloud/vue`. Inputs, selects, checkboxes and dates are HTML's own,
+which Nextcloud's stylesheet styles, each with a `<label>`, errors next
+to the field and `aria-invalid`. The reasons: a native select and date
+input are fully usable with keyboard and screen reader without more
+work, they can be tested without knowing a component's inside, and the
+forms here are long and plain. It is the part most likely to be changed
+after the maintainer has looked at it; the forms are written so that a
+control can be swapped without touching the logic.
+
+A test per view asserts that every control has a label, every button
+and link a name, every image an alternative, and that no id is used
+twice.
+
+### A change in bulk is one request per item
+
+The API has no bulk write, and doesn't need one: each selected item is
+written as the version that was shown. The first failure stops the run,
+the view says how many were changed, and the list is read again.
+
+### Photos are shown by image elements
+
+An image element can't send the request token or a header, so the four
+GETs of a photo's files don't require it (`NoCSRFRequired`). They change
+nothing, the answer can't be read by another site, and the access check
+is the same. Loading the files with the API client and object URLs
+would have kept the rule without an exception, at the price of the
+browser's cache and of lazy loading.
+
+## Consequences
+
+- A new view is a route, a component and a test file against the fake.
+- A new entity needs its defaults in `FakeServer`.
+- Text is English in the source and goes through `t()` and `n()`;
+  translations come with milestone 11.
