@@ -37,6 +37,23 @@ final class Wall {
 		'/wardrobes',
 		'/grants',
 		'/received-grants',
+		'/layers',
+		'/storage-places',
+		'/care-kinds',
+		'/categories',
+		'/attributes',
+	];
+
+	/**
+	 * The paths of the entities that are reached through their wardrobe
+	 * alone, by kind.
+	 */
+	public const ENTITIES = [
+		'layer' => '/layers',
+		'storage_place' => '/storage-places',
+		'care_kind' => '/care-kinds',
+		'category' => '/categories',
+		'attribute' => '/attributes',
 	];
 
 	/**
@@ -54,6 +71,34 @@ final class Wall {
 			['DELETE', '/grants/{id}'],
 			['GET', '/received-grants/{wardrobe}/{id}'],
 			['PATCH', '/received-grants/{wardrobe}/{id}'],
+		],
+		'layer' => self::OF_AN_ENTITY['/layers'],
+		'storage_place' => self::OF_AN_ENTITY['/storage-places'],
+		'care_kind' => self::OF_AN_ENTITY['/care-kinds'],
+		'category' => self::OF_AN_ENTITY['/categories'],
+		'attribute' => self::OF_AN_ENTITY['/attributes'],
+	];
+
+	private const OF_AN_ENTITY = [
+		'/layers' => [
+			['GET', '/layers/{id}'], ['GET', '/layers/{id}?wardrobe={wardrobe}'],
+			['DELETE', '/layers/{id}'], ['DELETE', '/layers/{id}?wardrobe={wardrobe}'],
+		],
+		'/storage-places' => [
+			['GET', '/storage-places/{id}'], ['GET', '/storage-places/{id}?wardrobe={wardrobe}'],
+			['DELETE', '/storage-places/{id}'], ['DELETE', '/storage-places/{id}?wardrobe={wardrobe}'],
+		],
+		'/care-kinds' => [
+			['GET', '/care-kinds/{id}'], ['GET', '/care-kinds/{id}?wardrobe={wardrobe}'],
+			['DELETE', '/care-kinds/{id}'], ['DELETE', '/care-kinds/{id}?wardrobe={wardrobe}'],
+		],
+		'/categories' => [
+			['GET', '/categories/{id}'], ['GET', '/categories/{id}?wardrobe={wardrobe}'],
+			['DELETE', '/categories/{id}'], ['DELETE', '/categories/{id}?wardrobe={wardrobe}'],
+		],
+		'/attributes' => [
+			['GET', '/attributes/{id}'], ['GET', '/attributes/{id}?wardrobe={wardrobe}'],
+			['DELETE', '/attributes/{id}'], ['DELETE', '/attributes/{id}?wardrobe={wardrobe}'],
 		],
 	];
 
