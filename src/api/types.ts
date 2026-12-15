@@ -1,0 +1,191 @@
+// SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// The entities of the API (api/openapi.yaml), as far as the web UI reads
+// them.
+
+export interface Entity {
+	id: string
+	wardrobe: string
+	created_at: string
+	updated_at: string
+	etag: string
+}
+
+export interface Wardrobe {
+	id: string
+	owner: string
+	permission: 'owner' | 'edit' | 'view'
+	shared: boolean
+	merged: boolean
+}
+
+export interface Layer extends Entity {
+	name: string
+	position: number
+}
+
+export interface StoragePlace extends Entity {
+	name: string
+	parent: string | null
+	note: string | null
+}
+
+export interface CareKind extends Entity {
+	name: string
+	resets_wear_counter: boolean
+	position: number
+}
+
+export const BODY_ZONES = ['head', 'top', 'bottom', 'feet', 'whole', 'hand', 'other'] as const
+
+export interface Category extends Entity {
+	name: string
+	parent: string | null
+	position: number
+	default_layer: string | null
+	wears_before_care: number | null
+	icon: string | null
+	body_zone: typeof BODY_ZONES[number] | null
+}
+
+export const ATTRIBUTE_TYPES = ['text', 'number', 'boolean', 'date', 'choice', 'choices', 'measurement'] as const
+export type AttributeType = typeof ATTRIBUTE_TYPES[number]
+export const UNITS = ['mm', 'cm', 'm', 'in', 'g', 'kg', 'oz', 'lb'] as const
+
+export interface AttributeOption {
+	value: string
+	label: string
+}
+
+export interface Attribute extends Entity {
+	category: string
+	key: string
+	label: string
+	type: AttributeType
+	options: AttributeOption[] | null
+	unit: string | null
+	position: number
+}
+
+export const ITEM_STATES = ['active', 'stored', 'in_care', 'at_repair', 'lent', 'wanted', 'retired'] as const
+export type ItemStateName = typeof ITEM_STATES[number]
+export const RETIRED_REASONS = ['sold', 'donated', 'discarded', 'other'] as const
+
+export interface Colour {
+	name: string
+	rgb: string | null
+}
+
+export interface Material {
+	material: string
+	percentage: number | null
+}
+
+export interface Purchase {
+	date: string | null
+	price: number | null
+	currency: string | null
+	shop: string | null
+	second_hand: boolean
+}
+
+export type AttributeValue = string | number | boolean | string[] | null
+
+export interface ItemFields {
+	name: string | null
+	category: string
+	quantity: number
+	brand: string | null
+	size_label: string | null
+	colours: Colour[]
+	materials: Material[]
+	tags: string[]
+	notes: string | null
+	storage_place: string | null
+	purchase: Purchase
+	state: ItemStateName
+	state_note: string | null
+	retired_reason: typeof RETIRED_REASONS[number] | null
+	state_since: string | null
+	attributes: Record<string, AttributeValue>
+	orphaned: Record<string, unknown>
+}
+
+export interface Item extends Entity, ItemFields {
+	state_since: string
+	open_conditions: number
+	photo: { id: string, version: number } | null
+	wear_count: number
+	last_worn: string | null
+	wears_since_care: number
+	care_due: boolean
+	cost_per_wear: number | null
+}
+
+export interface ItemState {
+	state: ItemStateName
+	state_note: string | null
+	retired_reason: string | null
+	since: string
+	recorded_at: string
+}
+
+export const CONDITION_KINDS = ['damaged', 'no_longer_fits', 'other'] as const
+
+export interface Condition extends Entity {
+	item: string
+	kind: typeof CONDITION_KINDS[number]
+	since: string
+	note: string | null
+	resolved_at: string | null
+}
+
+export const PHOTO_ROLES = ['main', 'label', 'detail', 'damage', 'worn'] as const
+
+export interface Photo extends Entity {
+	item: string
+	condition: string | null
+	role: typeof PHOTO_ROLES[number]
+	position: number
+	width: number | null
+	height: number | null
+	has_original: boolean
+	has_mask: boolean
+	missing: boolean
+	displayed: 'original' | 'cutout' | 'pretty' | null
+	version: number
+}
+
+export interface Combo extends Entity {
+	name: string
+	listed: boolean
+}
+
+export interface WearEvent extends Entity {
+	date: string
+	time: string | null
+	status: 'planned' | 'worn'
+	occasion: string | null
+	note: string | null
+	logged_by: string
+	partial: boolean
+}
+
+export interface CareEvent extends Entity {
+	kind: string
+	date: string
+	note: string | null
+	items: string[]
+}
+
+export interface Suggestion {
+	value: string
+	count: number
+	rgb?: string | null
+}
+
+export interface Page<T> {
+	items: T[]
+	next_cursor: string | null
+}
