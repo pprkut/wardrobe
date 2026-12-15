@@ -10,13 +10,14 @@ the work. A new session starts here.
 
 ## State
 
-Milestones 0 to 5 are done: the scaffold with its checks, wardrobes and
+Milestones 0 to 6 are done: the scaffold with its checks, wardrobes and
 grants with the access service and the harness of the wall tests, the
 user-defined lists with the seed, items with their conditions and
-photos, combos, and wear and care events with what is counted from
-them.
+photos, combos, wear and care events with what is counted from them,
+and the change feed with export and import. The contract as it is after
+milestone 6 is tagged `contract-1`.
 
-Next: milestone 6, `m06-sync-export`.
+Next: milestone 7, `m07-web-items`.
 
 ## Needs the maintainer
 
@@ -411,3 +412,57 @@ Open:
   `|` in it has to be run one name at a time. The attribute of `just`
   that would fix it needs a newer version than the one installed here
   and in CI.
+
+### 6. Sync, export and import — `m06-sync-export`
+
+Built:
+
+- `GET /changes`: the change feed over every wardrobe a user may see,
+  with `cursor`, `has_more` and `reset`, deletions, and wear events of
+  other wardrobes as they are shown per item.
+- Positions of changes given under a lock, so the feed's order is the
+  order of commits; a daily job that forgets deletions after 400 days.
+- `GET /export` and `POST /import`: a ZIP archive of one's own wardrobe
+  with the originals and masks of its photos
+  ([`docs/export-format.md`](export-format.md)).
+- A combo's `etag` changes when a combo nested in it changes, and wear
+  events that name an outfit are told again when the outfit changes.
+- The wall's survey reads the whole feed and the export of each user.
+
+Decided (where the specification was silent), see
+[decision 0007](decisions/0007-feed-and-export.md):
+
+- A cursor is the position of the last change the user was told; it
+  doesn't move with what others do.
+- A changed grant, or a cursor older than deletions are kept, gives
+  `reset`: the client fetches everything again.
+- What is hidden from a reader comes as deleted, but only to who may
+  have seen it before.
+- An archive holds nothing of other wardrobes and no grants; an import
+  writes only into the importer's own wardrobe, whole or not at all.
+- Into an empty wardrobe an archive is read as it is; into one with
+  content, `mode=skip` or `mode=replace` decides per id.
+
+Left out, and why:
+
+- Importing the exports of other apps: no format was named.
+- A stream for large archives: the archive is built in a temporary file
+  and sent from there; its size was not measured against a large
+  wardrobe (milestone 10 builds one).
+
+Measured:
+
+- A client that follows the feed through 260 random changes by three
+  users, with grants made and removed in between, has what a client
+  has that fetches everything: with the fixed seed in CI and seven
+  other seeds (`WARDROBE_FEED_SEED`).
+- An export imported into an empty wardrobe and exported again is the
+  same apart from `exported_at` and `updated_at`.
+- The wall found two leaks in the first version of the feed, both
+  fixed: a cursor that carried the server-wide position, and
+  deletions told for combos the reader never could see.
+
+Fixes to earlier milestones:
+
+- `EntityService::put` records the change after the entity's parts are
+  stored (it was before), so the log sees a combo with its members.
