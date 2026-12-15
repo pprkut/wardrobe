@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Wardrobe\Service;
+
+use OCA\Wardrobe\Db\Db;
+use OCA\Wardrobe\Db\Tables;
+use OCA\Wardrobe\Util\Time;
+use OCA\Wardrobe\Util\Uuid;
+
+/**
+ * Makes a user's wardrobe on first use, and deletes it. No access check
+ * here: the callers know whose wardrobe they mean.
+ */
+class WardrobeProvisioner {
+	public function __construct(
+		private readonly Db $db,
+		private readonly Time $time,
+	) {
+	}
+
+	/**
+	 * The row of a user's own wardrobe, made if there is none yet.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function ensure(string $userId): array {
+		$row = $this->db->selectOne(Tables::WARDROBES, ['owner' => $userId]);
+		if ($row !== null) {
+			return $row;
+		}
+		$now = $this->time->nowMs();
+		try {
+			$this->db->transaction(function () use ($userId, $now): void {
+				$this->db->insert(Tables::WARDROBES, [
+					'uuid' => Uuid::random(),
+					'owner' => $userId,
+					'etag' => bin2hex(random_bytes(16)),
+					'created_at' => $now,
+					'updated_at' => $now,
+				]);
+			});
+		} catch (\Throwable $e) {
+			// Two first requests at once: the other one made it.
+			if (!Db::isUniqueViolation($e)) {
+				throw $e;
+			}
+		}
+		$row = $this->db->selectOne(Tables::WARDROBES, ['owner' => $userId]);
+		if ($row === null) {
+			throw new \RuntimeException('The wardrobe could not be made.');
+		}
+		return $row;
+	}
+
+	/**
+	 * Deletes a user's wardrobe with everything in it and every grant on
+	 * it. Does nothing if there is none.
+	 */
+	public function delete(string $userId): void {
+		$row = $this->db->selectOne(Tables::WARDROBES, ['owner' => $userId]);
+		if ($row === null) {
+			return;
+		}
+		$id = (int)$row['id'];
+		$this->db->transaction(function () use ($id): void {
+			$grantIds = array_map(
+				static fn (array $grant): int => (int)$grant['id'],
+				$this->db->select(Tables::GRANTS, ['wardrobe_id' => $id]),
+			);
+			$this->db->delete(Tables::GRANT_PREFS, ['grant_id' => $grantIds]);
+			foreach (Tables::OF_A_WARDROBE as $table) {
+				$this->db->delete($table, ['wardrobe_id' => $id]);
+			}
+			$this->db->delete(Tables::WARDROBES, ['id' => $id]);
+		});
+	}
+}
