@@ -10,6 +10,23 @@ Within `v1`, changes only add.
 
 ## Unreleased
 
+- Items: `/items` and `/items/{id}`, with the filters and `sort` of the
+  list, `/items/{id}/states` for the history of the state, and
+  `/suggestions` for earlier values of a field. The list is one list
+  across the wardrobes a user may see.
+- An item's `attributes` are checked against its category; what doesn't
+  fit any more comes back as `orphaned` and stays until a `PUT` carries
+  `orphaned` without it.
+- Conditions: `/conditions` and `/conditions/{id}`.
+- Photos: `/photos` and `/photos/{id}` for the record; `PUT
+  /photos/{id}/original` and `PUT`/`DELETE /photos/{id}/mask` for the
+  files; `GET /photos/{id}/original`, `/mask`, `/cutout` and `/displayed`
+  for the images, with `?size=` for a thumbnail and `?v=` (the photo's
+  `version`) to make the answer cacheable for ever.
+- The mask has the `width` and `height` of the photo, which are those of
+  the image as it is looked at, after the orientation in its metadata.
+- `/settings` with `photo_folder`.
+- Errors may carry `width` and `height` (with `mask_size_mismatch`).
 - The user-defined lists: `/layers`, `/storage-places`, `/care-kinds`,
   `/categories` and `/attributes`, each with `GET` (list), and `GET`,
   `PUT` and `DELETE` by id. An entity carries its `wardrobe`; a body may
