@@ -23,9 +23,10 @@ if [ ! -f "$NEXTCLOUD_DIR/config/config.php" ]; then
     exit 1
 fi
 
-# The app's tables follow its migrations.
+# The app's tables follow its migrations: enabling the app again runs
+# those that were added since it was last enabled.
+php "$NEXTCLOUD_DIR/occ" app:disable wardrobe >/dev/null
 php "$NEXTCLOUD_DIR/occ" app:enable wardrobe >/dev/null
-php "$NEXTCLOUD_DIR/occ" upgrade >/dev/null 2>&1 || true
 
 log=$(mktemp)
 # Without a proxy: the server answers on this machine. Several workers,
