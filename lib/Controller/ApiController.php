@@ -11,7 +11,10 @@ namespace OCA\Wardrobe\Controller;
 
 use OCA\Wardrobe\AppInfo\Application;
 use OCA\Wardrobe\Http\ApiException;
+use OCA\Wardrobe\Http\ApiResponse;
 use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Response;
 use OCP\IRequest;
 
 /**
@@ -44,5 +47,18 @@ abstract class ApiController extends Controller {
 		}
 		/** @var array<string, mixed> $data */
 		return $data;
+	}
+
+	/**
+	 * An entity with its etag as a header.
+	 *
+	 * @param array<string, mixed> $entity
+	 */
+	protected function entity(array $entity, int $status = Http::STATUS_OK): Response {
+		$headers = [];
+		if (is_string($entity['etag'] ?? null)) {
+			$headers['ETag'] = '"' . $entity['etag'] . '"';
+		}
+		return ApiResponse::json($entity, $status, $headers);
 	}
 }
