@@ -10,12 +10,12 @@ the work. A new session starts here.
 
 ## State
 
-Milestones 0 to 3 are done: the scaffold with its checks, wardrobes and
+Milestones 0 to 4 are done: the scaffold with its checks, wardrobes and
 grants with the access service and the harness of the wall tests, the
-user-defined lists with the seed, and items with their conditions and
-photos.
+user-defined lists with the seed, items with their conditions and
+photos, and combos.
 
-Next: milestone 4, `m04-combos`.
+Next: milestone 5, `m05-wear-care`.
 
 ## Needs the maintainer
 
@@ -279,3 +279,60 @@ Measured:
   200 MB for the largest photo that is accepted (50 megapixels).
 - The wall tests fail when the files of a photo are served without the
   access check on purpose: 3 of 8.
+
+### 4. Combos and outfits — `m04-combos`
+
+Built:
+
+- Migrations for combos and their members.
+- `ComboService`: a combo with its members (items, nested combos, open
+  slots), each with a layer and a placement; `listed` for outfits; the
+  list with `listed`, `tag`, `item` (at any depth), `mine`, `owner`, `q`
+  and `sort`.
+- Cycles are refused at any depth.
+- `GET /combos/{id}/items`: the combo flattened, each item once with the
+  layer it is worn in and the path of members that leads to it, and the
+  open slots.
+- Across wardrobes: a member may be an item or a combo of any wardrobe
+  the author sees. `ComboService::visibility()` decides which combos
+  exist for a viewer: those whose wardrobe, items, slots and nested
+  combos they may all see. Every path asks it.
+- `ComboMembers`: an item that is deleted leaves the combos it is in, a
+  combo that is deleted the combos it is nested in, a wardrobe that is
+  deleted the combos of other wardrobes. A retired item stays and is
+  counted in `unavailable_items`; the combos change (`etag`) with it.
+- The wall tests: combos in the survey and by id, and a test in which
+  the owner's grantees are outsiders to combos that hold a third
+  user's item, directly and two levels down.
+
+Decided (where the specification was silent), see
+[decision 0005](decisions/0005-combos.md):
+
+- Deleting an item is never refused because of a combo; it leaves them.
+- A retired item stays in its combos.
+- A slot's category and a member's layer are of the combo's own
+  wardrobe.
+- The rule of §9 holds for the author too: a combo with an item that
+  its author can no longer see is hidden from them until they can.
+- The default layer of an item is that of its category; a nested combo
+  keeps its layers unless `keep_layers` is false.
+- Members are part of the combo and replaced with it.
+
+Left out, and why:
+
+- The picture itself: placements are stored and returned; the automatic
+  arrangement is specified and built with the web UI (milestone 8).
+- Filling slots: that happens when an outfit is worn (milestone 5).
+
+Measured:
+
+- 137 API tests in about 125 s.
+- The wall tests fail when hidden items are ignored on purpose: the
+  test for combos with a hidden item fails.
+
+Open:
+
+- An id of a combo that is hidden from someone who may edit its
+  wardrobe can't be used by them for a new combo: the answer is 403,
+  which tells that the id is taken. It needs the id, which only someone
+  who saw the combo earlier has. See decision 0005.

@@ -17,3 +17,4 @@ one it replaces.
 | [0002](0002-access-and-ids.md) | The access check, scopes that are not implemented, ids unique within a wardrobe, conditional writes |
 | [0003](0003-lists-and-seed.md) | The user-defined lists: one service for five kinds, what "in use" means, options, body zones, units, and the seed |
 | [0004](0004-items-and-photos.md) | Items and photos: orphaned values, the list in PHP, photos as record and files, the mask's orientation, the cut-out, `missing` |
+| [0005](0005-combos.md) | Combos: members, layers, what exists for whom across wardrobes, and what happens when an item goes |
