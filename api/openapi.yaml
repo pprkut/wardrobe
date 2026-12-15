@@ -6,7 +6,7 @@
 # tests check every response against it, and the Android repository keeps
 # a pinned copy. See docs/spec.md §10 and api/CHANGELOG.md.
 #
-# This is the skeleton. Each API milestone adds its paths and schemas.
+# Each API milestone adds its paths and schemas.
 
 openapi: 3.1.0
 info:
@@ -60,6 +60,337 @@ paths:
         "412":
           $ref: "#/components/responses/NotAnApiRequest"
 
+  /wardrobe:
+    get:
+      operationId: getOwnWardrobe
+      summary: The user's own wardrobe
+      description: >
+        Every user has one wardrobe. It is made, with its starting set of
+        categories and lists, the first time the user asks for anything.
+      responses:
+        "200":
+          description: The wardrobe.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wardrobe"
+              example:
+                id: 6f1c1f0e-3a55-4c39-9d0b-0f6f3f1f7a10
+                owner: {id: alice, display_name: Alice}
+                permission: owner
+                shared: false
+                merged: false
+                created_at: "2026-12-15T19:00:00.000Z"
+                updated_at: "2026-12-15T19:00:00.000Z"
+                etag: 5d41402abc4b2a76b9719d911017c592
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    delete:
+      operationId: deleteOwnWardrobe
+      summary: Delete the user's own wardrobe
+      description: >
+        Deletes the wardrobe with everything in it, and every grant on it.
+        Only its owner can; export first (it can't be undone). The next
+        request makes a new, empty wardrobe. The photo files in the
+        user's Nextcloud files are not deleted.
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /wardrobes:
+    get:
+      operationId: listWardrobes
+      summary: The wardrobes this user may see
+      description: The user's own wardrobe first, then those shared with them.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The wardrobes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WardrobeList"
+              example:
+                items:
+                  - id: 6f1c1f0e-3a55-4c39-9d0b-0f6f3f1f7a10
+                    owner: {id: alice, display_name: Alice}
+                    permission: owner
+                    shared: false
+                    merged: false
+                    created_at: "2026-12-15T19:00:00.000Z"
+                    updated_at: "2026-12-15T19:00:00.000Z"
+                    etag: 5d41402abc4b2a76b9719d911017c592
+                  - id: 0b8f6c4e-7b0a-4f0e-8a51-0d2b7c1e9f33
+                    owner: {id: bob, display_name: Bob}
+                    permission: view
+                    shared: true
+                    merged: false
+                    created_at: "2026-12-10T08:30:00.000Z"
+                    updated_at: "2026-12-10T08:30:00.000Z"
+                    etag: 7d793037a0760186574b0282f2f435e7
+                next_cursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /wardrobes/{id}:
+    get:
+      operationId: getWardrobe
+      summary: One wardrobe this user may see
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The wardrobe.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wardrobe"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /grants:
+    get:
+      operationId: listGrants
+      summary: The grants this user made on their own wardrobe
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The grants, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantList"
+              example:
+                items:
+                  - id: 3c2f6c1a-9f0b-4f43-8a39-5a1d4b7e2c11
+                    wardrobe: 6f1c1f0e-3a55-4c39-9d0b-0f6f3f1f7a10
+                    scope: wardrobe
+                    scope_ref: null
+                    grantee: {type: user, id: bob, display_name: Bob}
+                    permission: view
+                    created_at: "2026-12-15T19:00:00.000Z"
+                    updated_at: "2026-12-15T19:00:00.000Z"
+                    etag: 9e107d9d372bb6826bd81d3542a419d6
+                next_cursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /grants/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getGrant
+      summary: One grant this user made
+      responses:
+        "200":
+          description: The grant.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putGrant
+      summary: Make or replace a grant on the user's own wardrobe
+      description: >
+        Gives a user or a group access to the wardrobe. It takes effect
+        with the next request of the grantee. Only the scope `wardrobe`
+        is implemented; the others are refused with
+        `scope_not_implemented`.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantInput"
+            example:
+              scope: wardrobe
+              grantee: {type: user, id: bob}
+              permission: view
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deleteGrant
+      summary: Remove a grant
+      description: Takes effect with the next request of the grantee.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+
+  /received-grants:
+    get:
+      operationId: listReceivedGrants
+      summary: The grants this user received
+      description: >
+        Grants to the user and to the groups they are in, on other
+        people's wardrobes.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The grants, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceivedGrantList"
+              example:
+                items:
+                  - id: 3c2f6c1a-9f0b-4f43-8a39-5a1d4b7e2c11
+                    wardrobe:
+                      id: 6f1c1f0e-3a55-4c39-9d0b-0f6f3f1f7a10
+                      owner: {id: alice, display_name: Alice}
+                    scope: wardrobe
+                    scope_ref: null
+                    grantee: {type: group, id: family, display_name: family}
+                    permission: edit
+                    merged: true
+                    created_at: "2026-12-15T19:00:00.000Z"
+                    updated_at: "2026-12-15T19:00:00.000Z"
+                next_cursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /received-grants/{wardrobe}/{id}:
+    parameters:
+      - name: wardrobe
+        in: path
+        required: true
+        description: The wardrobe the grant is on.
+        schema:
+          $ref: "#/components/schemas/Uuid"
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getReceivedGrant
+      summary: One grant this user received
+      responses:
+        "200":
+          description: The grant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceivedGrant"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    patch:
+      operationId: patchReceivedGrant
+      summary: Choose how the things of a received grant are shown
+      description: >
+        `merged` is the grantee's choice alone: merged things appear among
+        the grantee's own without a mark. The owner can't see it. For a
+        grant to a group, each member chooses for themselves.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [merged]
+              properties:
+                merged:
+                  type: boolean
+            example:
+              merged: true
+      responses:
+        "200":
+          description: The grant with the choice applied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceivedGrant"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+        "422":
+          $ref: "#/components/responses/Invalid"
+
 components:
   securitySchemes:
     appPassword:
@@ -69,6 +400,55 @@ components:
         A Nextcloud user name and an app password, together with the
         header `OCS-APIRequest: true` on every request. The web UI uses
         the Nextcloud session and its request token instead.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Uuid"
+    Limit:
+      name: limit
+      in: query
+      description: The largest number of entries in the answer.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
+    Cursor:
+      name: cursor
+      in: query
+      description: >
+        The `next_cursor` of the answer before, to get the entries after
+        it. Opaque; valid only with the same filters and sorting.
+      schema:
+        type: string
+    IfMatch:
+      name: If-Match
+      in: header
+      description: >
+        The `etag` the client last saw. If the entity has another by now,
+        nothing is changed and the answer is 412 with the current state.
+        Without the header, the last write wins.
+      schema:
+        type: string
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      description: >
+        `*` to create only: if the entity exists, nothing is changed and
+        the answer is 412 with the current state.
+      schema:
+        type: string
+        const: "*"
+
+  headers:
+    ETag:
+      description: The entity's `etag`, in quotes.
+      schema:
+        type: string
 
   responses:
     Unauthorised:
@@ -101,6 +481,66 @@ components:
           example:
             code: precondition_failed
             message: CSRF check failed
+    BadRequest:
+      description: The request can't be read, for instance a parameter or the JSON of the body.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: bad_request
+            message: The body is not valid JSON.
+    Forbidden:
+      description: >
+        The user may see the thing but not do this to it. Never the
+        answer for something the user may not see: that is 404.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: forbidden
+            message: This needs the permission to edit.
+    Conflict:
+      description: >
+        The request is valid but can't be done as things are. The `code`
+        says why.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: grant_exists
+            message: There is a grant for this grantee and scope already.
+    PreconditionFailed:
+      description: >
+        `If-Match` or `If-None-Match` didn't hold (`etag_mismatch`):
+        nothing was changed, and `current` is the entity as it is now, or
+        null if it doesn't exist, so that the client can merge and try
+        again. Also the answer to a request that is not an API request
+        (`precondition_failed`, see the security scheme).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: etag_mismatch
+            message: The entity was changed in the meantime.
+            current: null
+    Invalid:
+      description: >
+        The body can be read but is not valid. `fields` names what is
+        wrong where; other codes than `validation_failed` name one
+        specific reason.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: validation_failed
+            message: The request is not valid.
+            fields:
+              permission: Must be one of view, edit.
     NotFound:
       description: >
         The thing doesn't exist, or this user may not see it. The two are
@@ -109,6 +549,9 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+          example:
+            code: not_found
+            message: Not found.
 
   schemas:
     Capabilities:
@@ -141,7 +584,215 @@ components:
     Uuid:
       type: string
       format: uuid
-      description: Made by whoever creates the entity.
+      description: >
+        Made by whoever creates the entity, in lower case. Unique within
+        the entity's wardrobe.
+
+    Timestamp:
+      type: string
+      format: date-time
+      description: UTC, ISO 8601, with milliseconds.
+      examples: ["2026-12-15T19:00:00.000Z"]
+
+    Etag:
+      type: string
+      description: >
+        Changes whenever the entity changes. Sent back in `If-Match` to
+        replace only what the client has seen.
+
+    User:
+      type: object
+      required: [id, display_name]
+      properties:
+        id:
+          type: string
+          description: The Nextcloud user id.
+        display_name:
+          type: string
+
+    Grantee:
+      type: object
+      description: A Nextcloud user or group.
+      required: [type, id, display_name]
+      properties:
+        type:
+          type: string
+          enum: [user, group]
+        id:
+          type: string
+        display_name:
+          type: string
+
+    Wardrobe:
+      type: object
+      required: [id, owner, permission, shared, merged, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        owner:
+          $ref: "#/components/schemas/User"
+        permission:
+          type: string
+          enum: [owner, edit, view]
+          description: What this user may do in the wardrobe.
+        shared:
+          type: boolean
+          description: True for a wardrobe of someone else.
+        merged:
+          type: boolean
+          description: >
+            Whether this user chose to see the wardrobe's things among
+            their own, without a mark. Always false for the own wardrobe.
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    WardrobeList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Wardrobe"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
+
+    NextCursor:
+      type: [string, "null"]
+      description: The `cursor` for the entries after these, or null at the end.
+
+    GrantScope:
+      type: string
+      enum: [wardrobe, category, item]
+      description: >
+        What of the wardrobe a grant covers. See `grant_scopes` of the
+        capabilities for the ones this server implements.
+
+    GrantInput:
+      type: object
+      required: [scope, grantee, permission]
+      properties:
+        scope:
+          $ref: "#/components/schemas/GrantScope"
+        scope_ref:
+          description: >
+            The category or item for the scopes `category` and `item`;
+            null or absent for `wardrobe`.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        grantee:
+          type: object
+          required: [type, id]
+          properties:
+            type:
+              type: string
+              enum: [user, group]
+            id:
+              type: string
+            display_name:
+              type: string
+              description: Ignored; accepted so that a grant can be sent back as it was read.
+        permission:
+          type: string
+          enum: [view, edit]
+        id:
+          description: Ignored; the id is the one in the path.
+        wardrobe:
+          description: Ignored.
+        created_at:
+          description: Ignored.
+        updated_at:
+          description: Ignored.
+        etag:
+          description: Ignored; use `If-Match`.
+
+    Grant:
+      type: object
+      required: [id, wardrobe, scope, scope_ref, grantee, permission, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        scope:
+          $ref: "#/components/schemas/GrantScope"
+        scope_ref:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        grantee:
+          $ref: "#/components/schemas/Grantee"
+        permission:
+          type: string
+          enum: [view, edit]
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    GrantList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Grant"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
+
+    ReceivedGrant:
+      type: object
+      description: >
+        A grant as its grantee sees it. Its id is unique within its
+        wardrobe.
+      required: [id, wardrobe, scope, scope_ref, grantee, permission, merged, created_at, updated_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          type: object
+          required: [id, owner]
+          properties:
+            id:
+              $ref: "#/components/schemas/Uuid"
+            owner:
+              $ref: "#/components/schemas/User"
+        scope:
+          $ref: "#/components/schemas/GrantScope"
+        scope_ref:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        grantee:
+          $ref: "#/components/schemas/Grantee"
+        permission:
+          type: string
+          enum: [view, edit]
+        merged:
+          type: boolean
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    ReceivedGrantList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReceivedGrant"
+        next_cursor:
+          $ref: "#/components/schemas/NextCursor"
 
     Error:
       type: object
@@ -159,3 +810,11 @@ components:
           description: For validation errors, the message per field.
           additionalProperties:
             type: string
+        current:
+          description: >
+            With `etag_mismatch`, the entity as it is now, or null if it
+            doesn't exist.
+          type: [object, "null"]
+        count:
+          type: integer
+          description: With `in_use`, how many things use what was to be deleted.
