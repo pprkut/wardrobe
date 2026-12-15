@@ -10,6 +10,11 @@ Within `v1`, changes only add.
 
 ## Unreleased
 
+- Combos: `/combos` and `/combos/{id}` with their `members` (items,
+  combos, open slots), and `/combos/{id}/items` for the flattened list
+  with layers. A member may be of another wardrobe (`item_wardrobe`,
+  `combo_wardrobe`). A combo exists for a user only if they may see
+  everything in it.
 - Items: `/items` and `/items/{id}`, with the filters and `sort` of the
   list, `/items/{id}/states` for the history of the state, and
   `/suggestions` for earlier values of a field. The list is one list
