@@ -10,10 +10,10 @@ the work. A new session starts here.
 
 ## State
 
-Milestone 0 is done: the app can be enabled and shows an empty page, the
-contract is checked, and the checks run locally and in CI.
+Milestones 0 and 1 are done: the scaffold with its checks, and wardrobes
+and grants with the access service and the harness of the wall tests.
 
-Next: milestone 1, `m01-wardrobes-grants`.
+Next: milestone 2, `m02-categories`.
 
 ## Needs the maintainer
 
@@ -79,7 +79,58 @@ Left out, and why:
 
 Measured:
 
-- `just check` on the cloud session: see the pull request.
+- `just check` on the cloud session: 8.5 s.
 - A request to the API takes about 20 ms on the test server (PHP's
   built-in web server, SQLite, an app password).
 - The frontend bundle of the empty page: 166 kB (60 kB gzipped).
+
+### 1. Wardrobes and grants — `m01-wardrobes-grants`
+
+Built:
+
+- Migrations for wardrobes, grants (all three scopes in the schema), the
+  grantees' choices (`merged`) and the log of changes.
+- The access service (`lib/Access`): `AccessService` loads a `Viewer`,
+  the user's own wardrobe and the grants that apply to them, once per
+  request; the rules are in `Viewer` and unit-tested without a database.
+- The API: `GET`/`DELETE /wardrobe`, `GET /wardrobes`, `/wardrobes/{id}`,
+  `/grants` and `/grants/{id}` for the owner, `/received-grants` and
+  `/received-grants/{wardrobe}/{id}` with `PATCH {merged}` for the
+  grantee. Lists are paged with `limit` and `cursor`.
+- Conditional writes (`If-Match`, `If-None-Match: *`) with the current
+  state in the answer, and `ChangeLog`, which every write records in.
+- The harness of the wall tests: `tests/Support/Wall.php` (the survey and
+  the by-id comparison) and `tests/Api/Wall/WallTestCase.php` (the
+  world: an owner, a viewer by a grant to a user, an editor by a grant
+  to a group, an outsider, a former grantee).
+- Clean-up when a Nextcloud user or group is deleted.
+
+Decided (where the specification was silent), see
+[decision 0002](decisions/0002-access-and-ids.md):
+
+- Ids are unique within a wardrobe, not on the server, so that using
+  someone else's id tells nothing. Clients key by wardrobe and id.
+- `If-Match` is optional; without it the last write wins. Sending the
+  same again changes nothing, not even the `etag`.
+- A grant of a scope that is not implemented is refused with 422
+  `scope_not_implemented`; if a row existed anyway it would open nothing.
+- Of several grants the strongest permission counts, and a wardrobe is
+  merged for a user if they merged any grant that covers it.
+- A second grant for the same grantee and scope is refused (409
+  `grant_exists`), and a wardrobe can't be granted to its owner.
+- `DELETE /wardrobe` deletes the own wardrobe; the next request makes a
+  new one.
+- An id in a write that is not a lower-case UUID is 400.
+
+Left out, and why:
+
+- Grants on a category or an item: not in the first version (§13).
+- What a grant means for anything but the wardrobe itself: each later
+  milestone adds its entities to the access check and to the wall.
+
+Measured:
+
+- 50 API tests in 23 s, of which the tests with groups take most (a
+  change of a group's members goes through `occ`, about 0.3 s each).
+- The wall tests fail when the access check is broken on purpose
+  (every grant applied to every user: 4 of 7 fail).
