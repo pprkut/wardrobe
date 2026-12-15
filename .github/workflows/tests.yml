@@ -1,0 +1,95 @@
+# SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+# SPDX-License-Identifier: CC0-1.0
+
+# The code's tests, on every push: the unit tests of PHP and the frontend,
+# the frontend build, and the API tests against a Nextcloud server, for
+# the supported versions on SQLite and for the newest on PostgreSQL.
+
+name: Tests
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Nextcloud ${{ matrix.server }} on ${{ matrix.database }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - server: stable35
+            database: sqlite
+          - server: stable34
+            database: sqlite
+          - server: stable35
+            database: pgsql
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+        env:
+          POSTGRES_USER: nextcloud
+          # Of a database that lives as long as this job.
+          POSTGRES_PASSWORD: nextcloud
+          POSTGRES_DB: nextcloud
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NEXTCLOUD_BRANCH: ${{ matrix.server }}
+      NEXTCLOUD_DB: ${{ matrix.database }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.3"
+          extensions: ctype, curl, dom, gd, intl, mbstring, pdo_sqlite, pdo_pgsql, simplexml, xmlwriter, zip
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Composer's cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+      - name: The tools of the checks
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq just shellcheck
+          scripts/install-tools.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: The server's commit
+        id: server
+        run: echo "sha=$(git ls-remote https://github.com/nextcloud/server "refs/heads/$NEXTCLOUD_BRANCH" | cut -f1)" >> "$GITHUB_OUTPUT"
+      - name: The server's checkout
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/nextcloud-server
+          key: server-${{ matrix.server }}-${{ steps.server.outputs.sha }}
+      - name: A fresh installation in the cached checkout
+        run: rm -rf ~/nextcloud-server/config/config.php ~/nextcloud-server/data
+      - run: just setup
+      - run: just php-unit
+      - run: just web-unit
+      - run: just web-build
+      - run: just api-test
