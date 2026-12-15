@@ -47,10 +47,13 @@ until curl --silent --noproxy '*' --output /dev/null "$WARDROBE_TEST_URL/status.
 done
 
 cd "$app_dir"
+# What the app logged during the run is shown if a test fails.
+log_from=$(wc -l <"$NEXTCLOUD_DIR/data/nextcloud.log" 2>/dev/null || echo 0)
 status=0
 vendor/bin/phpunit --testsuite api "$@" || status=$?
 if [ "$status" -ne 0 ]; then
-    echo "api-tests: the last lines of the server's log:" >&2
-    tail -n 30 "$NEXTCLOUD_DIR/data/nextcloud.log" >&2 2>/dev/null || true
+    echo "api-tests: what the app logged:" >&2
+    tail -n "+$((log_from + 1))" "$NEXTCLOUD_DIR/data/nextcloud.log" 2>/dev/null \
+        | grep '"app":"wardrobe"' | cut -c 1-3000 | tail -n 5 >&2 || true
 fi
 exit "$status"
