@@ -10,18 +10,23 @@ the work. A new session starts here.
 
 ## State
 
-Milestones 0 to 4 are done: the scaffold with its checks, wardrobes and
+Milestones 0 to 5 are done: the scaffold with its checks, wardrobes and
 grants with the access service and the harness of the wall tests, the
 user-defined lists with the seed, items with their conditions and
-photos, and combos.
+photos, combos, and wear and care events with what is counted from
+them.
 
-Next: milestone 5, `m05-wear-care`.
+Next: milestone 6, `m06-sync-export`.
 
 ## Needs the maintainer
 
 Things only the maintainer can do or give. Work goes on without them.
 
 - A provider and a key for a trial of the prettifier (milestone 9).
+- A decision on who may log wearing an item of someone else: today
+  only who may edit the item's wardrobe, since it changes the item's
+  counts. If seeing the item should be enough, it is one condition
+  (decision 0006).
 
 ## Milestones
 
@@ -342,3 +347,66 @@ Open:
 - For milestone 6: the change feed must not tell the owner of a combo
   that the state of an item changed that is a gap to them.
 - For milestone 8: the views have to show gaps, and send them back.
+
+### 5. Wearing and care — `m05-wear-care`
+
+Built:
+
+- Migrations for wear events and care events with their items.
+- `WearService`: an event with a date, an optional time, a status
+  (`planned` or `worn`), the outfit it started from, note, rating,
+  occasion, who logged it, and the items that were worn with their
+  layers. The list with `status`, `from`, `to`, `item`, `outfit`,
+  `mine` and `sort`; earlier occasions through `/suggestions`.
+- Shown per item (§9): who may see the event's wardrobe sees it with
+  the items they may see; who may see only an item of it gets it
+  `partial`, with nothing but that, when and by whom.
+- `CareService`: an event with items of one wardrobe, a kind and a
+  date.
+- The derived values of an item: `wear_count`, `last_worn`,
+  `wears_since_care`, `care_due`, `cost_per_wear`; the item list
+  filters by `care_due` and sorts by `wear_count` and `last_worn`.
+- `POST /items/{id}/move`: an item of one's own to a wardrobe one may
+  edit, with its photos (into the new owner's files), states,
+  conditions and care events; wear events and combos go on referring
+  to it.
+- `ItemEvents`: what happens to events when an item, an outfit or a
+  wardrobe goes, and which items are told to have changed.
+- The wall tests: wear and care events in the survey and by id, and a
+  test in which an event holds items of two wardrobes and each viewer
+  sees only what they may.
+
+Decided (where the specification was silent), see
+[decision 0006](decisions/0006-wearing-and-care.md):
+
+- A wear event belongs to a wardrobe; a partial event carries only its
+  visible items, date, time, status and `logged_by`.
+- Items and an outfit the writer can't see stay in an event they edit.
+- Logging a wear needs the permission to edit the item's wardrobe.
+- Layers of an event are of the event's wardrobe.
+- The client fills an outfit's slots and sends the items; the server
+  never changes or makes an outfit.
+- A wear counts since a care if it was on a later day, or on the same
+  day and marked worn after the care was logged.
+- A care event has no side effect on the state of its items.
+- Moving is a `POST` that can be repeated.
+
+Left out, and why:
+
+- A server-side "wear this outfit" that fills slots: the client has the
+  flattened list and the choice is the user's.
+- Statistics and the calendar: milestone 10.
+
+Measured:
+
+- 148 API tests in about 150 s on SQLite.
+- The wall tests fail when a wear event shows items the viewer may not
+  see on purpose: the per-item test of the wall and the one of the wear
+  tests fail.
+
+Open:
+
+- The `api-test` recipe passes its arguments unquoted, so a filter with
+  `|` in it has to be run one name at a time. The attribute of `just`
+  that would fix it needs a newer version than the one installed here
+  and in CI.
