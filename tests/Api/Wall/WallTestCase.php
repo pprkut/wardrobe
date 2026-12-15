@@ -110,6 +110,15 @@ abstract class WallTestCase extends ApiTestCase {
 		];
 		$mask = self::as(self::OWNER)->upload('PUT', "/photos/$masked/mask", Pictures::mask(40, 30, [5, 5, 30, 20]), 'image/png');
 		self::assertSame(200, $mask->status, $mask->body);
+		$inner = self::make('/combos', ['name' => 'Basics', 'tags' => ['daily'], 'members' => [['type' => 'item', 'item' => $item]]]);
+		$this->things['combo'] = [
+			$inner,
+			self::make('/combos', ['name' => 'Rainy day', 'listed' => true, 'note' => 'With the blue jacket.', 'members' => [
+				['type' => 'combo', 'combo' => $inner],
+				['type' => 'item', 'item' => $this->things['item'][1], 'layer' => $layer],
+				['type' => 'slot', 'category' => $category],
+			]]),
+		];
 		// Thumbnails that are made and kept are no way around the wall.
 		self::assertSame(200, self::as(self::OWNER)->get("/photos/$masked/displayed", ['size' => 128])->status);
 	}

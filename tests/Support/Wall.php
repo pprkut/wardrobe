@@ -47,6 +47,8 @@ final class Wall {
 		'/items?q=a',
 		'/conditions',
 		'/photos',
+		'/combos',
+		'/combos?listed=true&sort=-created_at',
 		'/suggestions?field=brand',
 		'/suggestions?field=tag',
 		'/suggestions?field=colour',
@@ -93,6 +95,12 @@ final class Wall {
 			['DELETE', '/items/{id}'], ['DELETE', '/items/{id}?wardrobe={wardrobe}'],
 			['GET', '/items/{id}/states'], ['GET', '/items/{id}/states?wardrobe={wardrobe}'],
 			['GET', '/conditions?item={id}'], ['GET', '/photos?item={id}'],
+		],
+		'combo' => [
+			['GET', '/combos/{id}'], ['GET', '/combos/{id}?wardrobe={wardrobe}'],
+			['DELETE', '/combos/{id}'], ['DELETE', '/combos/{id}?wardrobe={wardrobe}'],
+			['GET', '/combos/{id}/items'], ['GET', '/combos/{id}/items?wardrobe={wardrobe}'],
+			['GET', '/combos?item={id}'],
 		],
 		'condition' => [
 			['GET', '/conditions/{id}'], ['GET', '/conditions/{id}?wardrobe={wardrobe}'],
