@@ -1,11 +1,43 @@
 // SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { mount } from '@vue/test-utils'
-import { expect, test } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { afterEach, expect, test } from 'vitest'
 import App from './App.vue'
+import { cleanup, show, unnamed, world } from './testing/mount.ts'
 
-test('the empty page says that nothing is here yet', () => {
-	const wrapper = mount(App)
-	expect(wrapper.text()).toContain('Nothing here yet')
+afterEach(cleanup)
+
+test('the app has a way to every view, and starts with the items', async () => {
+	const w = world()
+	w.server.seed('items', { name: 'A coat', category: w.clothing.id })
+	const { wrapper, router } = await show(App, w.server)
+	await router.push('/')
+	await flushPromises()
+	const links = wrapper.findAll('nav a, .app-navigation a').map((link) => [link.text(), link.attributes('href')])
+	expect(links).toEqual([
+		['Items', '/items'],
+		['Categories', '/categories'],
+		['Layers', '/layers'],
+		['Storage places', '/storage-places'],
+		['Kinds of care', '/care-kinds'],
+	])
+	expect(router.currentRoute.value.name).toBe('items')
+	expect(wrapper.text()).toContain('A coat')
+
+	for (const [path, heading] of [['/categories', 'Categories'], ['/layers', 'Layers'], ['/storage-places', 'Storage places'], ['/care-kinds', 'Kinds of care'], ['/items/new', 'New item']] as const) {
+		await router.push(path)
+		await flushPromises()
+		expect(wrapper.find('h2').text()).toBe(heading)
+		expect(unnamed(wrapper)).toEqual([])
+	}
+})
+
+test('an error on loading is said, not swallowed', async () => {
+	const w = world()
+	const { wrapper } = await show(App, w.server, {}, () => {
+		w.server.fail('GET', /^\/layers$/, 500, { code: 'internal', message: '' })
+	})
+	expect(wrapper.find('.notecard').text()).toBe('The server answered with an error (500).')
+	expect(wrapper.find('h2').exists()).toBe(false)
 })

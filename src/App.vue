@@ -5,17 +5,54 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 <template>
 	<NcContent appName="wardrobe">
+		<NcAppNavigation :aria-label="t('wardrobe', 'Wardrobe')">
+			<template #list>
+				<NcAppNavigationItem :name="t('wardrobe', 'Items')" :to="{ name: 'items' }" />
+				<NcAppNavigationItem :name="t('wardrobe', 'Categories')" :to="{ name: 'categories' }" />
+				<NcAppNavigationItem :name="t('wardrobe', 'Layers')" :to="{ name: 'layers' }" />
+				<NcAppNavigationItem :name="t('wardrobe', 'Storage places')" :to="{ name: 'storage-places' }" />
+				<NcAppNavigationItem :name="t('wardrobe', 'Kinds of care')" :to="{ name: 'care-kinds' }" />
+			</template>
+		</NcAppNavigation>
 		<NcAppContent>
-			<NcEmptyContent
-				:name="t('wardrobe', 'Nothing here yet')"
-				:description="t('wardrobe', 'Your wardrobe is empty.')" />
+			<div v-if="failed !== ''" class="wdr-page">
+				<NcNoteCard type="error">
+					{{ failed }}
+				</NcNoteCard>
+			</div>
+			<div v-else-if="!store.loaded" class="wdr-page" role="status">
+				<NcLoadingIcon :name="t('wardrobe', 'Loading your wardrobe')" />
+			</div>
+			<RouterView v-else />
 		</NcAppContent>
 	</NcContent>
 </template>
 
 <script setup lang="ts">
 import { t } from '@nextcloud/l10n'
+import { onMounted, ref } from 'vue'
+import { RouterView } from 'vue-router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
+import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
+import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcContent from '@nextcloud/vue/components/NcContent'
-import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import { ApiError } from './api/api.ts'
+import { useStore } from './store.ts'
+import { describe } from './task.ts'
+
+const store = useStore()
+const failed = ref('')
+
+onMounted(async () => {
+	try {
+		await store.load()
+	} catch (error) {
+		if (!(error instanceof ApiError)) {
+			throw error
+		}
+		failed.value = describe(error)
+	}
+})
 </script>
