@@ -10,11 +10,12 @@ the work. A new session starts here.
 
 ## State
 
-Milestones 0 to 2 are done: the scaffold with its checks, wardrobes and
-grants with the access service and the harness of the wall tests, and the
-user-defined lists with the seed.
+Milestones 0 to 3 are done: the scaffold with its checks, wardrobes and
+grants with the access service and the harness of the wall tests, the
+user-defined lists with the seed, and items with their conditions and
+photos.
 
-Next: milestone 3, `m03-items-photos`.
+Next: milestone 4, `m04-combos`.
 
 ## Needs the maintainer
 
@@ -203,3 +204,78 @@ Measured:
   of the log of changes.
 - The wall tests fail when the lists are read without their wardrobe on
   purpose: 8 of 8.
+
+### 3. Items and photos — `m03-items-photos`
+
+Built:
+
+- Migrations for items, the history of their states, conditions and
+  photos.
+- Items (`ItemService`): the fixed fields of §5, the values of
+  attributes checked against the category and those above it, orphaned
+  values kept, the state with its history (`/items/{id}/states`), and the
+  list with its filters (category with subcategories, state, tag, colour,
+  brand, storage place with the places in it, attribute value, open
+  condition, owner, `mine`, free text), `sort` and the cursor.
+  `/suggestions` gives earlier values of a field.
+- Conditions (`/conditions`), which an item is shown with as
+  `open_conditions`.
+- Photos: the record (`/photos`), then the original and the mask as
+  uploads, the cut-out made by the server (`lib/Photo/Images.php`, GD),
+  thumbnails in four sizes kept in the app's data, and every file served
+  by `/photos/{id}/{original|mask|cutout|displayed}` after the access
+  check. The files are in the owner's files (`lib/Photo/PhotoFiles.php`),
+  in a folder the user chooses (`/settings`), referred to by file id.
+- `Viewer::item()`: the one place that says whether a viewer sees an
+  item. Conditions and photos ask it about their item.
+- The wall tests cover items, conditions, photos, every file of a photo
+  and its thumbnails, the filters that name something of the owner's,
+  and `/suggestions`.
+- A fix for milestone 2: `EntityService` got hooks (`sees`, `afterPut`,
+  `beforeDelete`, `refine`, `wardrobeFor`) instead of a second base
+  class.
+
+Decided (where the specification was silent), see
+[decision 0004](decisions/0004-items-and-photos.md):
+
+- A photo is a record first and gets its files by separate requests, so
+  that the record syncs like everything else and an upload can be
+  repeated.
+- The mask has the size of the photo as it is looked at, after the
+  orientation in its metadata.
+- The cut-out is at most 1600 pixels on its longer side, a PNG; what the
+  mask hides is transparent black, so nothing of it is in the file.
+- `missing` is found when a photo is asked for by id, for its item or
+  for a file, and remembered; other lists say what was last seen.
+- Deleting a photo, an item or the wardrobe deletes the files the app
+  wrote (they are in the owner's bin).
+- The list of items is one list in one order across wardrobes; it is
+  filtered and sorted in PHP after the rows of the visible wardrobes
+  were read.
+- A value of an attribute that the body leaves out is cleared if it
+  could still be one; what can't be a value any more is an orphan and
+  stays until the body's `orphaned` leaves it out.
+
+Left out, and why:
+
+- `wear_count`, `last_worn`, `wears_since_care`, `care_due` and
+  `cost_per_wear`, and the filter `care_due`: they come with the events
+  they are computed from (milestone 5).
+- The pretty image and `stale`: milestone 9. `displayed` already has the
+  value `pretty` in the contract.
+- Moving an item to another wardrobe (§9): milestone 11, with the rest
+  of sharing.
+- HEIC and AVIF originals: GD can't read them. A client converts first.
+- Imagick: not used, so that the server needs nothing but GD.
+
+Measured:
+
+- 127 API tests in about 100 s, 80 unit tests in 0.7 s.
+- The cut-out, on the cloud session, with PHP's loop over the pixels of
+  the scaled image: 0.13 s for a photo of 1600×1200, 0.53 s for
+  4000×3000, 1.36 s for 8000×6000; most of it is decoding. A thumbnail
+  of 256 pixels from an original: 0.03 s, 0.17 s and 0.60 s. GD holds a
+  decoded image at four bytes a pixel outside PHP's memory limit: about
+  200 MB for the largest photo that is accepted (50 megapixels).
+- The wall tests fail when the files of a photo are served without the
+  access check on purpose: 3 of 8.
