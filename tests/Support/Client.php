@@ -34,7 +34,7 @@ final class Client {
 	}
 
 	/**
-	 * @param array<string, scalar|list<scalar>> $query
+	 * @param array<string, mixed> $query
 	 * @param array<string, string> $headers
 	 */
 	public function get(string $path, array $query = [], array $headers = []): Response {
@@ -91,6 +91,35 @@ final class Client {
 	}
 
 	/**
+	 * A request to the user's files as a WebDAV client makes it: what a
+	 * user does to the files outside the app. Not part of the contract.
+	 *
+	 * @param non-empty-string $method
+	 * @param array<string, string> $headers
+	 */
+	public function dav(string $method, string $path, array $headers = []): Response {
+		$root = $this->baseUrl . '/remote.php/dav/files/' . $this->user . '/';
+		$curl = curl_init($root . ltrim($path, '/'));
+		Assert::assertNotFalse($curl);
+		$lines = [];
+		foreach ($headers as $name => $value) {
+			// A destination is given like a path, and sent as an address.
+			$lines[] = $name . ': ' . ($name === 'Destination' ? $root . ltrim($value, '/') : $value);
+		}
+		curl_setopt_array($curl, [
+			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_HTTPHEADER => $lines,
+			CURLOPT_CUSTOMREQUEST => $method,
+			CURLOPT_PROXY => '',
+			CURLOPT_TIMEOUT => 60,
+			CURLOPT_USERPWD => $this->user . ':' . $this->appPassword,
+		]);
+		$raw = curl_exec($curl);
+		Assert::assertIsString($raw);
+		return new Response(curl_getinfo($curl, CURLINFO_RESPONSE_CODE), [], $raw);
+	}
+
+	/**
 	 * A request with a body that isn't JSON, for uploads.
 	 *
 	 * @param array<string, string> $headers
@@ -100,12 +129,21 @@ final class Client {
 	}
 
 	/**
-	 * @param array<string, scalar|list<scalar>> $query
+	 * @param array<string, mixed> $query
 	 * @param array<string, mixed>|\stdClass|null $body
 	 * @param array<string, string> $headers
 	 */
 	public function request(string $method, string $path, array $query = [], array|\stdClass|null $body = null, array $headers = []): Response {
 		$content = null;
+		if (is_array($body)) {
+			// PHP reads an empty JSON object as an empty array; an entity
+			// that is sent back as it was read gets its objects back.
+			foreach (['attributes', 'orphaned'] as $member) {
+				if (($body[$member] ?? null) === []) {
+					$body[$member] = new \stdClass();
+				}
+			}
+		}
 		if ($body !== null) {
 			$content = json_encode($body === [] ? new \stdClass() : $body, JSON_THROW_ON_ERROR);
 			$headers = ['Content-Type' => 'application/json'] + $headers;
@@ -114,7 +152,7 @@ final class Client {
 	}
 
 	/**
-	 * @param array<string, scalar|list<scalar>> $query
+	 * @param array<string, mixed> $query
 	 * @param array<string, string> $headers
 	 */
 	private function send(string $method, string $path, array $query, ?string $content, array $headers, bool $jsonBody): Response {
@@ -169,10 +207,10 @@ final class Client {
 		if ($response->isJson() && $raw !== '') {
 			$decoded = $response->decoded();
 		}
-		$error = $contract->checkResponse($method, $path, $status, $response->contentType(), $decoded, $raw !== '');
+		$error = $contract->checkResponse($method, explode('?', $path)[0], $status, $response->contentType(), $decoded, $raw !== '');
 		Assert::assertNull($error, "The response doesn't fit the contract.\n$error\n" . substr($raw, 0, 2000));
 		if ($jsonBody && $status >= 200 && $status < 300 && $content !== null) {
-			$error = $contract->checkRequest($method, $path, json_decode($content, false, 512, JSON_THROW_ON_ERROR));
+			$error = $contract->checkRequest($method, explode('?', $path)[0], json_decode($content, false, 512, JSON_THROW_ON_ERROR));
 			Assert::assertNull($error, "The server accepted a request that doesn't fit the contract.\n$error\n" . substr($content, 0, 2000));
 		}
 		return $response;

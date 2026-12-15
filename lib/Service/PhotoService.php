@@ -1,0 +1,384 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Wardrobe\Service;
+
+use OCA\Wardrobe\Access\AccessService;
+use OCA\Wardrobe\Access\Permission;
+use OCA\Wardrobe\Access\Viewer;
+use OCA\Wardrobe\Access\WardrobeAccess;
+use OCA\Wardrobe\Db\Db;
+use OCA\Wardrobe\Db\Refs;
+use OCA\Wardrobe\Db\Tables;
+use OCA\Wardrobe\Http\ApiException;
+use OCA\Wardrobe\Photo\Images;
+use OCA\Wardrobe\Photo\PhotoFiles;
+use OCA\Wardrobe\Util\Input;
+use OCA\Wardrobe\Util\Time;
+use OCP\AppFramework\Http;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+
+/**
+ * Photos (docs/spec.md §6): the record of a photo, and its files. A photo
+ * is seen by whoever may see its item, and its files are read from the
+ * owner's storage only after that was checked here.
+ */
+class PhotoService extends EntityService {
+	public const ROLES = ['main', 'label', 'detail', 'damage', 'worn'];
+	/** The files of a photo that can be asked for. */
+	public const FILES = ['original', 'mask', 'cutout', 'displayed'];
+
+	/** Whether photos are shown with a look at their files. */
+	private bool $live = false;
+
+	public function __construct(
+		Db $db,
+		AccessService $access,
+		Refs $refs,
+		ChangeLog $changes,
+		Time $time,
+		private readonly ItemService $items,
+		private readonly PhotoFiles $files,
+	) {
+		parent::__construct($db, $access, $refs, $changes, $time);
+	}
+
+	#[\Override]
+	public function kind(): string {
+		return 'photo';
+	}
+
+	#[\Override]
+	protected function table(): string {
+		return Tables::PHOTOS;
+	}
+
+	#[\Override]
+	protected function order(): array {
+		return ['item_id' => 'ASC', 'position' => 'ASC', 'id' => 'ASC'];
+	}
+
+	#[\Override]
+	protected function sees(Viewer $viewer, array $row, WardrobeAccess $wardrobe): bool {
+		$item = $this->items->row((int)$row['item_id']);
+		return $item !== null && $viewer->item($item) !== null;
+	}
+
+	#[\Override]
+	protected function wardrobeFor(Viewer $viewer, array $body): ?WardrobeAccess {
+		return is_string($body['item'] ?? null) ? ($this->items->find($viewer, $body['item'])[1] ?? null) : null;
+	}
+
+	#[\Override]
+	protected function validate(WardrobeAccess $wardrobe, Input $input, ?array $existing): array {
+		$itemId = null;
+		$item = $input->uuid('item', true);
+		if ($item !== null) {
+			$itemId = $this->refs->id(Tables::ITEMS, $wardrobe->id, $item);
+			if ($itemId === null) {
+				$input->error('item', 'There is no such item.');
+			} elseif ($existing !== null && (int)$existing['item_id'] !== $itemId) {
+				$input->error('item', 'A photo stays with its item.');
+			}
+		}
+		$conditionId = null;
+		$condition = $input->uuid('condition');
+		if ($condition !== null) {
+			$row = $this->db->selectOne(Tables::CONDITIONS, ['wardrobe_id' => $wardrobe->id, 'uuid' => $condition]);
+			if ($row === null || (int)$row['item_id'] !== $itemId) {
+				$input->error('condition', 'The item has no such condition.');
+			} else {
+				$conditionId = (int)$row['id'];
+			}
+		}
+		return [
+			'item_id' => $itemId,
+			'condition_id' => $conditionId,
+			'role' => $input->enum('role', self::ROLES) ?? 'main',
+			'position' => $input->int('position', 0, 1_000_000)
+				?? ($existing === null ? $this->nextPositionIn($itemId) : (int)$existing['position']),
+		];
+	}
+
+	private function nextPositionIn(?int $itemId): int {
+		if ($itemId === null) {
+			return 0;
+		}
+		$positions = array_map(
+			static fn (array $row): int => (int)$row['position'],
+			$this->db->select(Tables::PHOTOS, ['item_id' => $itemId]),
+		);
+		return $positions === [] ? 0 : max($positions) + 1;
+	}
+
+	#[\Override]
+	protected function fields(array $row, WardrobeAccess $wardrobe): array {
+		if ($this->live) {
+			$row = $this->look($row, $wardrobe);
+		}
+		$hasOriginal = $row['original_file'] !== null;
+		$missing = (bool)$row['missing'];
+		$hasMask = $hasOriginal && !$missing && $row['mask_file'] !== null;
+		return [
+			'item' => $this->refs->uuid(Tables::ITEMS, $wardrobe->id, $row['item_id']),
+			'condition' => $this->refs->uuid(Tables::CONDITIONS, $wardrobe->id, $row['condition_id']),
+			'role' => (string)$row['role'],
+			'position' => (int)$row['position'],
+			'width' => $row['width'] === null ? null : (int)$row['width'],
+			'height' => $row['height'] === null ? null : (int)$row['height'],
+			'has_original' => $hasOriginal,
+			'has_mask' => $hasMask,
+			'missing' => $missing,
+			'displayed' => match (true) {
+				!$hasOriginal, $missing => null,
+				$hasMask => 'cutout',
+				default => 'original',
+			},
+			'version' => (int)$row['version'],
+		];
+	}
+
+	/**
+	 * Looks whether the files of a photo are still there, and records
+	 * what changed: an original that was deleted outside the app makes
+	 * the photo missing, a mask that was deleted is no mask.
+	 *
+	 * @param array<string, mixed> $row
+	 * @return array<string, mixed>
+	 */
+	private function look(array $row, WardrobeAccess $wardrobe): array {
+		if ($row['original_file'] === null) {
+			return $row;
+		}
+		$changed = [];
+		$missing = !$this->files->exists($wardrobe->owner, $row['original_file']);
+		if ($missing !== (bool)$row['missing']) {
+			$changed['missing'] = $missing;
+		}
+		if (!$missing && $row['mask_file'] !== null && !$this->files->exists($wardrobe->owner, $row['mask_file'])) {
+			$changed['mask_file'] = null;
+			$changed['cutout_file'] = null;
+		}
+		return $changed === [] ? $row : $this->change($row, $changed);
+	}
+
+	/**
+	 * Records a change of what a photo is displayed with.
+	 *
+	 * @param array<string, mixed> $row
+	 * @param array<string, scalar|null> $values
+	 * @return array<string, mixed>
+	 */
+	private function change(array $row, array $values): array {
+		$values += [
+			'version' => (int)$row['version'] + 1,
+			'etag' => bin2hex(random_bytes(16)),
+			'updated_at' => $this->time->nowMs(),
+		];
+		$this->db->update(Tables::PHOTOS, $values, ['id' => (int)$row['id']]);
+		$this->files->forgetThumbnails((int)$row['id']);
+		$this->changes->changed((int)$row['wardrobe_id'], 'photo', (string)$row['uuid']);
+		$item = $this->items->row((int)$row['item_id']);
+		if ($item !== null) {
+			$this->items->touch($item);
+		}
+		return $values + $row;
+	}
+
+	/**
+	 * `item` narrows to the photos of one item; then their files are
+	 * looked at.
+	 */
+	#[\Override]
+	protected function filter(IQueryBuilder $qb, array $query, array $wardrobes): void {
+		$item = $query['item'] ?? null;
+		if ($item === null || $item === '') {
+			return;
+		}
+		$ids = [];
+		foreach ($wardrobes as $wardrobe) {
+			$id = $this->refs->id(Tables::ITEMS, $wardrobe->id, $item);
+			if ($id !== null) {
+				$ids[] = $id;
+			}
+		}
+		$this->db->where($qb, ['item_id' => $ids]);
+		$this->live = true;
+	}
+
+	#[\Override]
+	public function get(Viewer $viewer, string $uuid, mixed $wardrobeUuid = null): array {
+		$this->live = true;
+		return parent::get($viewer, $uuid, $wardrobeUuid);
+	}
+
+	#[\Override]
+	protected function afterPut(array $row, ?array $existing, WardrobeAccess $wardrobe, Input $input): void {
+		$this->touchItem($row);
+	}
+
+	#[\Override]
+	protected function afterDelete(array $row, WardrobeAccess $wardrobe): void {
+		$this->files->delete($wardrobe->owner, [$row['original_file'], $row['mask_file'], $row['cutout_file']]);
+		$this->files->forgetThumbnails((int)$row['id']);
+		$this->touchItem($row);
+	}
+
+	/**
+	 * @param array<string, mixed> $row
+	 */
+	private function touchItem(array $row): void {
+		$item = $this->items->row((int)$row['item_id']);
+		if ($item !== null) {
+			$this->items->touch($item);
+		}
+	}
+
+	/**
+	 * Stores the original of a photo. It is stored once and never
+	 * changed; the same image again is accepted, so an upload can be
+	 * repeated.
+	 *
+	 * @return array<string, mixed> the photo
+	 */
+	public function putOriginal(Viewer $viewer, string $uuid, mixed $wardrobeUuid, string $data): array {
+		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid);
+		$probe = Images::probe($data);
+		$hash = hash('sha256', $data);
+		$there = $row['original_file'] !== null && $this->files->exists($wardrobe->owner, $row['original_file']);
+		if ($there) {
+			if ($row['original_hash'] !== $hash) {
+				throw new ApiException(Http::STATUS_CONFLICT, 'original_exists', 'The photo has an original, which is never changed. Make a new photo.');
+			}
+			return $this->present($row, $wardrobe);
+		}
+		// Decoded once, so that what is stored can be shown.
+		Images::load($data);
+		$item = $this->items->row((int)$row['item_id']) ?? throw ApiException::notFound();
+		$fileId = $this->files->write($wardrobe->owner, (string)$item['uuid'], $uuid . '.' . Images::TYPES[$probe['mime']], $data);
+		$row = $this->change($row, [
+			'original_file' => $fileId,
+			'original_hash' => $hash,
+			'mime' => $probe['mime'],
+			'width' => $probe['width'],
+			'height' => $probe['height'],
+			'mask_file' => null,
+			'cutout_file' => null,
+			'missing' => false,
+		]);
+		return $this->present($row, $wardrobe);
+	}
+
+	/**
+	 * Stores a new mask and makes the cut-out from it.
+	 *
+	 * @return array<string, mixed> the photo
+	 */
+	public function putMask(Viewer $viewer, string $uuid, mixed $wardrobeUuid, string $mask): array {
+		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid);
+		$original = $this->files->read($wardrobe->owner, $row['original_file']);
+		if ($original === null) {
+			throw new ApiException(Http::STATUS_CONFLICT, 'no_original', 'The photo has no original to mask.');
+		}
+		Images::checkMask($mask, (int)$row['width'], (int)$row['height']);
+		$cutout = Images::cutout($original, $mask);
+		$item = $this->items->row((int)$row['item_id']) ?? throw ApiException::notFound();
+		$row = $this->change($row, [
+			'mask_file' => $this->files->write($wardrobe->owner, (string)$item['uuid'], $uuid . '.mask.png', $mask),
+			'cutout_file' => $this->files->write($wardrobe->owner, (string)$item['uuid'], $uuid . '.cutout.png', $cutout),
+			'missing' => false,
+		]);
+		return $this->present($row, $wardrobe);
+	}
+
+	/**
+	 * Removes the mask: the photo is shown as it is again.
+	 *
+	 * @return array<string, mixed> the photo
+	 */
+	public function deleteMask(Viewer $viewer, string $uuid, mixed $wardrobeUuid): array {
+		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid);
+		if ($row['mask_file'] !== null) {
+			$this->files->delete($wardrobe->owner, [$row['mask_file'], $row['cutout_file']]);
+			$row = $this->change($row, ['mask_file' => null, 'cutout_file' => null]);
+		}
+		return $this->present($row, $wardrobe);
+	}
+
+	/**
+	 * A file of a photo: `original`, `mask`, `cutout`, or `displayed` for
+	 * the one that is shown. With a size, a thumbnail of it.
+	 *
+	 * @return array{data: string, mime: string, etag: string}
+	 */
+	public function file(Viewer $viewer, string $uuid, mixed $wardrobeUuid, string $which, mixed $size = null): array {
+		// The one place where the bytes of a photo leave the app: after
+		// find(), which asks the access check about the item.
+		[$row, $wardrobe] = $this->find($viewer, $uuid, $wardrobeUuid) ?? throw ApiException::notFound();
+		if (!in_array($which, self::FILES, true)) {
+			throw ApiException::notFound();
+		}
+		if ($size !== null && $size !== '' && !in_array((string)$size, array_map(strval(...), Images::SIZES), true)) {
+			throw ApiException::badRequest('size must be one of ' . implode(', ', Images::SIZES) . '.');
+		}
+		$row = $this->look($row, $wardrobe);
+		if ($which === 'displayed') {
+			$which = $row['mask_file'] !== null ? 'cutout' : 'original';
+		}
+		if ($row['original_file'] === null || (bool)$row['missing'] || ($which !== 'original' && $row['mask_file'] === null)) {
+			throw ApiException::notFound();
+		}
+		$etag = $which . '-' . (int)$row['version'] . '-' . (string)$row['etag'];
+
+		if ($size !== null && $size !== '') {
+			$name = $which . '-' . (int)$row['version'] . '-' . (int)$size;
+			$thumbnail = $this->files->thumbnail((int)$row['id'], $name . '.webp') ?? $this->files->thumbnail((int)$row['id'], $name . '.png');
+			if ($thumbnail === null) {
+				$thumbnail = Images::thumbnail($this->content($row, $wardrobe, $which), (int)$size);
+				$this->files->keepThumbnail((int)$row['id'], $name . ($thumbnail['mime'] === 'image/webp' ? '.webp' : '.png'), $thumbnail);
+			}
+			return $thumbnail + ['etag' => $etag . '-' . (int)$size];
+		}
+		return [
+			'data' => $this->content($row, $wardrobe, $which),
+			'mime' => $which === 'original' ? (string)$row['mime'] : 'image/png',
+			'etag' => $etag,
+		];
+	}
+
+	/**
+	 * @param array<string, mixed> $row
+	 */
+	private function content(array $row, WardrobeAccess $wardrobe, string $which): string {
+		$data = $this->files->read($wardrobe->owner, $row[$which . '_file']);
+		if ($data === null && $which === 'cutout') {
+			// The cut-out can be made again from what it was made from.
+			$original = $this->files->read($wardrobe->owner, $row['original_file']);
+			$mask = $this->files->read($wardrobe->owner, $row['mask_file']);
+			if ($original !== null && $mask !== null) {
+				$data = Images::cutout($original, $mask);
+				$item = $this->items->row((int)$row['item_id']);
+				if ($item !== null) {
+					$fileId = $this->files->write($wardrobe->owner, (string)$item['uuid'], $row['uuid'] . '.cutout.png', $data);
+					$this->db->update(Tables::PHOTOS, ['cutout_file' => $fileId], ['id' => (int)$row['id']]);
+				}
+			}
+		}
+		return $data ?? throw ApiException::notFound();
+	}
+
+	/**
+	 * @return array{0: array<string, mixed>, 1: WardrobeAccess}
+	 */
+	private function forWriting(Viewer $viewer, string $uuid, mixed $wardrobeUuid): array {
+		[$row, $wardrobe] = $this->find($viewer, $uuid, $wardrobeUuid) ?? throw ApiException::notFound();
+		AccessService::need($wardrobe, Permission::Edit);
+		return [$row, $wardrobe];
+	}
+}
