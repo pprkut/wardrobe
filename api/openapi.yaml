@@ -2749,7 +2749,8 @@ components:
     NotAnApiRequest:
       description: >
         The request carries neither the header `OCS-APIRequest: true` nor
-        the request token of a browser session. Any path answers this way.
+        the request token of a browser session. Any path answers this way, but for
+        reading the files of a photo: an image element sends neither.
       content:
         application/json:
           schema:

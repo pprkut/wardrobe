@@ -196,6 +196,29 @@ final class PhotoTest extends ApiTestCase {
 		}
 	}
 
+	public function testAnImageElementCanLoadAFileAndNothingElse(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$photo = self::photo($item);
+		$wardrobe = self::wardrobeId('alice');
+		// What a browser sends for an image: no header that says "API".
+		$bare = ['OCS-APIRequest' => ''];
+		foreach (['original', 'displayed'] as $file) {
+			$response = $alice->get("/photos/$photo/$file", ['size' => 128], $bare);
+			self::assertSame(200, $response->status);
+			self::assertStringStartsWith('image/', (string)$response->contentType());
+		}
+		// The record, and every write, still need it.
+		self::assertSame(412, $alice->get("/photos/$photo", [], $bare)->status);
+		self::assertSame(412, $alice->delete("/photos/$photo/mask", $bare)->status);
+		// And the wall is where it was.
+		$bob = self::as('bob');
+		$real = $bob->get("/photos/$photo/displayed", ['wardrobe' => $wardrobe], $bare);
+		$imagined = $bob->get('/photos/' . self::uuid() . '/displayed', ['wardrobe' => $wardrobe], $bare);
+		self::assertSame([404, $imagined->body], [$real->status, $real->body]);
+		self::assertSame(401, self::anonymous()->get("/photos/$photo/displayed", [], $bare)->status);
+	}
+
 	public function testThumbnailsHaveFixedSizesAndAreCacheable(): void {
 		$alice = self::as('alice');
 		$id = self::photo(self::item(), 'alice', Pictures::jpeg(400, 300));

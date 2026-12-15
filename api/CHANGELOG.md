@@ -10,6 +10,9 @@ Within `v1`, changes only add.
 
 ## Unreleased
 
+- The files of a photo (`GET /photos/{id}/original`, `mask`, `cutout`,
+  `displayed`) are served to a browser session without the request
+  token, so that an image element can load them. (After `contract-1`.)
 - `/changes`: the change feed, with `cursor`, `has_more` and `reset`.
 - `GET /export` and `POST /import` for an archive of one's own wardrobe
   (`docs/export-format.md`).

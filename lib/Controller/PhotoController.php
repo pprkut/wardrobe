@@ -17,6 +17,7 @@ use OCA\Wardrobe\Service\PhotoService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\IRequest;
@@ -79,8 +80,13 @@ class PhotoController extends EntityController {
 
 	/**
 	 * A file of a photo, or with `size` a thumbnail of it.
+	 *
+	 * Without the request token: an image element of the web UI can't
+	 * send one. The request changes nothing, and what it answers can't be
+	 * read from another site.
 	 */
 	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	#[FrontpageRoute(verb: 'GET', url: '/api/v1/photos/{id}/{file}', requirements: ['file' => 'original|mask|cutout|displayed'])]
 	public function file(string $id, string $file): Response {
 		$image = $this->service->file($this->access->viewer(), $id, $this->request->getParam('wardrobe'), $file, $this->request->getParam('size'));
