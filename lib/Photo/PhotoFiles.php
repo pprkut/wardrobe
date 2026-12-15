@@ -128,6 +128,20 @@ class PhotoFiles {
 		}
 	}
 
+	/**
+	 * Copies a file of a photo into the files of another owner, under
+	 * the name it has, and returns the id of the copy; null if the file
+	 * is no longer there.
+	 */
+	public function copy(string $from, string $to, string $itemUuid, mixed $fileId): ?int {
+		$file = $this->node($from, $fileId);
+		$content = $file === null ? null : $this->read($from, $fileId);
+		if ($file === null || $content === null) {
+			return null;
+		}
+		return $this->write($to, $itemUuid, $file->getName(), $content);
+	}
+
 	private function node(string $owner, mixed $fileId): ?File {
 		if ($fileId === null) {
 			return null;

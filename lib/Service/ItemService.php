@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Wardrobe\Service;
 
 use OCA\Wardrobe\Access\AccessService;
+use OCA\Wardrobe\Access\Permission;
 use OCA\Wardrobe\Access\Viewer;
 use OCA\Wardrobe\Access\WardrobeAccess;
 use OCA\Wardrobe\Db\Db;
@@ -19,6 +20,7 @@ use OCA\Wardrobe\Http\ApiException;
 use OCA\Wardrobe\Photo\PhotoFiles;
 use OCA\Wardrobe\Util\Input;
 use OCA\Wardrobe\Util\Time;
+use OCP\AppFramework\Http;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 
 /**
@@ -32,13 +34,13 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 class ItemService extends EntityService {
 	public const STATES = ['active', 'stored', 'in_care', 'at_repair', 'lent', 'wanted', 'retired'];
 	public const RETIRED_REASONS = ['sold', 'donated', 'discarded', 'other'];
-	public const SORTS = ['created_at', 'updated_at', 'name', 'brand', 'purchase_date'];
+	public const SORTS = ['created_at', 'updated_at', 'name', 'brand', 'purchase_date', 'wear_count', 'last_worn'];
 	/** The fields earlier values are suggested for. */
 	public const SUGGESTED = ['brand', 'tag', 'colour', 'material', 'shop', 'size_label'];
 
 	/** @var array<int, array<string, array<string, mixed>>> category id => key => definition */
 	private array $definitions = [];
-	/** @var array<int, array{conditions: array<int, int>, photos: array<int, array<string, mixed>>}> by wardrobe id */
+	/** @var array<int, array{conditions: array<int, int>, photos: array<int, array<string, mixed>>, worn: array<int, array{count: int, last: ?string, since: int}>, care_after: array<int, int>}> by wardrobe id */
 	private array $index = [];
 
 	public function __construct(
@@ -51,6 +53,7 @@ class ItemService extends EntityService {
 		private readonly AttributeService $attributes,
 		private readonly PhotoFiles $files,
 		private readonly ComboMembers $comboMembers,
+		private readonly ItemEvents $events,
 	) {
 		parent::__construct($db, $access, $refs, $changes, $time);
 	}
@@ -324,14 +327,43 @@ class ItemService extends EntityService {
 			'orphaned' => $orphaned === [] ? new \stdClass() : $orphaned,
 			'open_conditions' => $index['conditions'][(int)$row['id']] ?? 0,
 			'photo' => $photo === null ? null : ['id' => (string)$photo['uuid'], 'version' => (int)$photo['version']],
+		] + $this->derived($row);
+	}
+
+	/**
+	 * What is computed for an item and never stored (docs/spec.md §5).
+	 * It is the same for everyone who may see the item: every wear counts,
+	 * in whoever's wardrobe it was logged.
+	 *
+	 * @param array<string, mixed> $row
+	 * @return array{wear_count: int, last_worn: ?string, wears_since_care: int, care_due: bool, cost_per_wear: ?int}
+	 */
+	private function derived(array $row): array {
+		$index = $this->index((int)$row['wardrobe_id']);
+		$worn = $index['worn'][(int)$row['id']] ?? ['count' => 0, 'last' => null, 'since' => 0];
+		$after = $index['care_after'][(int)$row['category_id']] ?? null;
+		return [
+			'wear_count' => $worn['count'],
+			'last_worn' => $worn['last'],
+			'wears_since_care' => $worn['since'],
+			'care_due' => $after !== null && $worn['since'] >= $after,
+			'cost_per_wear' => $row['purchase_price'] === null || $worn['count'] === 0
+				? null
+				: (int)round((int)$row['purchase_price'] / $worn['count']),
 		];
 	}
 
 	/**
 	 * What the items of a wardrobe are shown with, read once per request:
-	 * how many open conditions each has, and the photo that stands for it.
+	 * how many open conditions each has, the photo that stands for it,
+	 * how often it was worn, and after how many wears its category wants
+	 * care.
 	 *
-	 * @return array{conditions: array<int, int>, photos: array<int, array<string, mixed>>}
+	 * A wear counts since the last care that resets the counter if it was
+	 * on a later day, or on the same day and said to have been worn after
+	 * the care was logged.
+	 *
+	 * @return array{conditions: array<int, int>, photos: array<int, array<string, mixed>>, worn: array<int, array{count: int, last: ?string, since: int}>, care_after: array<int, int>}
 	 */
 	private function index(int $wardrobeId): array {
 		if (!isset($this->index[$wardrobeId])) {
@@ -345,7 +377,42 @@ class ItemService extends EntityService {
 					$photos[(int)$photo['item_id']] ??= $photo;
 				}
 			}
-			$this->index[$wardrobeId] = ['conditions' => $conditions, 'photos' => $photos];
+			$resets = [];
+			foreach ($this->db->select(Tables::CARE_KINDS, ['wardrobe_id' => $wardrobeId]) as $kind) {
+				$resets[(int)$kind['id']] = (bool)$kind['resets_wear_counter'];
+			}
+			$cares = [];
+			foreach ($this->db->select(Tables::CARES, ['wardrobe_id' => $wardrobeId]) as $care) {
+				if ($resets[(int)$care['kind_id']] ?? false) {
+					$cares[(int)$care['id']] = [(string)$care['care_date'], (int)$care['created_at']];
+				}
+			}
+			$reset = [];
+			foreach ($this->db->select(Tables::CARE_ITEMS, ['wardrobe_id' => $wardrobeId]) as $entry) {
+				$care = $cares[(int)$entry['care_id']] ?? null;
+				if ($care !== null && $care > ($reset[(int)$entry['item_id']] ?? ['', 0])) {
+					$reset[(int)$entry['item_id']] = $care;
+				}
+			}
+			$worn = [];
+			foreach ($this->db->select(Tables::WEAR_ITEMS, ['item_wardrobe_id' => $wardrobeId, 'worn' => true]) as $entry) {
+				$itemId = (int)$entry['item_id'];
+				$date = (string)$entry['wear_date'];
+				$one = $worn[$itemId] ?? ['count' => 0, 'last' => null, 'since' => 0];
+				$one['count']++;
+				$one['last'] = $one['last'] === null || $date > $one['last'] ? $date : $one['last'];
+				if ([$date, (int)$entry['logged_at']] > ($reset[$itemId] ?? ['', 0])) {
+					$one['since']++;
+				}
+				$worn[$itemId] = $one;
+			}
+			$careAfter = [];
+			foreach ($this->db->select(Tables::CATEGORIES, ['wardrobe_id' => $wardrobeId]) as $category) {
+				if ($category['wears_before_care'] !== null) {
+					$careAfter[(int)$category['id']] = (int)$category['wears_before_care'];
+				}
+			}
+			$this->index[$wardrobeId] = ['conditions' => $conditions, 'photos' => $photos, 'worn' => $worn, 'care_after' => $careAfter];
 		}
 		return $this->index[$wardrobeId];
 	}
@@ -449,14 +516,23 @@ class ItemService extends EntityService {
 		if (!in_array($condition, [null, '', 'open', 'none'], true)) {
 			throw ApiException::badRequest('condition must be open or none.');
 		}
+		$careDue = match ($query['care_due'] ?? null) {
+			null, '' => null,
+			'true', '1', true => true,
+			'false', '0', false => false,
+			default => throw ApiException::badRequest('care_due must be true or false.'),
+		};
 		$attributes = $query['attr'] ?? [];
 		if (!is_array($attributes)) {
 			throw ApiException::badRequest('attr must be given as attr[key]=value.');
 		}
 		$words = array_values(array_filter(preg_split('/\s+/', mb_strtolower(is_string($query['q'] ?? null) ? $query['q'] : '')) ?: []));
 
-		$rows = array_values(array_filter($rows, function (array $row) use ($wardrobes, $mine, $owner, $brand, $tag, $colour, $condition, $attributes, $words): bool {
+		$rows = array_values(array_filter($rows, function (array $row) use ($wardrobes, $mine, $owner, $brand, $tag, $colour, $condition, $careDue, $attributes, $words): bool {
 			$wardrobe = $wardrobes[(int)$row['wardrobe_id']];
+			if ($careDue !== null && $this->derived($row)['care_due'] !== $careDue) {
+				return false;
+			}
 			if ($mine && !$wardrobe->isOwn() && !$wardrobe->merged) {
 				return false;
 			}
@@ -515,9 +591,11 @@ class ItemService extends EntityService {
 			throw ApiException::badRequest('sort must be one of ' . implode(', ', self::SORTS) . ', with - before it for the reverse.');
 		}
 		$numeric = in_array($column, ['created_at', 'updated_at'], true);
-		usort($rows, static function (array $a, array $b) use ($column, $descending, $numeric): int {
-			$x = $a[$column];
-			$y = $b[$column];
+		$numeric = $numeric || $column === 'wear_count';
+		$computed = in_array($column, ['wear_count', 'last_worn'], true);
+		usort($rows, function (array $a, array $b) use ($column, $descending, $numeric, $computed): int {
+			$x = $computed ? $this->derived($a)[$column] : $a[$column];
+			$y = $computed ? $this->derived($b)[$column] : $b[$column];
 			// What has no value comes last, whatever the direction.
 			if ($x === null || $y === null) {
 				$order = ($x === null) <=> ($y === null);
@@ -580,6 +658,7 @@ class ItemService extends EntityService {
 		// It leaves the combos it is in, whoever they belong to: nobody's
 		// outfit keeps someone from deleting what is theirs.
 		$this->comboMembers->removeItem($id);
+		$this->events->removeItem($id);
 		$this->db->delete(Tables::ITEM_STATES, ['item_id' => $id]);
 		foreach ($this->db->select(Tables::CONDITIONS, ['item_id' => $id]) as $condition) {
 			$this->changes->deleted($wardrobe->id, 'condition', (string)$condition['uuid']);
@@ -594,6 +673,118 @@ class ItemService extends EntityService {
 		$this->refs->forget(Tables::CONDITIONS);
 		$this->refs->forget(Tables::PHOTOS);
 		$this->forgetIndex();
+	}
+
+	/**
+	 * Moves an item of the viewer's own wardrobe to another one they may
+	 * edit (docs/spec.md §9). Its photos move into the files of the new
+	 * owner, and its history stays attached: states, conditions, care
+	 * events, and the wear events and combos that refer to it.
+	 *
+	 * The body names the wardrobe and the category the item gets there,
+	 * and may name a storage place. Sent again after it was done, it
+	 * answers with the item where it is now.
+	 *
+	 * @param array<string, mixed> $body
+	 * @return array<string, mixed>
+	 */
+	public function move(Viewer $viewer, string $uuid, array $body): array {
+		$own = $viewer->own();
+		$target = is_string($body['wardrobe'] ?? null) ? $viewer->wardrobeByUuid($body['wardrobe']) : null;
+		if ($target === null) {
+			throw ApiException::validation(['wardrobe' => 'There is no such wardrobe.']);
+		}
+		if ($target->id === $own->id) {
+			throw ApiException::validation(['wardrobe' => 'Must be another wardrobe than your own.']);
+		}
+		AccessService::need($target, Permission::Edit);
+		$row = $this->db->selectOne(Tables::ITEMS, ['wardrobe_id' => $own->id, 'uuid' => $uuid]);
+		if ($row === null) {
+			$moved = $this->find($viewer, $uuid, $target->uuid);
+			return $moved === null ? throw ApiException::notFound() : $this->present($moved[0], $target);
+		}
+		$itemId = (int)$row['id'];
+		$input = new Input($body);
+		$category = $input->uuid('category', true);
+		$categoryId = $category === null ? null : $this->refs->id(Tables::CATEGORIES, $target->id, $category);
+		if ($category !== null && $categoryId === null) {
+			$input->error('category', 'There is no such category in that wardrobe.');
+		}
+		$place = $input->uuid('storage_place');
+		$placeId = $place === null ? null : $this->refs->id(Tables::STORAGE_PLACES, $target->id, $place);
+		if ($place !== null && $placeId === null) {
+			$input->error('storage_place', 'There is no such storage place in that wardrobe.');
+		}
+		$input->check();
+
+		$conditions = $this->db->select(Tables::CONDITIONS, ['item_id' => $itemId]);
+		$photos = $this->db->select(Tables::PHOTOS, ['item_id' => $itemId]);
+		foreach ([[Tables::ITEMS, [$row]], [Tables::CONDITIONS, $conditions], [Tables::PHOTOS, $photos]] as [$table, $rows]) {
+			$uuids = array_map(static fn (array $one): string => (string)$one['uuid'], $rows);
+			if ($uuids !== [] && $this->db->count($table, ['wardrobe_id' => $target->id, 'uuid' => $uuids]) > 0) {
+				throw new ApiException(Http::STATUS_CONFLICT, 'id_taken', 'That wardrobe has something with the same id.');
+			}
+		}
+
+		// The files first: a copy that is left over is only a file, a
+		// photo without its file is a loss.
+		$copies = [];
+		$written = [];
+		try {
+			foreach ($photos as $photo) {
+				foreach (['original_file', 'mask_file', 'cutout_file'] as $column) {
+					$copy = $photo[$column] === null ? null : $this->files->copy($own->owner, $target->owner, $uuid, $photo[$column]);
+					$copies[(int)$photo['id']][$column] = $copy;
+					if ($copy !== null) {
+						$written[] = $copy;
+					}
+				}
+			}
+			$this->db->transaction(function () use ($row, $itemId, $own, $target, $categoryId, $placeId, $conditions, $photos, $copies): void {
+				$now = $this->time->nowMs();
+				$fresh = static fn (): array => ['etag' => bin2hex(random_bytes(16)), 'updated_at' => $now];
+				$this->db->update(Tables::ITEMS, [
+					'wardrobe_id' => $target->id,
+					'category_id' => $categoryId,
+					'storage_place_id' => $placeId,
+				] + $fresh(), ['id' => $itemId]);
+				$this->db->update(Tables::ITEM_STATES, ['wardrobe_id' => $target->id], ['item_id' => $itemId]);
+				foreach ($conditions as $condition) {
+					$this->db->update(Tables::CONDITIONS, ['wardrobe_id' => $target->id] + $fresh(), ['id' => (int)$condition['id']]);
+					$this->changes->deleted($own->id, 'condition', (string)$condition['uuid']);
+					$this->changes->changed($target->id, 'condition', (string)$condition['uuid']);
+				}
+				foreach ($photos as $photo) {
+					$files = $copies[(int)$photo['id']];
+					$this->db->update(Tables::PHOTOS, [
+						'wardrobe_id' => $target->id,
+						'original_file' => $files['original_file'],
+						// A cut-out without its mask is made again from
+						// the mask; without either the original is shown.
+						'mask_file' => $files['mask_file'],
+						'cutout_file' => $files['mask_file'] === null ? null : $files['cutout_file'],
+						'version' => (int)$photo['version'] + 1,
+					] + $fresh(), ['id' => (int)$photo['id']]);
+					$this->changes->deleted($own->id, 'photo', (string)$photo['uuid']);
+					$this->changes->changed($target->id, 'photo', (string)$photo['uuid']);
+				}
+				$this->events->moveItem($itemId, $own->id, $target->id);
+				$this->comboMembers->itemChanged($itemId);
+				$this->changes->deleted($own->id, 'item', (string)$row['uuid']);
+				$this->changes->changed($target->id, 'item', (string)$row['uuid']);
+			});
+		} catch (\Throwable $e) {
+			$this->files->delete($target->owner, $written);
+			throw $e;
+		}
+		foreach ($photos as $photo) {
+			$this->files->delete($own->owner, [$photo['original_file'], $photo['mask_file'], $photo['cutout_file']]);
+		}
+		foreach ([Tables::ITEMS, Tables::CONDITIONS, Tables::PHOTOS] as $table) {
+			$this->refs->forget($table);
+		}
+		$this->forgetIndex();
+		return $this->present($this->row($itemId) ?? [], $target);
 	}
 
 	/**

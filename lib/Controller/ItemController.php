@@ -13,6 +13,7 @@ use OCA\Wardrobe\Access\AccessService;
 use OCA\Wardrobe\Http\ApiResponse;
 use OCA\Wardrobe\Service\EntityService;
 use OCA\Wardrobe\Service\ItemService;
+use OCA\Wardrobe\Service\WearService;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Response;
@@ -23,6 +24,7 @@ class ItemController extends EntityController {
 		IRequest $request,
 		AccessService $access,
 		private readonly ItemService $service,
+		private readonly WearService $wears,
 	) {
 		parent::__construct($request, $access);
 	}
@@ -63,10 +65,19 @@ class ItemController extends EntityController {
 	}
 
 	#[NoAdminRequired]
+	#[FrontpageRoute(verb: 'POST', url: '/api/v1/items/{id}/move')]
+	public function move(string $id): Response {
+		return $this->entity($this->service->move($this->access->viewer(), $id, $this->body()));
+	}
+
+	#[NoAdminRequired]
 	#[FrontpageRoute(verb: 'GET', url: '/api/v1/suggestions')]
 	public function suggestions(): Response {
 		/** @var array<string, mixed> $query */
 		$query = $this->request->getParams();
+		if (($query['field'] ?? null) === 'occasion') {
+			return ApiResponse::json($this->wears->occasions($this->access->viewer(), $query));
+		}
 		return ApiResponse::json($this->service->suggestions($this->access->viewer(), $query));
 	}
 }
