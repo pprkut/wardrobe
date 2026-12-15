@@ -7,3 +7,4 @@
 /build/
 /.phpunit.cache/
 /.php-cs-fixer.cache
+/css/

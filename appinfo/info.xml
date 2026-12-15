@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!--
+SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+	<id>wardrobe</id>
+	<name>Wardrobe</name>
+	<summary>What you own and wear</summary>
+	<description><![CDATA[An inventory of clothes and other personal items, with photos, in categories you define. Outfits are made of layers and reusable combinations, and wearing and care are recorded. A wardrobe can be shared with other users and groups, and everything can be exported.]]></description>
+	<version>0.1.0</version>
+	<licence>AGPL-3.0-or-later</licence>
+	<author>Heinz Wiesinger</author>
+	<namespace>Wardrobe</namespace>
+	<category>organization</category>
+	<bugs>https://github.com/pprkut/wardrobe/issues</bugs>
+	<repository type="git">https://github.com/pprkut/wardrobe.git</repository>
+	<dependencies>
+		<php min-version="8.3"/>
+		<nextcloud min-version="34" max-version="35"/>
+	</dependencies>
+	<navigations>
+		<navigation>
+			<name>Wardrobe</name>
+			<route>wardrobe.page.index</route>
+			<icon>app.svg</icon>
+		</navigation>
+	</navigations>
+</info>
