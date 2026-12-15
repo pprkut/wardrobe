@@ -41,6 +41,8 @@ final class WallTest extends WallTestCase {
 				self::assertSame(200, $client->get('/photos/' . $this->things['photo'][0] . "/$file", ['size' => 128])->status, "$insider $file");
 			}
 			self::assertSame('Northwind', $client->get('/suggestions', ['field' => 'brand'])->json()['items'][0]['value']);
+			self::assertCount(2, self::all($client, '/combos', ['wardrobe' => $this->wardrobe]), $insider);
+			self::assertCount(2, $client->get('/combos/' . $this->things['combo'][1] . '/items')->json()['items']);
 		}
 	}
 
@@ -94,10 +96,25 @@ final class WallTest extends WallTestCase {
 				['/items', [], 'category', 'category'],
 				['/items', ['category' => $ownCategory], 'storage_place', 'storage_place'],
 			] as [$path, $body, $member, $target]) {
+				self::assertNotSame([], $this->things[$target]);
 				$real = $client->put("$path/" . Wall::randomId(), [$member => end($this->things[$target])] + $body);
 				$imagined = $client->put("$path/" . Wall::randomId(), [$member => Wall::randomId()] + $body);
 				self::assertSame(422, $real->status, $real->body);
 				self::assertSame($imagined->body, $real->body, "$path tells that the $target exists.");
+			}
+			// A combo of their own can't hold what is the owner's.
+			foreach ([
+				[['type' => 'item', 'item' => $this->things['item'][0]], ['type' => 'item', 'item' => Wall::randomId()]],
+				[['type' => 'item', 'item' => $this->things['item'][0], 'item_wardrobe' => $this->wardrobe], ['type' => 'item', 'item' => Wall::randomId(), 'item_wardrobe' => Wall::randomId()]],
+				[['type' => 'combo', 'combo' => $this->things['combo'][1]], ['type' => 'combo', 'combo' => Wall::randomId()]],
+				[['type' => 'combo', 'combo' => $this->things['combo'][1], 'combo_wardrobe' => $this->wardrobe], ['type' => 'combo', 'combo' => Wall::randomId(), 'combo_wardrobe' => Wall::randomId()]],
+				[['type' => 'slot', 'category' => end($this->things['category'])], ['type' => 'slot', 'category' => Wall::randomId()]],
+				[['type' => 'slot', 'category' => $ownCategory, 'layer' => end($this->things['layer'])], ['type' => 'slot', 'category' => $ownCategory, 'layer' => Wall::randomId()]],
+			] as [$realMember, $imaginedMember]) {
+				$real = $client->put('/combos/' . Wall::randomId(), ['name' => 'Mine', 'members' => [$realMember]]);
+				$imagined = $client->put('/combos/' . Wall::randomId(), ['name' => 'Mine', 'members' => [$imaginedMember]]);
+				self::assertSame(422, $real->status, $real->body);
+				self::assertSame($imagined->body, $real->body);
 			}
 			// A photo of their own can't show a condition of the owner's.
 			$ownItem = self::item([], $outsider);
@@ -134,6 +151,9 @@ final class WallTest extends WallTestCase {
 				['/conditions', ['item' => $taken]],
 				['/photos', ['item' => $taken]],
 				['/photos', ['wardrobe' => $this->wardrobe]],
+				['/combos', ['wardrobe' => $this->wardrobe]],
+				['/combos', ['item' => $taken, 'item_wardrobe' => $this->wardrobe]],
+				['/combos', ['owner' => self::OWNER]],
 				['/suggestions', ['field' => 'brand', 'wardrobe' => $this->wardrobe]],
 			] as [$path, $query]) {
 				self::assertSame([], $client->get($path, $query)->json()['items'], $path . ' ' . json_encode($query));
@@ -196,6 +216,52 @@ final class WallTest extends WallTestCase {
 		}
 		foreach (Wall::ENTITIES as $kind => $path) {
 			self::assertCount(count($this->things[$kind]), self::all(self::as(self::OWNER), $path));
+		}
+	}
+
+	public function testAComboWithAnItemTheViewerCanNotSeeDoesNotExistForThem(): void {
+		// frank lets the owner see his wardrobe, and nobody else. The
+		// owner's grantees are outsiders to whatever holds his item.
+		$franks = self::item(['name' => 'A borrowed hat'], 'frank');
+		self::grant('frank', 'user', self::OWNER, 'view');
+		$grantees = [self::VIEWER, self::EDITOR];
+		$before = [];
+		foreach ($grantees as $grantee) {
+			$before[$grantee] = Wall::survey(self::as($grantee));
+		}
+
+		$direct = self::make('/combos', ['name' => 'With the hat', 'listed' => true, 'tags' => ['borrowed'], 'members' => [
+			['type' => 'item', 'item' => $this->things['item'][0]],
+			['type' => 'item', 'item' => $franks],
+		]]);
+		$around = self::make('/combos', ['name' => 'Around it', 'listed' => true, 'members' => [['type' => 'combo', 'combo' => $direct]]]);
+		$deep = self::make('/combos', ['name' => 'Deep', 'members' => [
+			['type' => 'combo', 'combo' => $this->things['combo'][0]],
+			['type' => 'combo', 'combo' => $around],
+		]]);
+		self::assertCount(5, self::all(self::as(self::OWNER), '/combos'));
+
+		foreach ($grantees as $grantee) {
+			$client = self::as($grantee);
+			Wall::assertSurveyUnchanged($before[$grantee], $client, 'Combos with a hidden item.');
+			foreach ([$direct, $around, $deep] as $hidden) {
+				Wall::assertAsIfUnknown($client, 'combo', $hidden, ['wardrobe' => $this->wardrobe]);
+			}
+			Wall::assertAsIfUnknown($client, 'item', $franks, ['wardrobe' => self::wardrobeId('frank')]);
+			// The item they do see is in two combos for them, not five.
+			self::assertCount(2, self::all($client, '/combos', ['item' => $this->things['item'][0]]));
+			self::assertSame([], self::all($client, '/combos', ['q' => 'hat']));
+			self::assertSame([], self::all($client, '/combos', ['tag' => 'borrowed']));
+		}
+		// Naming a hidden combo as a member is naming nothing.
+		$real = self::as(self::EDITOR)->put('/combos/' . Wall::randomId(), ['wardrobe' => $this->wardrobe, 'name' => 'Mine', 'members' => [['type' => 'combo', 'combo' => $deep]]]);
+		$imagined = self::as(self::EDITOR)->put('/combos/' . Wall::randomId(), ['wardrobe' => $this->wardrobe, 'name' => 'Mine', 'members' => [['type' => 'combo', 'combo' => Wall::randomId()]]]);
+		self::assertSame(422, $real->status, $real->body);
+		self::assertSame($imagined->body, $real->body);
+		// And frank sees none of what was built on his hat.
+		self::assertSame([], self::all(self::as('frank'), '/combos'));
+		foreach ([$direct, $around, $deep] as $hidden) {
+			Wall::assertAsIfUnknown(self::as('frank'), 'combo', $hidden, ['wardrobe' => $this->wardrobe]);
 		}
 	}
 
