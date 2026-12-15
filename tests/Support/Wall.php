@@ -173,7 +173,65 @@ final class Wall {
 				$cursor = $response->status === 200 ? ($response->json()['next_cursor'] ?? null) : null;
 			} while ($cursor !== null);
 		}
+		return $answers + self::feed($client) + self::export($client);
+	}
+
+	/**
+	 * The whole change feed of a user, from the start and from a cursor
+	 * that makes it start anew. Of a cursor, everything but the time it
+	 * was given at is part of the answer: where the user is in the feed
+	 * must not move with what others do.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function feed(Client $client): array {
+		$answers = [];
+		$read = static function (array $query) use ($client): array {
+			$response = $client->get('/changes', $query);
+			Assert::assertSame(200, $response->status, $response->body);
+			$answer = $response->json();
+			$cursor = json_decode((string)base64_decode(strtr($answer['cursor'], '-_', '+/'), true), true, 4, JSON_THROW_ON_ERROR);
+			unset($cursor['t']);
+			return [$answer, $cursor];
+		};
+		$since = null;
+		$page = 0;
+		do {
+			[$answer, $cursor] = $read(['limit' => 100] + ($since === null ? [] : ['since' => $since]));
+			$since = $answer['cursor'];
+			$answers['/changes#' . $page++] = json_encode([$answer['reset'], $answer['changes'], $cursor, $answer['has_more']], JSON_THROW_ON_ERROR);
+		} while ($answer['has_more']);
+		$stale = rtrim(strtr(base64_encode(json_encode(['f' => 'stale'] + $cursor + ['t' => time()], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+		[$answer, $cursor] = $read(['since' => $stale]);
+		Assert::assertTrue($answer['reset']);
+		$answers['/changes#reset'] = json_encode([$answer['changes'], $cursor], JSON_THROW_ON_ERROR);
 		return $answers;
+	}
+
+	/**
+	 * What a user's export holds: the names of its entries and its data,
+	 * but for the time it was made at.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function export(Client $client): array {
+		$response = $client->get('/export');
+		Assert::assertSame(200, $response->status, substr($response->body, 0, 300));
+		$path = tempnam(sys_get_temp_dir(), 'wardrobe-wall');
+		Assert::assertIsString($path);
+		file_put_contents($path, $response->body);
+		$zip = new \ZipArchive();
+		Assert::assertTrue($zip->open($path, \ZipArchive::RDONLY));
+		$names = [];
+		for ($i = 0; $i < $zip->numFiles; $i++) {
+			$names[] = (string)$zip->getNameIndex($i);
+		}
+		$data = json_decode((string)$zip->getFromName('wardrobe.json'), true, 64, JSON_THROW_ON_ERROR);
+		$zip->close();
+		unlink($path);
+		unset($data['exported_at']);
+		sort($names);
+		return ['/export' => json_encode([$names, $data], JSON_THROW_ON_ERROR)];
 	}
 
 	/**
