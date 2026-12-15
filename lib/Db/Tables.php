@@ -23,6 +23,10 @@ final class Tables {
 	public const CARE_KINDS = 'wdr_care_kinds';
 	public const CATEGORIES = 'wdr_categories';
 	public const ATTRIBUTES = 'wdr_attributes';
+	public const ITEMS = 'wdr_items';
+	public const ITEM_STATES = 'wdr_item_states';
+	public const CONDITIONS = 'wdr_conditions';
+	public const PHOTOS = 'wdr_photos';
 
 	/**
 	 * The tables whose rows belong to one wardrobe, by their column
@@ -37,6 +41,10 @@ final class Tables {
 		self::CARE_KINDS,
 		self::CATEGORIES,
 		self::ATTRIBUTES,
+		self::ITEMS,
+		self::ITEM_STATES,
+		self::CONDITIONS,
+		self::PHOTOS,
 	];
 
 	/**
@@ -52,10 +60,12 @@ final class Tables {
 		],
 		self::STORAGE_PLACES => [
 			[self::STORAGE_PLACES, 'parent_id'],
+			[self::ITEMS, 'storage_place_id'],
 		],
 		self::CARE_KINDS => [],
 		self::CATEGORIES => [
 			[self::CATEGORIES, 'parent_id'],
+			[self::ITEMS, 'category_id'],
 		],
 	];
 }

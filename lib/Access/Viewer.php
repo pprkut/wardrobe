@@ -102,6 +102,20 @@ final class Viewer {
 	}
 
 	/**
+	 * How the viewer may see an item, or null if they may not. Every
+	 * query for items, and for what hangs on an item, asks here.
+	 *
+	 * Today an item is seen with its wardrobe. A grant on a category or
+	 * on an item (docs/spec.md §9) would be decided here, and nowhere
+	 * else; until those scopes are implemented they cover nothing.
+	 *
+	 * @param array<string, mixed> $item the item's row
+	 */
+	public function item(array $item): ?WardrobeAccess {
+		return $this->wardrobes[(int)$item['wardrobe_id']] ?? null;
+	}
+
+	/**
 	 * @return list<AppliedGrant>
 	 */
 	public function grants(): array {
