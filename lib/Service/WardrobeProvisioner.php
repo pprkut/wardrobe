@@ -11,6 +11,7 @@ namespace OCA\Wardrobe\Service;
 
 use OCA\Wardrobe\Db\Db;
 use OCA\Wardrobe\Db\Tables;
+use OCA\Wardrobe\Photo\PhotoFiles;
 use OCA\Wardrobe\Seed\Seeder;
 use OCA\Wardrobe\Util\Time;
 use OCA\Wardrobe\Util\Uuid;
@@ -25,6 +26,7 @@ class WardrobeProvisioner {
 		private readonly Db $db,
 		private readonly Time $time,
 		private readonly Seeder $seeder,
+		private readonly PhotoFiles $files,
 	) {
 	}
 
@@ -75,6 +77,11 @@ class WardrobeProvisioner {
 			return;
 		}
 		$id = (int)$row['id'];
+		// The files the app wrote for the photos go with the wardrobe.
+		foreach ($this->db->select(Tables::PHOTOS, ['wardrobe_id' => $id]) as $photo) {
+			$this->files->delete($userId, [$photo['original_file'], $photo['mask_file'], $photo['cutout_file']]);
+			$this->files->forgetThumbnails((int)$photo['id']);
+		}
 		$this->db->transaction(function () use ($id): void {
 			$grantIds = array_map(
 				static fn (array $grant): int => (int)$grant['id'],

@@ -16,16 +16,6 @@ use OCA\Wardrobe\Tests\Support\ApiTestCase;
  * order, what is in use, and the attribute definitions.
  */
 final class CategoryTest extends ApiTestCase {
-	/**
-	 * @param array<string, mixed> $body
-	 */
-	private static function make(string $path, array $body, string $user = 'alice'): string {
-		$id = self::uuid();
-		$response = self::as($user)->put("$path/$id", $body);
-		self::assertSame(201, $response->status, $response->body);
-		return $id;
-	}
-
 	public function testCategoriesFormATree(): void {
 		$alice = self::as('alice');
 		$root = self::make('/categories', ['name' => 'Sport']);

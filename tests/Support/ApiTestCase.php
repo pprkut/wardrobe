@@ -82,6 +82,41 @@ abstract class ApiTestCase extends TestCase {
 	}
 
 	/**
+	 * Makes an entity and returns its id.
+	 *
+	 * @param array<string, mixed> $body
+	 */
+	protected static function make(string $path, array $body, string $user = 'alice'): string {
+		$id = self::uuid();
+		$response = self::as($user)->put("$path/$id", $body);
+		self::assertSame(201, $response->status, $response->body);
+		return $id;
+	}
+
+	/**
+	 * Makes an item in a category of its own and returns its id.
+	 *
+	 * @param array<string, mixed> $body
+	 */
+	protected static function item(array $body = [], string $user = 'alice'): string {
+		if (!isset($body['category'])) {
+			$wardrobe = $body['wardrobe'] ?? self::wardrobeId($user);
+			$body['category'] = self::all(self::as($user), '/categories', ['wardrobe' => $wardrobe])[0]['id'];
+		}
+		return self::make('/items', $body, $user);
+	}
+
+	/**
+	 * Makes a photo of an item with an original and returns its id.
+	 */
+	protected static function photo(string $item, string $user = 'alice', ?string $original = null): string {
+		$id = self::make('/photos', ['item' => $item], $user);
+		$response = self::as($user)->upload('PUT', "/photos/$id/original", $original ?? Pictures::png(40, 30), 'image/png');
+		self::assertSame(200, $response->status, $response->body);
+		return $id;
+	}
+
+	/**
 	 * The id of a user's own wardrobe.
 	 */
 	protected static function wardrobeId(string $user): string {
