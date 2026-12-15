@@ -1448,6 +1448,237 @@ paths:
         "412":
           $ref: "#/components/responses/PreconditionFailed"
 
+  /combos:
+    get:
+      operationId: listCombos
+      summary: The combos this user may see
+      description: >
+        Of every wardrobe the user may see, in one list. A combo exists for a user only if they may see its wardrobe and every item in it, at any depth.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - name: listed
+          in: query
+          description: >
+            `true` for outfits, `false` for the combos that are only building blocks.
+          schema:
+            type: boolean
+        - name: mine
+          in: query
+          description: >
+            With `true`, only the combos of the user's own wardrobe and of the wardrobes they merged.
+          schema:
+            type: boolean
+        - name: owner
+          in: query
+          description: >
+            Only the combos of the wardrobe of this user.
+          schema:
+            type: string
+        - name: tag
+          in: query
+          description: >
+            Only the combos with this tag.
+          schema:
+            type: string
+        - name: item
+          in: query
+          description: >
+            Only the combos that hold this item, at any depth.
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - name: item_wardrobe
+          in: query
+          description: >
+            The wardrobe of `item`, if its id is not enough.
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - name: q
+          in: query
+          description: >
+            Free text: every word must be in the name, the note or the tags.
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: >
+            `name`, `created_at` or `updated_at`, with `-` before it for the reverse. Without it `name`.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The combos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Combo"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /combos/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getCombo
+      summary: One of the combos
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The entity.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Combo"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putCombo
+      summary: Make or replace one of the combos
+      description: >
+        Made in the wardrobe the body names, or else in the user's own. Its members may be items and combos of any wardrobe the user may see; a combo can't contain itself, at any depth. The members are replaced as a whole.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ComboInput"
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Combo"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Combo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deleteCombo
+      summary: Delete one of the combos
+      description: >
+        It leaves the combos it is nested in.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+
+  /combos/{id}/items:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: listComboItems
+      summary: A combo flattened
+      description: >
+        The items of the combo and of the combos in it, at any depth, each
+        once and with the layer it is worn in, and the slots that are
+        still open.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The items and the open slots, in the order of the members.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, slots]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [item, wardrobe, state, layer, path]
+                      properties:
+                        item:
+                          $ref: "#/components/schemas/Uuid"
+                        wardrobe:
+                          description: The wardrobe of the item.
+                          $ref: "#/components/schemas/Uuid"
+                        state:
+                          $ref: "#/components/schemas/ItemStateName"
+                        layer:
+                          $ref: "#/components/schemas/LayerRef"
+                        path:
+                          description: The ids of the members that lead to the item, the outermost first.
+                          type: array
+                          items:
+                            $ref: "#/components/schemas/Uuid"
+                  slots:
+                    type: array
+                    items:
+                      type: object
+                      required: [category, wardrobe, layer, path]
+                      properties:
+                        category:
+                          $ref: "#/components/schemas/Uuid"
+                        wardrobe:
+                          $ref: "#/components/schemas/Uuid"
+                        layer:
+                          $ref: "#/components/schemas/LayerRef"
+                        path:
+                          type: array
+                          items:
+                            $ref: "#/components/schemas/Uuid"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
   /photos:
     get:
       operationId: listPhotos
@@ -2941,6 +3172,235 @@ components:
           type: integer
           minimum: 0
           description: Where it stands among the photos of its item. A new one goes after the last by default.
+
+    Combo:
+      type: object
+      description: >
+        A named set of items, other combos and open slots. A listed combo
+        is an outfit.
+      required: [id, wardrobe, name, note, tags, listed, members, unavailable_items, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        note:
+          type: [string, "null"]
+          maxLength: 10000
+        tags:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        listed:
+          type: boolean
+          default: false
+        members:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [id, type, item, item_wardrobe, combo, combo_wardrobe, category, layer, keep_layers, placement]
+            properties:
+              id:
+                $ref: "#/components/schemas/Uuid"
+              type:
+                type: string
+                enum: [item, combo, slot]
+                description: An item, another combo, or an open slot for any item of a category.
+              item:
+                description: For the type `item`.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              item_wardrobe:
+                description: The wardrobe of the item. Without it the item is looked for in the combo's wardrobe first.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              combo:
+                description: For the type `combo`.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              combo_wardrobe:
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              category:
+                description: For the type `slot`, a category of the combo's wardrobe.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              layer:
+                description: >
+                  A layer of the combo's wardrobe. Without it an item is in the
+                  default layer of its category.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              keep_layers:
+                type: boolean
+                default: true
+                description: >
+                  For a nested combo: whether its members keep their own layers. If
+                  not, it is put as a whole into `layer`, or without one into the
+                  layer most of its items are in.
+              placement:
+                description: Where the member is in the picture; null to let the picture arrange it.
+                oneOf:
+                  - $ref: "#/components/schemas/Placement"
+                  - type: "null"
+        unavailable_items:
+          type: integer
+          minimum: 0
+          description: How many of its items, at any depth, are retired.
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    ComboInput:
+      type: object
+      description: >
+        What a client sends to make or replace a combo. Members that are
+        left out are null or their default; other members are ignored.
+      required: [name]
+      additionalProperties: true
+      properties:
+        wardrobe:
+          description: The wardrobe to make the combo in.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        note:
+          type: [string, "null"]
+          maxLength: 10000
+        tags:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+        listed:
+          type: boolean
+        members:
+          type: array
+          maxItems: 200
+          description: In their order. They replace the members there are.
+          items:
+            type: object
+            required: [type]
+            additionalProperties: true
+            properties:
+              id:
+                description: Made by the client, so that a placement stays with its member. Without it the server makes one.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              type:
+                type: string
+                enum: [item, combo, slot]
+                description: An item, another combo, or an open slot for any item of a category.
+              item:
+                description: For the type `item`.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              item_wardrobe:
+                description: The wardrobe of the item. Without it the item is looked for in the combo's wardrobe first.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              combo:
+                description: For the type `combo`.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              combo_wardrobe:
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              category:
+                description: For the type `slot`, a category of the combo's wardrobe.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              layer:
+                description: >
+                  A layer of the combo's wardrobe. Without it an item is in the
+                  default layer of its category.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              keep_layers:
+                type: boolean
+                default: true
+                description: >
+                  For a nested combo: whether its members keep their own layers. If
+                  not, it is put as a whole into `layer`, or without one into the
+                  layer most of its items are in.
+              placement:
+                description: Where the member is in the picture; null to let the picture arrange it.
+                oneOf:
+                  - $ref: "#/components/schemas/Placement"
+                  - type: "null"
+
+    Placement:
+      type: object
+      description: >
+        Where a member is in the picture of its combo. `x` and `y` are the
+        centre of the member, as parts of the width and the height of the
+        picture (0 to 1 is inside it). `scale` multiplies the size the
+        picture would give the member by itself, `rotation` is in degrees
+        clockwise, and a higher `z` is in front.
+      required: [x, y, scale, rotation, z]
+      properties:
+        x:
+          type: number
+          minimum: -10
+          maximum: 10
+        y:
+          type: number
+          minimum: -10
+          maximum: 10
+        scale:
+          type: number
+          minimum: 0.01
+          maximum: 100
+        rotation:
+          type: number
+          minimum: -360
+          maximum: 360
+        z:
+          type: integer
+
+    LayerRef:
+      description: A layer as it is needed to draw, or null if none is known.
+      oneOf:
+        - type: object
+          required: [id, wardrobe, name, position]
+          properties:
+            id:
+              $ref: "#/components/schemas/Uuid"
+            wardrobe:
+              $ref: "#/components/schemas/Uuid"
+            name:
+              type: string
+            position:
+              type: integer
+        - type: "null"
 
     Timestamp:
       type: string
