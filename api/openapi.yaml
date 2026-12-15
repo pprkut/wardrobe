@@ -2480,6 +2480,121 @@ paths:
         "412":
           $ref: "#/components/responses/NotAnApiRequest"
 
+  /changes:
+    get:
+      operationId: listChanges
+      summary: What changed for this user since a cursor
+      description: >
+        Entities that were made or changed, and ids that are gone, in the
+        order of a server-wide sequence, across every wardrobe the user
+        may see. Without `since`, from the start: replaying all of it
+        gives the same as fetching every list.
+
+
+        A change carries the entity as the user may see it now. If they
+        may not see it (any more), or it was deleted, `deleted` is true: a
+        client removes the entity if it has it and ignores the change if
+        it doesn't. An id may come as deleted that the client never had.
+
+
+        With `reset`, what the user may see has changed (a grant was
+        made, removed or changed), or the cursor is older than deletions
+        are remembered: the client throws away everything it has, fetches
+        every list again, and goes on from `cursor`. Wear events of other
+        wardrobes in which an item was worn that the user may see come
+        with `partial` set, as in `/wear-events`.
+      parameters:
+        - name: since
+          in: query
+          description: The `cursor` of the last answer. Opaque.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The changes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Changes"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /export:
+    get:
+      operationId: exportWardrobe
+      summary: The user's own wardrobe as one archive
+      description: >
+        A ZIP archive with `wardrobe.json` and the files of the photos, as
+        `docs/export-format.md` describes. It holds the user's own
+        wardrobe only: no grants, nothing that is shared with the user,
+        and no reference to things of other wardrobes.
+      responses:
+        "200":
+          description: The archive.
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /import:
+    post:
+      operationId: importWardrobe
+      summary: Read an archive into the user's own wardrobe
+      description: >
+        Into a wardrobe without items, combos, events and storage places,
+        the archive is read as it is, and its lists take the place of the
+        ones the wardrobe was seeded with. Into a wardrobe with content
+        it is read by id, and `mode` says what happens to an entity that
+        is there already. All of it is read or nothing. Archives of older
+        versions of the format are read.
+      parameters:
+        - name: mode
+          in: query
+          description: >
+            Needed for a wardrobe with content. `skip` leaves what is there, `replace` overwrites it.
+          schema:
+            type: string
+            enum: [skip, replace]
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: What was read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+        "413":
+          description: >
+            `image_too_large`, for an image of the archive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/Invalid"
+
   /settings:
     get:
       operationId: getSettings
@@ -3736,6 +3851,69 @@ components:
             - type: "null"
         note:
           type: [string, "null"]
+
+    Changes:
+      type: object
+      required: [reset, changes, cursor, has_more]
+      properties:
+        reset:
+          type: boolean
+          description: Throw away everything, fetch every list again, and go on from `cursor`.
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Change"
+        cursor:
+          type: string
+          description: Where to go on, as `since`.
+        has_more:
+          type: boolean
+          description: Whether more changes are waiting already.
+
+    Change:
+      type: object
+      required: [kind, id, wardrobe, deleted, entity]
+      properties:
+        kind:
+          type: string
+          enum: [grant, layer, storage_place, care_kind, category, attribute, item, condition, photo, combo, wear_event, care_event]
+          description: Clients ignore kinds they don't know.
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          description: The wardrobe the entity is in. Ids are unique within a wardrobe.
+          $ref: "#/components/schemas/Uuid"
+        deleted:
+          type: boolean
+          description: The entity is gone, or gone for this user.
+        entity:
+          description: The entity as its own path returns it; null when `deleted`.
+          type: [object, "null"]
+
+    ImportResult:
+      type: object
+      required: [empty, created, replaced, skipped, dropped_references]
+      properties:
+        empty:
+          type: boolean
+          description: Whether the wardrobe counted as empty, and its seeded lists were replaced.
+        created:
+          $ref: "#/components/schemas/ImportCounts"
+        replaced:
+          $ref: "#/components/schemas/ImportCounts"
+        skipped:
+          $ref: "#/components/schemas/ImportCounts"
+        dropped_references:
+          type: integer
+          minimum: 0
+          description: Members of combos and items of events that the wardrobe doesn't have and that were left out.
+
+    ImportCounts:
+      type: object
+      description: A number per list of the archive.
+      additionalProperties:
+        type: integer
+        minimum: 0
 
     Photo:
       type: object
