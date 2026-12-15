@@ -49,6 +49,249 @@ function picture(width, height) {
 }
 
 /**
+ * Garments as outlines, in parts of their picture: enough to see where
+ * the arrangement puts what. Each becomes a photo on a plain background
+ * and the mask that cuts it out.
+ */
+const GARMENTS = {
+	tshirt: { name: 'White T-shirt', category: 'T-shirts', size: [600, 600], colour: '#f4f4ee', shape: [[0.3, 0.05], [0.42, 0.1], [0.58, 0.1], [0.7, 0.05], [0.98, 0.25], [0.85, 0.42], [0.74, 0.34], [0.74, 0.95], [0.26, 0.95], [0.26, 0.34], [0.15, 0.42], [0.02, 0.25]] },
+	jeans: { name: 'Blue jeans', category: 'Trousers', size: [400, 800], colour: '#3b5b8c', shape: [[0.12, 0.02], [0.88, 0.02], [0.95, 0.98], [0.6, 0.98], [0.5, 0.3], [0.4, 0.98], [0.05, 0.98]] },
+	jacket: { name: 'Rain jacket', category: 'Jackets and coats', size: [640, 680], colour: '#c9a227', shape: [[0.32, 0.04], [0.5, 0.1], [0.68, 0.04], [0.9, 0.16], [0.98, 0.8], [0.84, 0.82], [0.78, 0.4], [0.78, 0.96], [0.22, 0.96], [0.22, 0.4], [0.16, 0.82], [0.02, 0.8], [0.1, 0.16]] },
+	sneakers: { name: 'Sneakers', category: 'Shoes', size: [600, 300], colour: '#b5482f', shape: [[0.05, 0.35], [0.3, 0.3], [0.5, 0.55], [0.9, 0.65], [0.97, 0.85], [0.95, 0.95], [0.05, 0.95]] },
+	cap: { name: 'Cap', category: 'Hats and caps', size: [400, 260], colour: '#2f6f4f', shape: [[0.1, 0.75], [0.12, 0.4], [0.3, 0.15], [0.55, 0.1], [0.75, 0.25], [0.8, 0.6], [0.98, 0.72], [0.97, 0.85], [0.6, 0.8], [0.1, 0.85]] },
+	bag: { name: 'Tote bag', category: 'Bags', size: [400, 500], colour: '#7a5c3e', shape: [[0.1, 0.4], [0.3, 0.4], [0.35, 0.1], [0.65, 0.1], [0.7, 0.4], [0.9, 0.4], [0.95, 0.97], [0.05, 0.97]] },
+	scarf: { name: 'Scarf', category: 'Scarves and gloves', size: [300, 600], colour: '#8a3f6b', shape: [[0.3, 0.02], [0.7, 0.02], [0.72, 0.6], [0.9, 0.98], [0.55, 0.98], [0.5, 0.7], [0.45, 0.98], [0.1, 0.98], [0.28, 0.6]] },
+	dress: { name: 'Summer dress', category: 'Dresses and jumpsuits', size: [500, 900], colour: '#d46a8c', shape: [[0.35, 0.03], [0.45, 0.1], [0.55, 0.1], [0.65, 0.03], [0.72, 0.3], [0.62, 0.4], [0.9, 0.97], [0.1, 0.97], [0.38, 0.4], [0.28, 0.3]] },
+}
+
+/**
+ * Outfits: made through the views, arranged, switched and worn.
+ *
+ * @param {import('playwright').Page} page the page, logged in
+ * @param {(name: string) => Promise<unknown>} shot takes a screenshot of the page
+ * @param {(selector: string) => Promise<unknown>} loaded waits for an image
+ */
+async function outfits(page, shot, loaded) {
+	const expect = (condition, what) => {
+		if (!condition) {
+			throw new Error(what)
+		}
+	}
+	// The garments are made over the API, as another client would: an
+	// item, a photo, its file and its mask.
+	const made = await page.evaluate(async (garments) => {
+		const base = `${window.OC.generateUrl('/apps/wardrobe/api/v1')}`
+		const call = async (method, path, body) => {
+			const file = body instanceof Blob
+			const response = await fetch(base + path, {
+				method,
+				headers: { requesttoken: window.OC.requestToken, ...(file ? { 'Content-Type': body.type } : body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+				body: file ? body : body === undefined ? undefined : JSON.stringify(body),
+			})
+			if (!response.ok) {
+				throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`)
+			}
+			return response.json()
+		}
+		const draw = (garment, background, colour) => {
+			const canvas = document.createElement('canvas')
+			const [width, height] = garment.size
+			canvas.width = width
+			canvas.height = height
+			const surface = canvas.getContext('2d')
+			surface.fillStyle = background
+			surface.fillRect(0, 0, width, height)
+			surface.beginPath()
+			garment.shape.forEach(([x, y], index) => surface[index === 0 ? 'moveTo' : 'lineTo'](x * width, y * height))
+			surface.closePath()
+			surface.fillStyle = colour
+			surface.fill()
+			if (colour !== '#fff') {
+				surface.lineWidth = 3
+				surface.strokeStyle = 'rgba(0, 0, 0, 0.35)'
+				surface.stroke()
+			}
+			return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+		}
+		const categories = (await call('GET', '/categories?limit=200')).items
+		const ids = {}
+		for (const [key, garment] of Object.entries(garments)) {
+			const category = categories.find((candidate) => candidate.name === garment.category)
+			const item = crypto.randomUUID()
+			const photo = crypto.randomUUID()
+			await call('PUT', `/items/${item}`, { category: category.id, name: garment.name })
+			await call('PUT', `/photos/${photo}`, { item })
+			await call('PUT', `/photos/${photo}/original`, await draw(garment, '#d9d6cf', garment.colour))
+			const masked = await call('PUT', `/photos/${photo}/mask`, await draw(garment, '#000', '#fff'))
+			if (masked.displayed !== 'cutout') {
+				throw new Error(`The photo of ${key} is displayed as ${masked.displayed}.`)
+			}
+			ids[key] = item
+		}
+		const wardrobe = categories[0].wardrobe
+		// A building block, and outfits that the views don't have to make.
+		const basics = crypto.randomUUID()
+		await call('PUT', `/combos/${basics}`, { name: 'Basics', listed: false, members: [{ type: 'item', item: ids.tshirt }, { type: 'item', item: ids.jeans }] })
+		const weekend = crypto.randomUUID()
+		await call('PUT', `/combos/${weekend}`, {
+			name: 'Weekend',
+			listed: true,
+			members: [
+				{ type: 'combo', combo: basics },
+				...['jacket', 'sneakers', 'cap', 'bag', 'scarf'].map((key) => ({ type: 'item', item: ids[key] })),
+			],
+		})
+		await call('PUT', `/combos/${crypto.randomUUID()}`, { name: 'Summer', listed: true, members: ['dress', 'sneakers', 'cap', 'bag'].map((key) => ({ type: 'item', item: ids[key] })) })
+		return { ids, wardrobe, weekend }
+	}, GARMENTS)
+	const until = async (check, what) => {
+		for (let tries = 0; tries < 100; tries++) {
+			if (await check()) {
+				return
+			}
+			await page.waitForTimeout(100)
+		}
+		throw new Error(what)
+	}
+	const pictures = () => page.waitForFunction(() => {
+		const images = [...document.querySelectorAll('.wdr-outfit img')]
+		return images.length > 0 && images.every((image) => image.complete && image.naturalWidth > 0)
+	})
+	const part = (name) => page.locator('.wdr-outfit').first().screenshot({ path: `${out}/${name}.png` })
+	const combo = () => page.evaluate(async (id) => {
+		const response = await fetch(`${window.OC.generateUrl('/apps/wardrobe/api/v1')}/combos/${id}`, { headers: { requesttoken: window.OC.requestToken } })
+		return response.json()
+	}, page.url().split('/').pop())
+
+	// The mask editor, on the photo of the first item: paint, undo, save.
+	await page.goto(`${base}/index.php/apps/wardrobe/#/items`)
+	await page.click('a:has-text("Striped shirt")')
+	await page.click('a[aria-label="Cut out photo 1"]')
+	await page.waitForFunction(() => document.querySelector('canvas.wdr-mask')?.width === 300)
+	const canvas = await page.locator('canvas.wdr-mask').boundingBox()
+	const stroke = async (from, to) => {
+		await page.mouse.move(canvas.x + canvas.width * from[0], canvas.y + canvas.height * from[1])
+		await page.mouse.down()
+		await page.mouse.move(canvas.x + canvas.width * to[0], canvas.y + canvas.height * to[1], { steps: 8 })
+		await page.mouse.up()
+	}
+	await page.fill('#wdr-mask-size', '30')
+	// The background around the block that stands for the garment.
+	await stroke([0.1, 0.05], [0.1, 0.95])
+	await stroke([0.9, 0.05], [0.9, 0.95])
+	await stroke([0.1, 0.03], [0.9, 0.03])
+	await stroke([0.1, 0.97], [0.9, 0.97])
+	await stroke([0.5, 0.2], [0.5, 0.8])
+	await page.click('button:has-text("Undo")')
+	// With the keyboard too: a dab in a corner.
+	await page.focus('canvas.wdr-mask')
+	for (let step = 0; step < 4; step++) {
+		await page.keyboard.press('Shift+ArrowLeft')
+		await page.keyboard.press('Shift+ArrowUp')
+	}
+	await page.keyboard.press('Space')
+	await shot('mask-editor')
+	await page.click('button:has-text("Save the cut-out")')
+	await page.waitForSelector('dl.wdr-details')
+	await loaded('.wdr-photos img')
+	const cut = await page.$eval('.wdr-photos img', (image) => [image.naturalWidth, image.naturalHeight])
+	// The cut-out is trimmed to what is kept: the block, not the photo.
+	expect(cut[0] < 300 * 0.9 && cut[1] < 400 * 0.9 && cut[0] > 100, `The cut-out is ${cut.join('x')}.`)
+	await shot('item-cut-out')
+
+	// An outfit made with the editor: items, and a slot for the shoes.
+	await page.click('a:has-text("Outfits")')
+	await pictures()
+	await shot('outfits')
+	await page.click('a:has-text("New outfit")')
+	await page.fill('#wdr-outfit-name', 'Rainy day')
+	await page.fill('#wdr-outfit-tags', 'autumn')
+	for (const key of ['tshirt', 'jeans', 'jacket', 'cap']) {
+		await page.selectOption('#wdr-outfit-add-item', `${made.wardrobe}/${made.ids[key]}`)
+		await page.click('button:has-text("Add item")')
+	}
+	await page.selectOption('#wdr-outfit-add-slot', { label: 'Shoes' })
+	await page.click('button:has-text("Add slot")')
+	await shot('outfit-form')
+	await page.click('button[type="submit"]')
+	await page.waitForSelector('.wdr-outfit')
+	await pictures()
+	expect(await page.locator('.wdr-outfit__member').count() === 5, 'The outfit has not five pieces.')
+	await part('outfit-rainy-day')
+	await shot('outfit')
+	// Without the outer layer, what is under the jacket.
+	await page.uncheck('label:has-text("Outerwear") input')
+	expect(await page.locator('.wdr-outfit__member').count() === 4, 'Switching a layer off hid nothing.')
+	await part('outfit-rainy-day-without-outerwear')
+	await page.check('label:has-text("Outerwear") input')
+
+	// Arranging: the jacket is dragged aside, the cap moved by keyboard.
+	await page.click('button:has-text("Arrange the picture")')
+	const jacket = page.locator('button.wdr-outfit__member', { has: page.locator('img') }).filter({ hasText: '' }).nth(2)
+	const box = await jacket.boundingBox()
+	const frame = await page.locator('.wdr-outfit').boundingBox()
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+	await page.mouse.down()
+	await page.mouse.move(box.x + box.width / 2 + frame.width * 0.2, box.y + box.height / 2 + frame.height * 0.1, { steps: 6 })
+	await page.mouse.up()
+	await page.waitForFunction(() => [...document.querySelectorAll('button')].some((button) => button.textContent.includes('Arrange everything automatically')))
+	let stored = await combo()
+	const dragged = stored.members.filter((member) => member.placement !== null)
+	expect(dragged.length === 1, `Dragging placed ${dragged.length} members.`)
+	await page.locator('button.wdr-outfit__member').first().focus()
+	await page.keyboard.press('ArrowRight')
+	await until(async () => (await combo()).members.filter((member) => member.placement !== null).length === 2, 'The keyboard placed nothing.')
+	stored = await combo()
+	await pictures()
+	await part('outfit-rainy-day-arranged')
+	await page.click('button:has-text("Arrange everything automatically")')
+	await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((button) => button.textContent.includes('Arrange everything automatically')))
+	expect((await combo()).members.every((member) => member.placement === null), 'Not everything was given back to the arrangement.')
+
+	// Wearing it: the slot is filled, the cap left out.
+	await page.click('a:has-text("Wear this")')
+	await page.waitForSelector('#wdr-wear-date')
+	const selects = page.locator('fieldset select')
+	await selects.nth(3).selectOption('')
+	await selects.nth(4).selectOption({ label: 'Sneakers' })
+	await page.fill('#wdr-wear-occasion', 'A walk')
+	await shot('wear-this')
+	await page.click('button[type="submit"]')
+	await page.waitForSelector('.wdr-outfit')
+	const worn = await page.evaluate(async () => {
+		const response = await fetch(`${window.OC.generateUrl('/apps/wardrobe/api/v1')}/wear-events`, { headers: { requesttoken: window.OC.requestToken } })
+		return (await response.json()).items
+	})
+	expect(worn.length === 1 && worn[0].items.length === 4 && worn[0].outfit === stored.id, `The wear event is ${JSON.stringify(worn)}.`)
+
+	// A nested combo moves as a block.
+	await page.goto(`${base}/index.php/apps/wardrobe/#/outfits/${made.wardrobe}/${made.weekend}`)
+	await page.waitForSelector('.wdr-outfit')
+	await pictures()
+	await part('outfit-weekend')
+	await page.click('button:has-text("Arrange the picture")')
+	// What is moved is drawn in front, so its pieces are found by their path.
+	const block = `button.wdr-outfit__member[data-path^="${(await combo()).members[0].id}/"]`
+	const places = () => page.$$eval(block, (pieces) => pieces.map((piece) => piece.getBoundingClientRect().x))
+	const before = await places()
+	expect(before.length === 2, `The block has ${before.length} pieces.`)
+	await page.locator(block).first().focus()
+	await page.keyboard.press('Shift+ArrowLeft')
+	await page.waitForFunction(([css, x]) => document.querySelector(css).getBoundingClientRect().x < x - 5, [block, before[0]])
+	const after = await places()
+	expect(Math.abs((before[0] - after[0]) - (before[1] - after[1])) < 1, `The pieces of the block moved by ${before[0] - after[0]} and ${before[1] - after[1]}.`)
+	await pictures()
+	await part('outfit-weekend-block-moved')
+	await page.click('button:has-text("Arrange everything automatically")')
+
+	await page.goto(`${base}/index.php/apps/wardrobe/#/outfits`)
+	await page.waitForFunction(() => document.querySelectorAll('.wdr-card').length === 3)
+	await pictures()
+	await shot('outfits')
+	await page.locator('.wdr-card', { hasText: 'Summer' }).locator('.wdr-outfit').screenshot({ path: `${out}/outfit-summer.png` })
+}
+
+/**
  *
  */
 async function main() {
@@ -150,6 +393,14 @@ async function main() {
 			await page.waitForSelector('.wdr-page form')
 		}
 		await shot(path, path === 'categories' ? 1920 : 1280)
+	}
+
+	try {
+		await outfits(page, shot, loaded)
+	} catch (error) {
+		// Where it stopped, to look at.
+		await shot('failed')
+		throw new Error(`${error.stack}\n${problems.join('\n')}`, { cause: error })
 	}
 
 	await browser.close()

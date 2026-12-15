@@ -10,14 +10,14 @@ the work. A new session starts here.
 
 ## State
 
-Milestones 0 to 7 are done: the scaffold with its checks, wardrobes and
+Milestones 0 to 8 are done: the scaffold with its checks, wardrobes and
 grants with the access service and the harness of the wall tests, the
 user-defined lists with the seed, items with their conditions and
 photos, combos, wear and care events with what is counted from them,
-the change feed with export and import, and the web UI for items and
-the lists.
+the change feed with export and import, and the web UI for items, the
+lists, outfits and the mask of a photo.
 
-Next: milestone 8, `m08-web-outfits`.
+Next: milestone 9, `m09-prettifier`.
 
 ## Needs the maintainer
 
@@ -31,6 +31,11 @@ Things only the maintainer can do or give. Work goes on without them.
   decision 0008) are acceptable or should become Nextcloud's own select
   and date components. `just web-smoke` walks through the same views in
   a headless browser and leaves screenshots in `build/screenshots/`.
+- A judgement of the pictures of outfits in section 8 below: whether
+  an outfit of seed categories arranges itself acceptably. They are
+  what `just web-smoke` draws (into `build/screenshots/outfit-*.png`);
+  `just serve` is the same with real photos to try, and
+  `docs/outfit-layout.md` has the numbers to change.
 - A provider and a key for a trial of the prettifier (milestone 9).
 
 ## Milestones
@@ -602,3 +607,85 @@ Open:
 - Keyboard use was checked by construction (links, buttons, labelled
   controls, no handler on anything else), not by walking through the
   views with a screen reader.
+
+### 8. Web: outfits and the mask editor — `m08-web-outfits`
+
+Built:
+
+- The arrangement of an outfit's picture: `docs/outfit-layout.md`, the
+  function `src/outfit/layout.ts`, and ten examples as data in
+  `api/fixtures/layout/` that the tests run.
+- `OutfitPicture`: the pieces of an outfit where the arrangement or
+  their placement puts them, layers that can be switched off, and, when
+  arranging, pieces that are dragged or moved with the keyboard. A
+  nested combo moves as a block.
+- The outfits as a list of pictures (with search, tags, and the
+  building blocks on request), the page of an outfit with its layer
+  switches and what it is made of, and the editor of its name, tags,
+  note and members: items, combos and slots, each with its layer, in an
+  order.
+- "Wear this": every piece can be swapped for another of its category
+  or left out, slots are filled, other items added; day, time, status,
+  occasion, rating and note.
+- The mask editor: a brush that hides or brings back, in a size, with
+  undo and redo, "hide everything" and "show everything"; saving sends
+  the mask in the photo's size, and the mask can be removed. Reached
+  from each photo of an item.
+- `just web-smoke` makes garments with drawn pictures and their masks,
+  cuts a photo out in the editor, makes an outfit with the editor,
+  switches a layer, drags and moves pieces, wears the outfit, and moves
+  a nested block, against the real server.
+
+Decided: [decision 0009](decisions/0009-outfit-picture.md).
+
+Left out, and why:
+
+- A picture in the editor of an outfit's members: the layers come from
+  the server, for what is stored (decision 0009). The outfit is
+  arranged on its page.
+- Scaling and turning with the pointer: there are keys for it (`+`,
+  `-`, `R`), and no handles on the pieces.
+- Zooming in the mask editor, and a soft brush. The image is at most
+  640 pixels wide on the screen, so fine edges are the prettifier's
+  (milestone 9).
+- The outfit list reads every outfit in full; nothing is kept.
+
+Measured:
+
+- 70 tests of the web UI (25 before): the twelve of the arrangement
+  with its ten examples, the loader, the picture, the four views and
+  the mask editor, each view with the check that every control has a
+  label.
+- `just web-smoke` twice in a row without an error of the page or the
+  API. It found two faults that the tests with the fake didn't: going
+  from one outfit to another showed the first, and Nextcloud's style
+  for buttons painted a background behind a piece that was taken hold
+  of. Both are fixed, the first with a test.
+- The built app: 490 kB of JavaScript (157 kB gzipped), 45 kB of CSS.
+
+Pictures, drawn by `just web-smoke` in a headless Chromium against
+Nextcloud 35, of garments that are outlines in one colour. Whether the
+arrangement is acceptable is the maintainer's to say:
+
+| | |
+|---|---|
+| ![A T-shirt, a jacket beside it, jeans, a cap and an open slot for shoes](pictures/outfit-rainy-day.png) | ![The same without the jacket](pictures/outfit-rainy-day-without-outerwear.png) |
+| "Rainy day", nothing placed: T-shirt and jacket share the upper body, the slot for shoes is open | The same with the layer "Outerwear" switched off |
+| ![The jacket dragged to the right and the T-shirt moved](pictures/outfit-rainy-day-arranged.png) | ![A dress, sneakers, a cap and a bag](pictures/outfit-summer.png) |
+| After dragging the jacket aside and moving the T-shirt with the keyboard | "Summer": a dress takes the whole body (from the list, smaller) |
+| ![A block of T-shirt and jeans under a jacket, with sneakers, a cap, a bag and a scarf](pictures/outfit-weekend.png) | ![The block of T-shirt and jeans moved to the left, in front of the jacket](pictures/outfit-weekend-block-moved.png) |
+| "Weekend": the block "Basics" (T-shirt, jeans) is arranged by itself, so the jacket covers the T-shirt | The block moved to the left with the keyboard: both pieces move, and are in front |
+
+The mask editor, after painting around the block that stands for a
+garment and a dab in the corner:
+
+![The mask editor with the background of a photo hidden](pictures/mask-editor.png)
+
+Open:
+
+- In "Weekend" the jacket covers the T-shirt of the nested block
+  completely. That follows from the rule that a block is arranged by
+  itself; a rule that fans pieces across blocks would be a change of
+  `docs/outfit-layout.md` and its examples.
+- The keyboard paths were walked by `web-smoke` and the tests, not
+  with a screen reader.
