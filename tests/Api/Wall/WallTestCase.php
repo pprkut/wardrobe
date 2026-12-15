@@ -151,6 +151,16 @@ abstract class WallTestCase extends ApiTestCase {
 				['type' => 'slot', 'category' => $category],
 			]]),
 		];
+		$this->things['wear_event'] = [
+			self::make('/wear-events', [
+				'date' => '2026-10-01', 'time' => '08:00', 'outfit' => $this->things['combo'][1], 'note' => 'In the rain.',
+				'rating' => 4, 'occasion' => 'Commute', 'items' => [['item' => $item], ['item' => $this->things['item'][1]]],
+			]),
+			self::make('/wear-events', ['date' => '2026-10-20', 'status' => 'planned', 'items' => [['item' => $item]]]),
+		];
+		$this->things['care_event'] = [
+			self::make('/care-events', ['items' => [$item], 'kind' => $this->things['care_kind'][0], 'date' => '2026-10-02', 'note' => 'By hand.']),
+		];
 		// Thumbnails that are made and kept are no way around the wall.
 		self::assertSame(200, self::as(self::OWNER)->get("/photos/$masked/displayed", ['size' => 128])->status);
 	}

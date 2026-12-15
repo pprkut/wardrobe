@@ -44,6 +44,10 @@ final class WallTest extends WallTestCase {
 			self::assertSame('Northwind', $client->get('/suggestions', ['field' => 'brand'])->json()['items'][0]['value']);
 			self::assertCount(2, self::all($client, '/combos', ['wardrobe' => $this->wardrobe]), $insider);
 			self::assertCount(2, $client->get('/combos/' . $this->things['combo'][1] . '/items')->json()['items']);
+			self::assertCount(2, self::all($client, '/wear-events', ['wardrobe' => $this->wardrobe]), $insider);
+			self::assertCount(1, self::all($client, '/care-events', ['wardrobe' => $this->wardrobe]), $insider);
+			self::assertSame('Commute', $client->get('/suggestions', ['field' => 'occasion'])->json()['items'][0]['value']);
+			self::assertSame(1, $client->get('/items/' . $this->things['item'][0])->json()['wear_count']);
 		}
 	}
 
@@ -128,6 +132,20 @@ final class WallTest extends WallTestCase {
 				self::assertSame(422, $real->status, $real->body);
 				self::assertSame($imagined->body, $real->body);
 			}
+			// An event of their own can't hold what is the owner's.
+			foreach ([
+				['/wear-events', ['date' => '2026-10-05', 'items' => [['item' => $this->things['item'][0]]]], ['date' => '2026-10-05', 'items' => [['item' => Wall::randomId()]]]],
+				['/wear-events', ['date' => '2026-10-05', 'items' => [['item' => $this->things['item'][0], 'item_wardrobe' => $this->wardrobe]]], ['date' => '2026-10-05', 'items' => [['item' => Wall::randomId(), 'item_wardrobe' => Wall::randomId()]]]],
+				['/wear-events', ['date' => '2026-10-05', 'status' => 'planned', 'outfit' => $this->things['combo'][1]], ['date' => '2026-10-05', 'status' => 'planned', 'outfit' => Wall::randomId()]],
+				['/wear-events', ['date' => '2026-10-05', 'status' => 'planned', 'wardrobe' => $this->wardrobe], ['date' => '2026-10-05', 'status' => 'planned', 'wardrobe' => Wall::randomId()]],
+				['/care-events', ['items' => [$this->things['item'][0]], 'kind' => $this->things['care_kind'][0]], ['items' => [Wall::randomId()], 'kind' => Wall::randomId()]],
+				['/care-events', ['items' => [$this->things['item'][0]], 'kind' => $this->things['care_kind'][0], 'wardrobe' => $this->wardrobe], ['items' => [Wall::randomId()], 'kind' => Wall::randomId(), 'wardrobe' => Wall::randomId()]],
+			] as [$path, $realBody, $imaginedBody]) {
+				$real = $client->put("$path/" . Wall::randomId(), $realBody);
+				$imagined = $client->put("$path/" . Wall::randomId(), $imaginedBody);
+				self::assertSame(422, $real->status, $real->body);
+				self::assertSame($imagined->body, $real->body, "$path tells that something exists.");
+			}
 			// A photo of their own can't show a condition of the owner's.
 			$ownItem = self::item([], $outsider);
 			$real = $client->put('/photos/' . Wall::randomId(), ['item' => $ownItem, 'condition' => $this->things['condition'][0]]);
@@ -167,6 +185,13 @@ final class WallTest extends WallTestCase {
 				['/combos', ['item' => $taken, 'item_wardrobe' => $this->wardrobe]],
 				['/combos', ['owner' => self::OWNER]],
 				['/suggestions', ['field' => 'brand', 'wardrobe' => $this->wardrobe]],
+				['/suggestions', ['field' => 'occasion', 'wardrobe' => $this->wardrobe]],
+				['/wear-events', ['wardrobe' => $this->wardrobe]],
+				['/wear-events', ['item' => $taken, 'item_wardrobe' => $this->wardrobe]],
+				['/wear-events', ['outfit' => $this->things['combo'][1]]],
+				['/care-events', ['wardrobe' => $this->wardrobe]],
+				['/care-events', ['item' => $taken]],
+				['/care-events', ['kind' => $this->things['care_kind'][0]]],
 			] as [$path, $query]) {
 				self::assertSame([], $client->get($path, $query)->json()['items'], $path . ' ' . json_encode($query));
 			}
@@ -274,6 +299,100 @@ final class WallTest extends WallTestCase {
 		self::assertSame([], self::all(self::as('frank'), '/combos'));
 		foreach ([$direct, $around, $deep] as $hidden) {
 			Wall::assertAsIfUnknown(self::as('frank'), 'combo', $hidden, ['wardrobe' => $this->wardrobe]);
+		}
+	}
+
+	public function testAWearEventShowsEachViewerOnlyWhatTheyMaySee(): void {
+		// frank and the owner let each other edit; nobody else sees
+		// frank's wardrobe. The owner's grantees are outsiders to his
+		// things, and he to theirs.
+		$owner = self::as(self::OWNER);
+		$frank = self::as('frank');
+		$franksWardrobe = self::wardrobeId('frank');
+		$hat = self::item(['name' => 'A borrowed hat'], 'frank');
+		$jacket = $this->things['item'][0];
+		self::grant('frank', 'user', self::OWNER, 'edit');
+		self::grant(self::OWNER, 'user', 'frank', 'edit');
+		$grantees = [self::VIEWER, self::EDITOR];
+		$before = [];
+		foreach ($grantees as $grantee) {
+			$before[$grantee] = Wall::survey(self::as($grantee));
+		}
+
+		// In frank's wardrobe: his hat with the owner's jacket, from an
+		// outfit of his that holds both.
+		$outfit = self::make('/combos', ['name' => 'Borrowed', 'listed' => true, 'members' => [
+			['type' => 'item', 'item' => $hat], ['type' => 'item', 'item' => $jacket],
+		]], 'frank');
+		$franks = self::make('/wear-events', [
+			'date' => '2026-11-03', 'time' => '18:00', 'outfit' => $outfit, 'note' => 'To the concert.', 'rating' => 5, 'occasion' => 'Concert',
+			'items' => [['item' => $hat], ['item' => $jacket]],
+		], 'frank');
+		foreach ($grantees as $grantee) {
+			$client = self::as($grantee);
+			// The jacket they may see was worn: that, when and by whom.
+			$seen = $client->get("/wear-events/$franks");
+			self::assertSame(200, $seen->status, $seen->body);
+			self::assertSame([
+				'id' => $franks, 'wardrobe' => $franksWardrobe, 'date' => '2026-11-03', 'time' => '18:00', 'status' => 'worn',
+				'outfit' => null, 'outfit_wardrobe' => null, 'note' => null, 'rating' => null, 'occasion' => null, 'logged_by' => 'frank',
+				'items' => [['item' => $jacket, 'item_wardrobe' => $this->wardrobe, 'layer' => null]],
+				'partial' => true,
+			], array_diff_key($seen->json(), ['created_at' => 0, 'updated_at' => 0, 'etag' => 0]));
+			self::assertSame(2, $client->get("/items/$jacket")->json()['wear_count']);
+			// Nothing else of frank's is anywhere in what they see.
+			foreach (Wall::survey($client) as $path => $answer) {
+				foreach ([$hat, $outfit, 'Concert', 'concert', 'borrowed'] as $hidden) {
+					self::assertStringNotContainsString($hidden, $answer, "$path tells $grantee about frank's things.");
+				}
+			}
+			Wall::assertAsIfUnknown($client, 'item', $hat, ['wardrobe' => $franksWardrobe]);
+			Wall::assertAsIfUnknown($client, 'combo', $outfit, ['wardrobe' => $franksWardrobe]);
+			self::assertError(404, 'not_found', $client->delete("/wear-events/$franks?wardrobe=$franksWardrobe"));
+			self::assertSame([], self::all($client, '/wear-events', ['item' => $hat, 'item_wardrobe' => $franksWardrobe]));
+		}
+		// An event in which nothing was worn that they may see is none.
+		self::assertSame(204, $frank->delete("/wear-events/$franks")->status);
+		foreach ($grantees as $grantee) {
+			// The jacket is what it was before it was worn, but for when
+			// it last changed.
+			$before[$grantee] = Wall::survey(self::as($grantee));
+		}
+		$only = self::make('/wear-events', ['date' => '2026-11-04', 'items' => [['item' => $hat]], 'occasion' => 'Concert'], 'frank');
+		$cared = self::make('/care-events', ['items' => [$hat], 'kind' => self::all($frank, '/care-kinds', ['wardrobe' => $franksWardrobe])[0]['id']], 'frank');
+		foreach ($grantees as $grantee) {
+			Wall::assertSurveyUnchanged($before[$grantee], self::as($grantee), 'An event of frank\'s with his hat alone.');
+			Wall::assertAsIfUnknown(self::as($grantee), 'wear_event', $only, ['wardrobe' => $franksWardrobe]);
+			Wall::assertAsIfUnknown(self::as($grantee), 'care_event', $cared, ['wardrobe' => $franksWardrobe]);
+		}
+
+		// In the owner's wardrobe: the jacket with frank's hat. The
+		// grantees see the event, and not the hat in it.
+		$mixed = self::make('/wear-events', ['date' => '2026-11-05', 'note' => 'With the hat.', 'items' => [['item' => $jacket], ['item' => $hat]]]);
+		self::assertCount(2, $owner->get("/wear-events/$mixed")->json()['items']);
+		foreach ($grantees as $grantee) {
+			$client = self::as($grantee);
+			$seen = $client->get("/wear-events/$mixed")->json();
+			self::assertSame([[$jacket], 'With the hat.', false], [array_column($seen['items'], 'item'), $seen['note'], $seen['partial']]);
+			foreach (Wall::survey($client) as $path => $answer) {
+				self::assertStringNotContainsString($hat, $answer, "$path tells $grantee about frank's hat.");
+				self::assertStringNotContainsString($franksWardrobe, $answer, "$path tells $grantee about frank's wardrobe.");
+			}
+			self::assertSame([], self::all($client, '/wear-events', ['item' => $hat]));
+		}
+		// The editor changes the event; the hat stays in it, and counted.
+		$seen = self::as(self::EDITOR)->get("/wear-events/$mixed")->json();
+		self::assertSame(200, self::as(self::EDITOR)->put("/wear-events/$mixed", ['note' => 'Windy.'] + $seen)->status);
+		self::assertSame([$jacket, $hat], array_column($owner->get("/wear-events/$mixed")->json()['items'], 'item'));
+		self::assertSame(2, $frank->get("/items/$hat")->json()['wear_count']);
+
+		// The outsiders saw none of it.
+		foreach (self::OUTSIDERS as $outsider) {
+			Wall::assertSurveyUnchanged($this->before[$outsider], self::as($outsider));
+			foreach ([$only, $mixed] as $event) {
+				Wall::assertAsIfUnknown(self::as($outsider), 'wear_event', $event, ['wardrobe' => $this->wardrobe]);
+				Wall::assertAsIfUnknown(self::as($outsider), 'wear_event', $event, ['wardrobe' => $franksWardrobe]);
+			}
 		}
 	}
 

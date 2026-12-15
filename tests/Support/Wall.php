@@ -55,6 +55,12 @@ final class Wall {
 		'/suggestions?field=material',
 		'/suggestions?field=shop',
 		'/suggestions?field=size_label',
+		'/suggestions?field=occasion',
+		'/items?care_due=true',
+		'/items?state=all&sort=-wear_count',
+		'/wear-events',
+		'/wear-events?status=planned&sort=date',
+		'/care-events',
 	];
 
 	/**
@@ -95,12 +101,22 @@ final class Wall {
 			['DELETE', '/items/{id}'], ['DELETE', '/items/{id}?wardrobe={wardrobe}'],
 			['GET', '/items/{id}/states'], ['GET', '/items/{id}/states?wardrobe={wardrobe}'],
 			['GET', '/conditions?item={id}'], ['GET', '/photos?item={id}'],
+			['GET', '/wear-events?item={id}'], ['GET', '/wear-events?item={id}&item_wardrobe={wardrobe}'],
+			['GET', '/care-events?item={id}'], ['POST', '/items/{id}/move'],
+		],
+		'wear_event' => [
+			['GET', '/wear-events/{id}'], ['GET', '/wear-events/{id}?wardrobe={wardrobe}'],
+			['DELETE', '/wear-events/{id}'], ['DELETE', '/wear-events/{id}?wardrobe={wardrobe}'],
+		],
+		'care_event' => [
+			['GET', '/care-events/{id}'], ['GET', '/care-events/{id}?wardrobe={wardrobe}'],
+			['DELETE', '/care-events/{id}'], ['DELETE', '/care-events/{id}?wardrobe={wardrobe}'],
 		],
 		'combo' => [
 			['GET', '/combos/{id}'], ['GET', '/combos/{id}?wardrobe={wardrobe}'],
 			['DELETE', '/combos/{id}'], ['DELETE', '/combos/{id}?wardrobe={wardrobe}'],
 			['GET', '/combos/{id}/items'], ['GET', '/combos/{id}/items?wardrobe={wardrobe}'],
-			['GET', '/combos?item={id}'],
+			['GET', '/combos?item={id}'], ['GET', '/wear-events?outfit={id}'],
 		],
 		'condition' => [
 			['GET', '/conditions/{id}'], ['GET', '/conditions/{id}?wardrobe={wardrobe}'],
@@ -202,6 +218,9 @@ final class Wall {
 			'DELETE' => $client->delete($path),
 			// A body that would be valid if the entity were there.
 			'PATCH' => $client->patch($path, ['merged' => true]),
+			// To the wardrobe the thing is in: for whoever can't see
+			// that, to no wardrobe at all.
+			'POST' => $client->post($path, ['wardrobe' => $placeholders['wardrobe'] ?? self::randomId(), 'category' => self::randomId()]),
 			// An image that would be accepted if the photo were there.
 			'UPLOAD' => $client->upload('PUT', $path, Pictures::mask(40, 30, [0, 0, 9, 9]), 'image/png'),
 			default => throw new \LogicException("No way to ask with $method"),
