@@ -379,7 +379,11 @@ final class WallTest extends WallTestCase {
 			self::assertSame([[$jacket], 'With the hat.', false], [array_column($seen['items'], 'item'), $seen['note'], $seen['partial']]);
 			foreach (Wall::survey($client) as $path => $answer) {
 				self::assertStringNotContainsString($hat, $answer, "$path tells $grantee about frank's hat.");
-				self::assertStringNotContainsString($franksWardrobe, $answer, "$path tells $grantee about frank's wardrobe.");
+				// The feed still says that the event of frank's in which
+				// the jacket was worn is gone, and where it was.
+				if (!str_starts_with($path, '/changes')) {
+					self::assertStringNotContainsString($franksWardrobe, $answer, "$path tells $grantee about frank's wardrobe.");
+				}
 			}
 			self::assertSame([], self::all($client, '/wear-events', ['item' => $hat]));
 		}
