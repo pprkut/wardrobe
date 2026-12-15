@@ -20,8 +20,6 @@ Next: milestone 0, `m00-scaffold`.
 
 Things only the maintainer can do or give. Work goes on without them.
 
-- The Nextcloud version of the maintainer's own instance, to make sure it
-  is among the supported ones.
 - A provider and a key for a trial of the prettifier (milestone 9).
 
 ## Milestones

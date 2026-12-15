@@ -17,8 +17,8 @@ add, with examples, and `api/CHANGELOG.md`.
 The app skeleton and the checks, nothing of the model yet.
 
 - `appinfo/info.xml` (id `wardrobe`, AGPL, the Nextcloud versions
-  supported: the newest released major and the one before it, found from
-  the server's stable branches; record which in `progress.md`).
+  supported: 35, which the maintainer runs, and 34; a newer major once it
+  is released and the checks pass on it).
 - PHP side with Composer, the frontend with Vue 3, TypeScript, Vite and
   Nextcloud's component library.
 - The `justfile` with `setup`, `check-light` and `check`; formatting,

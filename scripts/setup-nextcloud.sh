@@ -8,7 +8,8 @@
 # run again.
 #
 # NEXTCLOUD_DIR     where the server goes (default: ~/nextcloud-server)
-# NEXTCLOUD_BRANCH  the server branch (default: the newest stableNN)
+# NEXTCLOUD_BRANCH  the server branch (default: the newest stableNN; the
+#                   maintainer's instance runs 35)
 #
 # Written without being run: milestone 0 makes it hold in the environment
 # it is used in.
