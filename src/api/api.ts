@@ -131,7 +131,7 @@ export class Api {
 	 * @param size the longer side, in pixels
 	 * @param file which of its files
 	 */
-	image(photo: { id: string, wardrobe: string, version: number }, size: 128 | 256 | 512 | 1024, file: 'displayed' | 'original' = 'displayed'): string {
+	image(photo: { id: string, wardrobe: string, version: number }, size: 128 | 256 | 512 | 1024, file: 'displayed' | 'original' | 'mask' = 'displayed'): string {
 		return this.transport.url(`/photos/${photo.id}/${file}`, { wardrobe: photo.wardrobe, size, v: photo.version })
 	}
 }

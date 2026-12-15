@@ -9,7 +9,7 @@ import { createMemoryHistory } from 'vue-router'
 import { Api } from '../api/api.ts'
 import { makeRouter } from '../router.ts'
 import { createStore, STORE } from '../store.ts'
-import { FakeServer } from './FakeServer.ts'
+import { FakeServer, id } from './FakeServer.ts'
 
 const mounted: VueWrapper[] = []
 
@@ -36,6 +36,45 @@ export function world() {
 	server.seed('attributes', { category: tops.id, key: 'made', label: 'Made on', type: 'date' })
 	server.seed('attributes', { category: tops.id, key: 'pockets', label: 'Pockets', type: 'number' })
 	return { server, main, outer, hall, shelf, washed, clothing, tops, shoes }
+}
+
+/**
+ * The wardrobe of `world()` with clothes in it and an outfit made of
+ * them: an item, a slot, and a building block with two more items, one
+ * of them in another layer.
+ */
+export function dressed() {
+	const w = world()
+	const { server } = w
+	const bottoms = server.seed('categories', { name: 'Bottoms', parent: w.clothing.id, body_zone: 'bottom' })
+	const jackets = server.seed('categories', { name: 'Jackets', parent: w.clothing.id, body_zone: 'top', default_layer: w.outer.id })
+	// Without a zone of its own: it has the one of the category above.
+	const boots = server.seed('categories', { name: 'Boots', parent: w.shoes.id })
+	const shirt = server.seed('items', { category: w.tops.id, name: 'Striped shirt' })
+	const other = server.seed('items', { category: w.tops.id, name: 'Plain shirt' })
+	const trousers = server.seed('items', { category: bottoms.id, name: 'Grey trousers' })
+	const jacket = server.seed('items', { category: jackets.id, name: 'Rain jacket' })
+	const pair = server.seed('items', { category: boots.id, name: 'Walking boots' })
+	server.seed('photos', { item: shirt.id, has_original: true, displayed: 'original' })
+	const block = server.seed('combos', {
+		name: 'Rainy basics',
+		members: [
+			{ id: id(), type: 'item', item: trousers.id },
+			{ id: id(), type: 'item', item: jacket.id },
+		],
+	})
+	const outfit = server.seed('combos', {
+		name: 'Walk in the rain',
+		listed: true,
+		tags: ['outdoors'],
+		note: 'With an umbrella.',
+		members: [
+			{ id: id(), type: 'item', item: shirt.id },
+			{ id: id(), type: 'combo', combo: block.id },
+			{ id: id(), type: 'slot', category: w.shoes.id },
+		],
+	})
+	return { ...w, bottoms, jackets, boots, shirt, other, trousers, jacket, pair, block, outfit }
 }
 
 /**

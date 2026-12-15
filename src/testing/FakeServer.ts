@@ -47,7 +47,7 @@ export class FakeServer implements Transport {
 	/** Every request that changed something, as `METHOD path`. */
 	readonly writes: string[] = []
 	/** Every request, with its query. */
-	readonly requests: Array<{ method: string, path: string, query: Query }> = []
+	readonly requests: Array<{ method: string, path: string, query: Query, body: unknown, headers: Record<string, string> }> = []
 	private readonly failures: Array<{ method: string, path: RegExp, answer: Answer }> = []
 	private clock = Date.UTC(2026, 0, 1)
 
@@ -75,6 +75,20 @@ export class FakeServer implements Transport {
 		this.failures.push({ method, path, answer: { status, data } })
 	}
 
+	/**
+	 * What the last request of a kind sent.
+	 *
+	 * @param method the method
+	 * @param path which paths
+	 */
+	sent(method: string, path: RegExp): { body: Record<string, unknown>, query: Query, headers: Record<string, string> } {
+		const found = this.requests.filter((request) => request.method === method && path.test(request.path)).pop()
+		if (found === undefined) {
+			throw new Error(`No ${method} to ${String(path)}. There were: ${this.requests.map((request) => `${request.method} ${request.path}`).join(', ')}`)
+		}
+		return { body: found.body as Record<string, unknown>, query: found.query, headers: found.headers }
+	}
+
 	url(path: string, query: Query = {}): string {
 		const params = Object.entries(query).map(([key, value]) => `${key}=${String(value)}`).join('&')
 		return `/fake${path}?${params}`
@@ -82,7 +96,7 @@ export class FakeServer implements Transport {
 
 	async request(method: string, path: string, options: { query?: Query, body?: unknown, headers?: Record<string, string> } = {}): Promise<Answer> {
 		const query = options.query ?? {}
-		this.requests.push({ method, path, query })
+		this.requests.push({ method, path, query, body: options.body, headers: options.headers ?? {} })
 		const failing = this.failures.findIndex((failure) => failure.method === method && failure.path.test(path))
 		if (failing >= 0) {
 			return this.failures.splice(failing, 1)[0]!.answer
@@ -113,10 +127,22 @@ export class FakeServer implements Transport {
 		if (third === 'states') {
 			return { status: 200, data: { items: this.states[second] ?? [], next_cursor: null } }
 		}
-		if (third === 'original' && method === 'PUT' && existing !== undefined) {
+		if (collection === 'combos' && third === 'items') {
+			return existing === undefined
+				? { status: 404, data: { code: 'not_found', message: 'Not found.' } }
+				: { status: 200, data: this.flat(existing) }
+		}
+		if ((third === 'original' || third === 'mask') && method === 'PUT' && existing !== undefined) {
 			const file = options.body as Blob
 			this.uploads.push({ path, type: file.type, size: file.size })
-			Object.assign(existing, { has_original: true, displayed: 'original', width: 30, height: 40, version: Number(existing.version) + 1, etag: this.etag() })
+			Object.assign(existing, third === 'original'
+				? { has_original: true, displayed: 'original', width: 30, height: 40 }
+				: { has_mask: true, displayed: 'cutout' })
+			Object.assign(existing, { version: Number(existing.version) + 1, etag: this.etag() })
+			return { status: 200, data: this.present(collection, existing) }
+		}
+		if (third === 'mask' && method === 'DELETE' && existing !== undefined) {
+			Object.assign(existing, { has_mask: false, displayed: 'original', version: Number(existing.version) + 1, etag: this.etag() })
 			return { status: 200, data: this.present(collection, existing) }
 		}
 		if (method === 'GET') {
@@ -185,8 +211,8 @@ export class FakeServer implements Transport {
 			},
 			conditions: { since: now.slice(0, 10), note: null, resolved_at: null },
 			photos: { condition: null, role: 'main', position: this.rows.photos.length, width: null, height: null, has_original: false, has_mask: false, missing: false, displayed: null, version: 1 },
-			combos: { listed: true },
-			'wear-events': { time: null, status: 'worn', occasion: null, note: null, logged_by: 'alice', partial: false },
+			combos: { note: null, tags: [], listed: false, members: [] },
+			'wear-events': { time: null, status: 'worn', outfit: null, outfit_wardrobe: null, occasion: null, note: null, rating: null, logged_by: 'alice', items: [], partial: false },
 			'care-events': { note: null, items: [], logged_by: 'alice' },
 		}[collection] as Record<string, unknown>
 		const row = {
@@ -200,6 +226,23 @@ export class FakeServer implements Transport {
 		} as Row
 		if (row.wardrobe === null) {
 			row.wardrobe = OWN
+		}
+		if (collection === 'combos') {
+			row.members = (row.members as Array<Record<string, unknown>>).map((member) => ({
+				item: null,
+				item_wardrobe: null,
+				combo: null,
+				combo_wardrobe: null,
+				category: null,
+				layer: null,
+				keep_layers: true,
+				placement: null,
+				...member,
+				id: member.id ?? id(),
+			}))
+		}
+		if (collection === 'wear-events') {
+			row.items = (row.items as Array<Record<string, unknown> | string>).map((worn) => (typeof worn === 'string' ? worn : { layer: null, ...worn, item_wardrobe: worn.item_wardrobe ?? row.wardrobe }))
 		}
 		if (collection === 'items') {
 			row.purchase = { date: null, price: null, currency: null, shop: null, second_hand: false, ...(row.purchase as object | null ?? {}) }
@@ -215,7 +258,49 @@ export class FakeServer implements Transport {
 		return row
 	}
 
+	/**
+	 * A combo taken apart, as the server does it: each item once, with
+	 * the layer it is worn in.
+	 *
+	 * @param combo the combo
+	 */
+	private flat(combo: Row) {
+		const items: Array<Record<string, unknown>> = []
+		const slots: Array<Record<string, unknown>> = []
+		const ref = (layer: unknown) => {
+			const found = this.rows.layers.find((row) => row.id === layer)
+			return found === undefined ? null : { id: found.id, wardrobe: found.wardrobe, name: found.name, position: found.position }
+		}
+		const usual = (category: unknown): unknown => {
+			const found = this.rows.categories.find((row) => row.id === category)
+			return found === undefined ? null : found.default_layer ?? usual(found.parent)
+		}
+		const walk = (members: Array<Record<string, unknown>>, path: string[], forced: unknown, seen: string[]) => {
+			for (const member of members) {
+				const here = [...path, String(member.id)]
+				if (member.type === 'item') {
+					const item = this.rows.items.find((row) => row.id === member.item)
+					if (item !== undefined && !items.some((entry) => entry.item === item.id)) {
+						items.push({ item: item.id, wardrobe: item.wardrobe, state: item.state, layer: ref(forced ?? member.layer ?? usual(item.category)), path: here })
+					}
+				} else if (member.type === 'slot') {
+					slots.push({ category: member.category, wardrobe: combo.wardrobe, layer: ref(forced ?? member.layer ?? usual(member.category)), path: here })
+				} else {
+					const inner = this.rows.combos.find((row) => row.id === member.combo)
+					if (inner !== undefined && !seen.includes(inner.id)) {
+						walk(inner.members as Array<Record<string, unknown>>, here, forced ?? (member.keep_layers === false ? member.layer : null), [...seen, inner.id])
+					}
+				}
+			}
+		}
+		walk(combo.members as Array<Record<string, unknown>>, [], null, [combo.id])
+		return { items, slots }
+	}
+
 	private present(collection: Collection, row: Row): Row {
+		if (collection === 'combos') {
+			return { ...row, unavailable_items: this.flat(row).items.filter((entry) => entry.state === 'retired').length }
+		}
 		if (collection !== 'items') {
 			return row
 		}
@@ -243,13 +328,22 @@ export class FakeServer implements Transport {
 			rows = rows.filter((row) => row.wardrobe === query.wardrobe)
 		}
 		if (typeof query.item === 'string') {
-			rows = rows.filter((row) => row.item === query.item || (Array.isArray(row.items) && row.items.includes(query.item)))
+			rows = rows.filter((row) => row.item === query.item || (Array.isArray(row.items) && row.items.some((worn) => worn === query.item || worn?.item === query.item)))
 		}
 		if (collection === 'attributes' && typeof query.category === 'string') {
 			rows = rows.filter((row) => row.category === query.category)
 		}
 		if (collection === 'conditions' && query.open === true) {
 			rows = rows.filter((row) => row.resolved_at === null)
+		}
+		if (collection === 'combos') {
+			if (typeof query.listed === 'boolean') {
+				rows = rows.filter((row) => row.listed === query.listed)
+			}
+			if (typeof query.tag === 'string') {
+				rows = rows.filter((row) => (row.tags as string[]).includes(String(query.tag)))
+			}
+			rows.sort((a, b) => String(a.name).localeCompare(String(b.name), 'en'))
 		}
 		if (collection === 'photos') {
 			rows.sort((a, b) => Number(a.position) - Number(b.position))

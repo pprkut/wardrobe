@@ -17,6 +17,7 @@ test('the app has a way to every view, and starts with the items', async () => {
 	const links = wrapper.findAll('nav a, .app-navigation a').map((link) => [link.text(), link.attributes('href')])
 	expect(links).toEqual([
 		['Items', '/items'],
+		['Outfits', '/outfits'],
 		['Categories', '/categories'],
 		['Storage places', '/storage-places'],
 		['Kinds of care', '/care-kinds'],
@@ -39,4 +40,17 @@ test('an error on loading is said, not swallowed', async () => {
 	})
 	expect(wrapper.find('.notecard').text()).toBe('The server answered with an error (500).')
 	expect(wrapper.find('h2').exists()).toBe(false)
+})
+
+test('going from one outfit to another shows the other', async () => {
+	const w = world()
+	const one = w.server.seed('combos', { name: 'Monday', listed: true })
+	const other = w.server.seed('combos', { name: 'Tuesday', listed: true })
+	const { wrapper, router } = await show(App, w.server)
+	await router.push(`/outfits/${one.wardrobe}/${one.id}`)
+	await flushPromises()
+	expect(wrapper.find('h2').text()).toBe('Monday')
+	await router.push(`/outfits/${other.wardrobe}/${other.id}`)
+	await flushPromises()
+	expect(wrapper.find('h2').text()).toBe('Tuesday')
 })

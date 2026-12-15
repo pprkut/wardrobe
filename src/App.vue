@@ -8,6 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 		<NcAppNavigation :aria-label="t('wardrobe', 'Wardrobe')">
 			<template #list>
 				<NcAppNavigationItem :name="t('wardrobe', 'Items')" :to="{ name: 'items' }" />
+				<NcAppNavigationItem :name="t('wardrobe', 'Outfits')" :to="{ name: 'outfits' }" />
 				<NcAppNavigationItem :name="t('wardrobe', 'Categories')" :to="{ name: 'categories' }" />
 				<NcAppNavigationItem :name="t('wardrobe', 'Storage places')" :to="{ name: 'storage-places' }" />
 				<NcAppNavigationItem :name="t('wardrobe', 'Kinds of care')" :to="{ name: 'care-kinds' }" />
@@ -22,7 +23,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<div v-else-if="!store.loaded" class="wdr-page" role="status">
 				<NcLoadingIcon :name="t('wardrobe', 'Loading your wardrobe')" />
 			</div>
-			<RouterView v-else />
+			<!-- A view reads what it shows when it is put up, so another address is another view. -->
+			<RouterView v-else v-slot="{ Component, route }">
+				<component :is="Component" :key="route.path" />
+			</RouterView>
 		</NcAppContent>
 	</NcContent>
 </template>

@@ -159,18 +159,66 @@ export interface Photo extends Entity {
 	version: number
 }
 
+export interface Placement {
+	x: number
+	y: number
+	scale: number
+	rotation: number
+	z: number
+}
+
+export interface ComboMember {
+	id: string
+	type: 'item' | 'combo' | 'slot'
+	item: string | null
+	item_wardrobe: string | null
+	combo: string | null
+	combo_wardrobe: string | null
+	category: string | null
+	layer: string | null
+	keep_layers: boolean
+	placement: Placement | null
+}
+
 export interface Combo extends Entity {
 	name: string
+	note: string | null
+	tags: string[]
 	listed: boolean
+	members: ComboMember[]
+	unavailable_items: number
+}
+
+export interface LayerRef {
+	id: string
+	wardrobe: string
+	name: string
+	position: number
+}
+
+/** What `GET /combos/{id}/items` gives: a combo taken apart. */
+export interface FlatCombo {
+	items: Array<{ item: string, wardrobe: string, state: ItemStateName, layer: LayerRef | null, path: string[] }>
+	slots: Array<{ category: string, wardrobe: string, layer: LayerRef | null, path: string[] }>
+}
+
+export interface WornItem {
+	item: string
+	item_wardrobe: string
+	layer: string | null
 }
 
 export interface WearEvent extends Entity {
 	date: string
 	time: string | null
 	status: 'planned' | 'worn'
+	outfit: string | null
+	outfit_wardrobe: string | null
 	occasion: string | null
 	note: string | null
+	rating: number | null
 	logged_by: string
+	items: WornItem[]
 	partial: boolean
 }
 
