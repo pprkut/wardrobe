@@ -20,11 +20,13 @@ Next: milestone 1, `m01-wardrobes-grants`.
 Things only the maintainer can do or give. Work goes on without them.
 
 - A provider and a key for a trial of the prettifier (milestone 9).
-- A look at one licence exception: `sax`, under the Blue Oak Model License
-  1.0.0, comes with `@nextcloud/vue` (through `@nextcloud/sharing` and
-  `is-svg`). It is permissive, but not on the list in `AGENTS.md`, so it
-  is listed as an exception in `scripts/check-licences.php`. Confirm it,
-  or say that it should be treated differently.
+- A look at the licence exceptions: `sax`, `minimatch` and
+  `@isaacs/nonrecursive-glob-match` are under the Blue Oak Model License
+  1.0.0 and come with `@nextcloud/vue` (through `@nextcloud/sharing` and
+  `@nextcloud/files`). The licence is permissive, but not on the list in
+  `AGENTS.md`, so the three are listed as exceptions in
+  `scripts/check-licences.php`. Confirm them, or say that they should be
+  treated differently.
 
 ## Milestones
 

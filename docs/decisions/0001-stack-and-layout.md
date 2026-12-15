@@ -107,8 +107,15 @@ distributed are not checked; their licences don't bind the app, and
 their trees contain documentation and data licences (CC-BY and the like)
 that would only produce exceptions.
 
-One exception so far: `sax` (Blue Oak Model License 1.0.0, permissive),
-which `@nextcloud/vue` brings in. The maintainer may want to confirm it.
+Three exceptions so far, all under the Blue Oak Model License 1.0.0
+(permissive) and all brought in by `@nextcloud/vue`: `sax`, `minimatch`
+and `@isaacs/nonrecursive-glob-match`. The maintainer may want to confirm
+them.
+
+`@nextcloud/files` is a peer dependency of `@nextcloud/vue` and is named
+in `package.json` so that npm resolves the version the library asks for;
+the override of `minimatch` below `webdav` replaces a pinned version with
+known advisories.
 
 ### Tools and CI
 

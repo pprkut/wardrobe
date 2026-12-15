@@ -27,11 +27,12 @@ const ACCEPTED = [
  * Exceptions, decided one package at a time: name => [licence, reason].
  * An exception that no longer applies is an error, so the list stays true.
  */
+const BLUE_OAK = 'The Blue Oak Model License 1.0.0 is permissive (OSI-approved, no conditions beyond keeping the notice), and Nextcloud\'s own component library, itself AGPL, ships the package: ';
+
 const EXCEPTIONS = [
-	'sax' => [
-		'BlueOak-1.0.0',
-		'The Blue Oak Model License 1.0.0 is permissive (OSI-approved, no conditions beyond keeping the notice). It comes with @nextcloud/vue, through @nextcloud/sharing and is-svg, and can\'t be left out.',
-	],
+	'sax' => ['BlueOak-1.0.0', BLUE_OAK . 'through @nextcloud/sharing and is-svg.'],
+	'minimatch' => ['BlueOak-1.0.0', BLUE_OAK . 'through @nextcloud/files and webdav.'],
+	'@isaacs/nonrecursive-glob-match' => ['BlueOak-1.0.0', BLUE_OAK . 'through @nextcloud/files, webdav and minimatch.'],
 ];
 
 /**
