@@ -1,0 +1,16 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
+# Decisions
+
+Why things are as they are. One record per decision: a choice between
+alternatives, a pivot, or something decided where the specification was
+silent and that later work builds on. Read the relevant record before
+changing a decision; a changed decision gets a new record that names the
+one it replaces.
+
+| No. | Decision |
+|---|---|
+| [0001](0001-stack-and-layout.md) | The stack, the layout of the repository, and how the checks run |

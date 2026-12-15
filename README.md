@@ -24,9 +24,17 @@ There is an Android app in a repository of its own, `wardrobe-android`.
 
 ## State
 
-Not built yet. See [the specification](docs/spec.md),
-[the milestones](docs/milestones.md) and [the progress](docs/progress.md).
-Coding agents start with [AGENTS.md](AGENTS.md).
+Being built, milestone by milestone. See
+[the specification](docs/spec.md), [the milestones](docs/milestones.md)
+and [the progress](docs/progress.md). Coding agents start with
+[AGENTS.md](AGENTS.md).
+
+## Development
+
+`just setup` once (checks out a Nextcloud server next to your home
+directory, installs it on SQLite and links the app into it), then
+`just check-light` before a commit and `just check` for everything CI
+runs. `just` alone lists the recipes.
 
 ## Licence
 
