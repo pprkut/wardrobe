@@ -112,14 +112,15 @@ class CategoryService extends EntityService {
 	}
 
 	/**
-	 * A category and all below it, as database ids.
+	 * A row of a tree (categories, storage places) and all below it, as
+	 * database ids.
 	 *
 	 * @return list<int>
 	 */
-	public function withDescendants(int $wardrobeId, int $categoryId): array {
+	public function below(string $table, int $wardrobeId, int $id): array {
 		$children = [];
 		$qb = $this->db->qb();
-		$qb->select('id', 'parent_id')->from(Tables::CATEGORIES);
+		$qb->select('id', 'parent_id')->from($table);
 		$this->db->where($qb, ['wardrobe_id' => $wardrobeId]);
 		foreach ($this->db->rows($qb) as $row) {
 			if ($row['parent_id'] !== null) {
@@ -127,14 +128,14 @@ class CategoryService extends EntityService {
 			}
 		}
 		$ids = [];
-		$queue = [$categoryId];
+		$queue = [$id];
 		while ($queue !== []) {
-			$id = array_shift($queue);
-			if (in_array($id, $ids, true)) {
+			$next = array_shift($queue);
+			if (in_array($next, $ids, true)) {
 				continue;
 			}
-			$ids[] = $id;
-			array_push($queue, ...($children[$id] ?? []));
+			$ids[] = $next;
+			array_push($queue, ...($children[$next] ?? []));
 		}
 		return $ids;
 	}
