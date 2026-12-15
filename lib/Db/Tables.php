@@ -18,6 +18,11 @@ final class Tables {
 	public const GRANTS = 'wdr_grants';
 	public const GRANT_PREFS = 'wdr_grant_prefs';
 	public const CHANGES = 'wdr_changes';
+	public const LAYERS = 'wdr_layers';
+	public const STORAGE_PLACES = 'wdr_storage_places';
+	public const CARE_KINDS = 'wdr_care_kinds';
+	public const CATEGORIES = 'wdr_categories';
+	public const ATTRIBUTES = 'wdr_attributes';
 
 	/**
 	 * The tables whose rows belong to one wardrobe, by their column
@@ -27,5 +32,30 @@ final class Tables {
 	public const OF_A_WARDROBE = [
 		self::GRANTS,
 		self::CHANGES,
+		self::LAYERS,
+		self::STORAGE_PLACES,
+		self::CARE_KINDS,
+		self::CATEGORIES,
+		self::ATTRIBUTES,
+	];
+
+	/**
+	 * Where rows are referred to by their database id: table => the
+	 * columns of other tables that point at it. What is in use can't be
+	 * deleted; a new reference is added here.
+	 *
+	 * @var array<string, list<array{string, string}>>
+	 */
+	public const USED_BY = [
+		self::LAYERS => [
+			[self::CATEGORIES, 'default_layer_id'],
+		],
+		self::STORAGE_PLACES => [
+			[self::STORAGE_PLACES, 'parent_id'],
+		],
+		self::CARE_KINDS => [],
+		self::CATEGORIES => [
+			[self::CATEGORIES, 'parent_id'],
+		],
 	];
 }
