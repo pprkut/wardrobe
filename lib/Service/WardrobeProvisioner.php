@@ -11,17 +11,20 @@ namespace OCA\Wardrobe\Service;
 
 use OCA\Wardrobe\Db\Db;
 use OCA\Wardrobe\Db\Tables;
+use OCA\Wardrobe\Seed\Seeder;
 use OCA\Wardrobe\Util\Time;
 use OCA\Wardrobe\Util\Uuid;
 
 /**
- * Makes a user's wardrobe on first use, and deletes it. No access check
+ * Makes a user's wardrobe on first use, with its starting set, and
+ * deletes it. No access check
  * here: the callers know whose wardrobe they mean.
  */
 class WardrobeProvisioner {
 	public function __construct(
 		private readonly Db $db,
 		private readonly Time $time,
+		private readonly Seeder $seeder,
 	) {
 	}
 
@@ -38,13 +41,16 @@ class WardrobeProvisioner {
 		$now = $this->time->nowMs();
 		try {
 			$this->db->transaction(function () use ($userId, $now): void {
-				$this->db->insert(Tables::WARDROBES, [
+				$id = $this->db->insert(Tables::WARDROBES, [
 					'uuid' => Uuid::random(),
 					'owner' => $userId,
 					'etag' => bin2hex(random_bytes(16)),
 					'created_at' => $now,
 					'updated_at' => $now,
 				]);
+				// The starting set, in the same transaction: a wardrobe is
+				// never seen without it, and never seeded twice.
+				$this->seeder->seed($id, $userId);
 			});
 		} catch (\Throwable $e) {
 			// Two first requests at once: the other one made it.
