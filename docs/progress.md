@@ -466,3 +466,7 @@ Fixes to earlier milestones:
 
 - `EntityService::put` records the change after the entity's parts are
   stored (it was before), so the log sees a combo with its members.
+- The migration of milestone 5 failed on Nextcloud 34 (a native type
+  for the schema's table, which 34 gives as Doctrine's). Fixed on
+  `m05-wear-care`, whose pull request was still a draft, and merged
+  into this branch.
