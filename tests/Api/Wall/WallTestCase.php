@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Wardrobe\Tests\Api\Wall;
 
 use OCA\Wardrobe\Tests\Support\ApiTestCase;
+use OCA\Wardrobe\Tests\Support\Pictures;
 use OCA\Wardrobe\Tests\Support\Wall;
 
 /**
@@ -83,23 +84,33 @@ abstract class WallTestCase extends ApiTestCase {
 		foreach (Wall::ENTITIES as $kind => $path) {
 			$this->things[$kind] = self::ids(self::all(self::as(self::OWNER), $path));
 		}
-		$this->things['layer'][] = $layer = $this->make('/layers', ['name' => 'Rain']);
-		$this->things['care_kind'][] = $this->make('/care-kinds', ['name' => 'Aired']);
-		$this->things['storage_place'][] = $place = $this->make('/storage-places', ['name' => 'Hall cupboard', 'note' => 'Behind the coats']);
-		$this->things['storage_place'][] = $this->make('/storage-places', ['name' => 'Top shelf', 'parent' => $place]);
-		$this->things['category'][] = $category = $this->make('/categories', ['name' => 'Sport', 'default_layer' => $layer]);
-		$this->things['attribute'][] = $this->make('/attributes', ['category' => $category, 'key' => 'club', 'label' => 'Club', 'type' => 'text']);
-	}
+		$this->things['layer'][] = $layer = self::make('/layers', ['name' => 'Rain']);
+		$this->things['care_kind'][] = self::make('/care-kinds', ['name' => 'Aired']);
+		$this->things['storage_place'][] = $place = self::make('/storage-places', ['name' => 'Hall cupboard', 'note' => 'Behind the coats']);
+		$this->things['storage_place'][] = self::make('/storage-places', ['name' => 'Top shelf', 'parent' => $place]);
+		$this->things['category'][] = $category = self::make('/categories', ['name' => 'Sport', 'default_layer' => $layer]);
+		$this->things['attribute'][] = self::make('/attributes', ['category' => $category, 'key' => 'club', 'label' => 'Club', 'type' => 'text']);
 
-	/**
-	 * Makes an entity in the owner's wardrobe.
-	 *
-	 * @param array<string, mixed> $body
-	 */
-	protected function make(string $path, array $body): string {
-		$id = self::uuid();
-		$response = self::as(self::OWNER)->put("$path/$id", $body);
-		self::assertSame(201, $response->status, $response->body);
-		return $id;
+		$this->things['item'] = [
+			$item = self::item([
+				'category' => $category, 'name' => 'A blue jacket', 'brand' => 'Northwind', 'size_label' => 'M', 'storage_place' => $place,
+				'tags' => ['rain'], 'colours' => [['name' => 'Blue', 'rgb' => '#2060c0']], 'materials' => [['material' => 'Wool']],
+				'purchase' => ['shop' => 'Corner shop', 'price' => 100, 'currency' => 'EUR'], 'attributes' => ['club' => 'Harriers'],
+			]),
+			self::item(['category' => $category, 'state' => 'retired', 'name' => 'A cap']),
+		];
+		$this->things['condition'] = [
+			$condition = self::make('/conditions', ['item' => $item, 'kind' => 'damaged', 'note' => 'A seam is open.']),
+			self::make('/conditions', ['item' => $item, 'kind' => 'other', 'resolved_at' => gmdate('Y-m-d')]),
+		];
+		$this->things['photo'] = [
+			$masked = self::photo($item),
+			self::photo($item),
+			self::make('/photos', ['item' => $item, 'role' => 'damage', 'condition' => $condition]),
+		];
+		$mask = self::as(self::OWNER)->upload('PUT', "/photos/$masked/mask", Pictures::mask(40, 30, [5, 5, 30, 20]), 'image/png');
+		self::assertSame(200, $mask->status, $mask->body);
+		// Thumbnails that are made and kept are no way around the wall.
+		self::assertSame(200, self::as(self::OWNER)->get("/photos/$masked/displayed", ['size' => 128])->status);
 	}
 }

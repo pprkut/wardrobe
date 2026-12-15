@@ -42,6 +42,17 @@ final class Wall {
 		'/care-kinds',
 		'/categories',
 		'/attributes',
+		'/items',
+		'/items?state=all&sort=name',
+		'/items?q=a',
+		'/conditions',
+		'/photos',
+		'/suggestions?field=brand',
+		'/suggestions?field=tag',
+		'/suggestions?field=colour',
+		'/suggestions?field=material',
+		'/suggestions?field=shop',
+		'/suggestions?field=size_label',
 	];
 
 	/**
@@ -77,6 +88,26 @@ final class Wall {
 		'care_kind' => self::OF_AN_ENTITY['/care-kinds'],
 		'category' => self::OF_AN_ENTITY['/categories'],
 		'attribute' => self::OF_AN_ENTITY['/attributes'],
+		'item' => [
+			['GET', '/items/{id}'], ['GET', '/items/{id}?wardrobe={wardrobe}'],
+			['DELETE', '/items/{id}'], ['DELETE', '/items/{id}?wardrobe={wardrobe}'],
+			['GET', '/items/{id}/states'], ['GET', '/items/{id}/states?wardrobe={wardrobe}'],
+			['GET', '/conditions?item={id}'], ['GET', '/photos?item={id}'],
+		],
+		'condition' => [
+			['GET', '/conditions/{id}'], ['GET', '/conditions/{id}?wardrobe={wardrobe}'],
+			['DELETE', '/conditions/{id}'], ['DELETE', '/conditions/{id}?wardrobe={wardrobe}'],
+		],
+		'photo' => [
+			['GET', '/photos/{id}'], ['GET', '/photos/{id}?wardrobe={wardrobe}'],
+			['DELETE', '/photos/{id}'], ['DELETE', '/photos/{id}?wardrobe={wardrobe}'],
+			['GET', '/photos/{id}/original'], ['GET', '/photos/{id}/original?wardrobe={wardrobe}'],
+			['GET', '/photos/{id}/mask'], ['GET', '/photos/{id}/cutout'], ['GET', '/photos/{id}/displayed'],
+			['GET', '/photos/{id}/original?size=128'], ['GET', '/photos/{id}/mask?size=128'],
+			['GET', '/photos/{id}/cutout?size=256&wardrobe={wardrobe}'], ['GET', '/photos/{id}/displayed?size=128&v=1'],
+			['UPLOAD', '/photos/{id}/original'], ['UPLOAD', '/photos/{id}/mask'], ['UPLOAD', '/photos/{id}/mask?wardrobe={wardrobe}'],
+			['DELETE', '/photos/{id}/mask'],
+		],
 	];
 
 	private const OF_AN_ENTITY = [
@@ -113,7 +144,7 @@ final class Wall {
 			$cursor = null;
 			$page = 0;
 			do {
-				$response = $client->get($path, $cursor === null ? [] : ['cursor' => $cursor]);
+				$response = $client->get($path . ($cursor === null ? '' : (str_contains($path, '?') ? '&' : '?') . 'cursor=' . $cursor));
 				$answers[$path . '#' . $page++] = $response->status . ' ' . $response->body;
 				$cursor = $response->status === 200 ? ($response->json()['next_cursor'] ?? null) : null;
 			} while ($cursor !== null);
@@ -163,6 +194,8 @@ final class Wall {
 			'DELETE' => $client->delete($path),
 			// A body that would be valid if the entity were there.
 			'PATCH' => $client->patch($path, ['merged' => true]),
+			// An image that would be accepted if the photo were there.
+			'UPLOAD' => $client->upload('PUT', $path, Pictures::mask(40, 30, [0, 0, 9, 9]), 'image/png'),
 			default => throw new \LogicException("No way to ask with $method"),
 		};
 		return $response->status . ' ' . $response->contentType() . ' ' . $response->body;

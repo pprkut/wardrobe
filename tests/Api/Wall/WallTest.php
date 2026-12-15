@@ -30,6 +30,18 @@ final class WallTest extends WallTestCase {
 				self::assertSame(200, self::as($insider)->get("$path/" . end($this->things[$kind]))->status, "$insider $path");
 			}
 		}
+		foreach ([self::VIEWER, self::EDITOR] as $insider) {
+			$client = self::as($insider);
+			self::assertCount(2, self::all($client, '/items', ['state' => 'all', 'wardrobe' => $this->wardrobe]), $insider);
+			self::assertCount(2, self::all($client, '/conditions', ['wardrobe' => $this->wardrobe]));
+			self::assertCount(3, self::all($client, '/photos', ['wardrobe' => $this->wardrobe]));
+			self::assertCount(1, self::all($client, '/items/' . $this->things['item'][1] . '/states'));
+			foreach (['original', 'mask', 'cutout', 'displayed'] as $file) {
+				self::assertSame(200, $client->get('/photos/' . $this->things['photo'][0] . "/$file")->status, "$insider $file");
+				self::assertSame(200, $client->get('/photos/' . $this->things['photo'][0] . "/$file", ['size' => 128])->status, "$insider $file");
+			}
+			self::assertSame('Northwind', $client->get('/suggestions', ['field' => 'brand'])->json()['items'][0]['value']);
+		}
 	}
 
 	public function testAnOutsidersSurveyIsWhatItWasBeforeAnythingExisted(): void {
@@ -70,6 +82,67 @@ final class WallTest extends WallTestCase {
 	}
 
 	public function testAnOutsiderCanNotWriteIntoTheWardrobeOrReferToWhatIsInIt(): void {
+		foreach (self::OUTSIDERS as $outsider) {
+			// Things that hang on an item, hung on the owner's item: as
+			// for an item that doesn't exist. So is an item in one of the
+			// owner's categories or places.
+			$client = self::as($outsider);
+			$ownCategory = self::all($client, '/categories')[0]['id'];
+			foreach ([
+				['/conditions', ['kind' => 'damaged'], 'item', 'item'],
+				['/photos', [], 'item', 'item'],
+				['/items', [], 'category', 'category'],
+				['/items', ['category' => $ownCategory], 'storage_place', 'storage_place'],
+			] as [$path, $body, $member, $target]) {
+				$real = $client->put("$path/" . Wall::randomId(), [$member => end($this->things[$target])] + $body);
+				$imagined = $client->put("$path/" . Wall::randomId(), [$member => Wall::randomId()] + $body);
+				self::assertSame(422, $real->status, $real->body);
+				self::assertSame($imagined->body, $real->body, "$path tells that the $target exists.");
+			}
+			// A photo of their own can't show a condition of the owner's.
+			$ownItem = self::item([], $outsider);
+			$real = $client->put('/photos/' . Wall::randomId(), ['item' => $ownItem, 'condition' => $this->things['condition'][0]]);
+			$imagined = $client->put('/photos/' . Wall::randomId(), ['item' => $ownItem, 'condition' => Wall::randomId()]);
+			self::assertSame(422, $real->status, $real->body);
+			self::assertSame($imagined->body, $real->body);
+			// An item with the id of one of the owner's is their own, and
+			// a photo of it with the id of one of the owner's as well.
+			$taken = $this->things['item'][0];
+			$made = $client->put("/items/$taken", ['category' => $ownCategory]);
+			self::assertSame(201, $made->status, $made->body);
+			self::assertSame(self::wardrobeId($outsider), $made->json()['wardrobe']);
+			$takenPhoto = $this->things['photo'][0];
+			self::assertSame(201, $client->put("/photos/$takenPhoto", ['item' => $taken])->status);
+			self::assertFalse($client->get("/photos/$takenPhoto")->json()['has_original']);
+			self::assertError(404, 'not_found', $client->get("/photos/$takenPhoto/original"));
+			self::assertSame(204, $client->delete("/items/$taken")->status);
+			self::assertSame(204, $client->delete("/items/$ownItem")->status);
+			// The owner's are what they were, files and all.
+			$owners = self::as(self::OWNER)->get("/items/$taken")->json();
+			self::assertSame('A blue jacket', $owners['name']);
+			self::assertSame($takenPhoto, $owners['photo']['id']);
+			self::assertSame(200, self::as(self::OWNER)->get("/photos/$takenPhoto/cutout")->status);
+			// Filters that name something of the owner's find nothing.
+			foreach ([
+				['/items', ['category' => $this->things['category'][0]]],
+				['/items', ['storage_place' => $this->things['storage_place'][0]]],
+				['/items', ['owner' => self::OWNER]],
+				['/items', ['wardrobe' => $this->wardrobe]],
+				['/items', ['brand' => 'Northwind', 'state' => 'all']],
+				['/items', ['attr' => ['club' => 'Harriers']]],
+				['/items', ['condition' => 'open']],
+				['/conditions', ['item' => $taken]],
+				['/photos', ['item' => $taken]],
+				['/photos', ['wardrobe' => $this->wardrobe]],
+				['/suggestions', ['field' => 'brand', 'wardrobe' => $this->wardrobe]],
+			] as [$path, $query]) {
+				self::assertSame([], $client->get($path, $query)->json()['items'], $path . ' ' . json_encode($query));
+			}
+		}
+		foreach (['item', 'condition', 'photo'] as $kind) {
+			self::assertCount(count($this->things[$kind]), self::all(self::as(self::OWNER), '/' . $kind . 's', ['state' => 'all']), $kind);
+		}
+
 		$bodies = [
 			'layer' => ['name' => 'Mine'],
 			'storage_place' => ['name' => 'Mine'],
