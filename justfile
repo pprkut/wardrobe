@@ -79,6 +79,16 @@ web-unit:
 web-build:
     npx vite build
 
+# The built web UI in a headless browser against the installed server:
+# fails on an error of the page or the API, leaves screenshots in
+# build/screenshots/. Skipped where Playwright isn't installed.
+web-smoke: web-build
+    scripts/web-smoke.sh
+
+# The app in the installed server, with a user to log in as, to look at.
+serve: web-build
+    scripts/web-smoke.sh serve
+
 # The dependencies' licences and known vulnerabilities.
 dependencies: licences audit
 
