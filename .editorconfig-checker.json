@@ -1,0 +1,6 @@
+{
+  "Exclude": ["^LICENSES/", "^composer\\.lock$", "^package-lock\\.json$", "^api/fixtures/.*\\.png$"],
+  "Disable": {
+    "IndentSize": true
+  }
+}

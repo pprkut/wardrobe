@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+# SPDX-License-Identifier: CC0-1.0
+
+# The prose is British English and the APIs are American, so both
+# spellings are accepted and only real mistakes are found.
+
+[files]
+extend-exclude = ["LICENSES/", "composer.lock", "package-lock.json", "l10n/", "img/"]
+
+[default]
+locale = "en"

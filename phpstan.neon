@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+# SPDX-License-Identifier: CC0-1.0
+
+parameters:
+  level: 8
+  paths:
+    - lib
+    - tests
+    - scripts
+  # Nextcloud's public API, as the server of the supported version has it.
+  scanDirectories:
+    - vendor/nextcloud/ocp
+  treatPhpDocTypesAsCertain: false
+  ignoreErrors:
+    # The server's response classes are generic over their status and
+    # headers; saying so on every controller method adds nothing.
+    - identifier: missingType.generics

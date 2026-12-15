@@ -1,0 +1,95 @@
+# SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+# SPDX-License-Identifier: CC0-1.0
+
+# The tasks of this repository. CI runs these recipes and nothing else, so
+# `just check` is what CI checks. See AGENTS.md.
+
+export COMPOSER_ALLOW_SUPERUSER := "1"
+
+# In `check`, a tool that isn't installed is a failure; in `check-light`
+# it is skipped (scripts/tool.sh).
+strict := env_var_or_default("WARDROBE_STRICT", "0")
+tool := "WARDROBE_STRICT=" + strict + " scripts/tool.sh"
+
+_default:
+    @just --list
+
+# Once per machine: a Nextcloud server on SQLite with this app linked in.
+setup:
+    scripts/setup-nextcloud.sh
+
+# Before each commit. Tools that aren't installed are skipped.
+check-light: static php-unit web-unit
+
+# Before a milestone is done: everything CI runs. A missing tool fails.
+check:
+    WARDROBE_STRICT=1 just static php-unit web-unit web-build dependencies api-test
+
+# What needs neither a build nor a server.
+static: reuse typos editorconfig shellcheck zizmor php-format php-lint php-analyse contract web-lint web-types
+
+# Every file says whose it is and under which licence.
+reuse:
+    {{ tool }} reuse lint
+
+typos:
+    {{ tool }} typos
+
+editorconfig:
+    {{ tool }} editorconfig-checker
+
+shellcheck:
+    {{ tool }} shellcheck scripts/*.sh
+
+# The workflows of GitHub Actions.
+zizmor:
+    {{ tool }} zizmor --offline .github
+
+php-format:
+    vendor/bin/php-cs-fixer fix --dry-run --diff
+
+php-lint:
+    find appinfo lib templates tests -name '*.php' -print0 | xargs -0 -n 1 -P 4 php -l > /dev/null
+
+php-analyse:
+    {{ tool }} phpstan analyse --no-progress --memory-limit=1G
+
+# The unit tests of PHP: no server, no database.
+php-unit:
+    vendor/bin/phpunit --testsuite unit
+
+# api/openapi.yaml itself: well-formed, and its examples fit its schemas.
+contract:
+    vendor/bin/phpunit --testsuite contract
+
+# The API tests, over HTTP against the server `just setup` installed.
+# Every response is checked against api/openapi.yaml.
+api-test *args:
+    scripts/api-tests.sh {{ args }}
+
+web-lint:
+    npx eslint .
+
+web-types:
+    npx vue-tsc --noEmit
+
+web-unit:
+    npx vitest run
+
+web-build:
+    npx vite build
+
+# The dependencies' licences and known vulnerabilities.
+dependencies: licences audit
+
+licences:
+    php scripts/check-licences.php
+
+audit:
+    composer audit --locked
+    npm audit --omit=dev
+
+# Formats what can be formatted.
+fmt:
+    vendor/bin/php-cs-fixer fix
+    npx eslint . --fix

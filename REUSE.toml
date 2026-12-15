@@ -5,3 +5,14 @@ version = 1
 path = [".claude/settings.json"]
 SPDX-FileCopyrightText = "Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Images and lock files, which carry no header.
+[[annotations]]
+path = ["img/**", "composer.lock", "package-lock.json"]
+SPDX-FileCopyrightText = "Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = [".editorconfig-checker.json", "package.json", "composer.json", "tsconfig.json"]
+SPDX-FileCopyrightText = "Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands"
+SPDX-License-Identifier = "CC0-1.0"
