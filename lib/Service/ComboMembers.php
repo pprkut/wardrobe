@@ -24,6 +24,7 @@ class ComboMembers {
 		private readonly Db $db,
 		private readonly ChangeLog $changes,
 		private readonly Time $time,
+		private readonly ItemEvents $events,
 	) {
 	}
 
@@ -89,10 +90,66 @@ class ComboMembers {
 	}
 
 	/**
+	 * A combo whose members changed: the combos it is nested in, at any
+	 * depth, show other items now, and may exist for other users.
+	 */
+	public function comboChanged(int $comboId): void {
+		$this->tellWears($comboId);
+		$this->touchAbove([$comboId]);
+	}
+
+	/**
+	 * A wear event names the outfit it started from only to those the
+	 * outfit exists for, and that may have changed with the outfit.
+	 */
+	private function tellWears(int $comboId): void {
+		foreach ($this->db->select(Tables::WEARS, ['combo_id' => $comboId]) as $wear) {
+			$this->changes->changed((int)$wear['wardrobe_id'], 'wear_event', (string)$wear['uuid']);
+			$this->events->tellWear($wear, false);
+		}
+	}
+
+	/**
+	 * The combos that hold what changed are no longer what was sent;
+	 * those above them are only shown differently.
+	 *
 	 * @param list<int> $comboIds
 	 */
 	private function touch(array $comboIds): void {
-		foreach (array_unique($comboIds) as $comboId) {
+		$comboIds = array_values(array_unique($comboIds));
+		$this->mark($comboIds, true);
+		$this->touchAbove($comboIds);
+	}
+
+	/**
+	 * @param list<int> $comboIds
+	 */
+	private function touchAbove(array $comboIds): void {
+		$seen = array_fill_keys($comboIds, true);
+		$above = [];
+		$queue = $comboIds;
+		while ($queue !== []) {
+			$next = [];
+			foreach (array_chunk($queue, 500) as $chunk) {
+				foreach ($this->db->select(Tables::COMBO_MEMBERS, ['child_combo_id' => $chunk]) as $member) {
+					$parent = (int)$member['combo_id'];
+					if (!isset($seen[$parent])) {
+						$seen[$parent] = true;
+						$above[] = $parent;
+						$next[] = $parent;
+					}
+				}
+			}
+			$queue = $next;
+		}
+		$this->mark($above, false);
+	}
+
+	/**
+	 * @param list<int> $comboIds
+	 */
+	private function mark(array $comboIds, bool $membersChanged): void {
+		foreach ($comboIds as $comboId) {
 			$combo = $this->db->selectOne(Tables::COMBOS, ['id' => $comboId]);
 			if ($combo === null) {
 				continue;
@@ -100,10 +157,9 @@ class ComboMembers {
 			$this->db->update(Tables::COMBOS, [
 				'etag' => bin2hex(random_bytes(16)),
 				'updated_at' => $this->time->nowMs(),
-				// The members are no longer what was sent.
-				'members_hash' => null,
-			], ['id' => $comboId]);
+			] + ($membersChanged ? ['members_hash' => null] : []), ['id' => $comboId]);
 			$this->changes->changed((int)$combo['wardrobe_id'], 'combo', (string)$combo['uuid']);
+			$this->tellWears($comboId);
 		}
 	}
 }

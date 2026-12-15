@@ -18,6 +18,7 @@ final class Tables {
 	public const GRANTS = 'wdr_grants';
 	public const GRANT_PREFS = 'wdr_grant_prefs';
 	public const CHANGES = 'wdr_changes';
+	public const COUNTERS = 'wdr_counters';
 	public const LAYERS = 'wdr_layers';
 	public const STORAGE_PLACES = 'wdr_storage_places';
 	public const CARE_KINDS = 'wdr_care_kinds';

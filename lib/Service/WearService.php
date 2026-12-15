@@ -195,7 +195,8 @@ class WearService extends EntityService {
 	#[\Override]
 	protected function afterPut(array $row, ?array $existing, WardrobeAccess $wardrobe, Input $input): void {
 		$wearId = (int)$row['id'];
-		$old = array_map(static fn (array $entry): int => (int)$entry['item_id'], $existing === null ? [] : $this->itemsOf($wearId));
+		$before = $existing === null ? [] : $this->itemsOf($wearId);
+		$old = array_map(static fn (array $entry): int => (int)$entry['item_id'], $before);
 		$this->db->delete(Tables::WEAR_ITEMS, ['wear_id' => $wearId]);
 		$new = [];
 		foreach ($this->pending ?? [] as $position => $entry) {
@@ -210,6 +211,10 @@ class WearService extends EntityService {
 			$new[] = (int)$entry['item_id'];
 		}
 		unset($this->wearItems[$wearId]);
+		$this->events->tellWear($row, false, array_values(array_unique(array_map(
+			static fn (array $entry): int => (int)$entry['item_wardrobe_id'],
+			$before,
+		))));
 		$counted = $row['status'] === 'worn' || ($existing !== null && $existing['status'] === 'worn');
 		$changed = $existing === null
 			|| $existing['items_hash'] !== $row['items_hash']
@@ -224,9 +229,14 @@ class WearService extends EntityService {
 	#[\Override]
 	protected function afterDelete(array $row, WardrobeAccess $wardrobe): void {
 		$wearId = (int)$row['id'];
-		$old = array_map(static fn (array $entry): int => (int)$entry['item_id'], $this->itemsOf($wearId));
+		$before = $this->itemsOf($wearId);
+		$old = array_map(static fn (array $entry): int => (int)$entry['item_id'], $before);
 		$this->db->delete(Tables::WEAR_ITEMS, ['wear_id' => $wearId]);
 		unset($this->wearItems[$wearId]);
+		$this->events->tellWear($row, true, array_values(array_unique(array_map(
+			static fn (array $entry): int => (int)$entry['item_wardrobe_id'],
+			$before,
+		))));
 		if ($row['status'] === 'worn') {
 			$this->events->touchItems($old);
 			$this->items->forgetIndex();

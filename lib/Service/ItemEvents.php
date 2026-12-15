@@ -55,12 +55,14 @@ class ItemEvents {
 	 * that cared for nothing else goes with it.
 	 */
 	public function removeItem(int $itemId): void {
-		$wearIds = array_map(
-			static fn (array $row): int => (int)$row['wear_id'],
-			$this->db->select(Tables::WEAR_ITEMS, ['item_id' => $itemId]),
-		);
+		$entries = $this->db->select(Tables::WEAR_ITEMS, ['item_id' => $itemId]);
 		$this->db->delete(Tables::WEAR_ITEMS, ['item_id' => $itemId]);
-		$this->touchEvents(Tables::WEARS, 'wear_event', $wearIds);
+		$this->touchEvents(
+			Tables::WEARS,
+			'wear_event',
+			array_map(static fn (array $row): int => (int)$row['wear_id'], $entries),
+			array_values(array_unique(array_map(static fn (array $row): int => (int)$row['item_wardrobe_id'], $entries))),
+		);
 
 		$careIds = array_map(
 			static fn (array $row): int => (int)$row['care_id'],
@@ -96,9 +98,17 @@ class ItemEvents {
 				$wearIds[] = (int)$row['wear_id'];
 			}
 		}
+		$own = [];
 		foreach ($this->db->select(Tables::WEAR_ITEMS, ['wardrobe_id' => $wardrobeId]) as $row) {
 			if ((int)$row['item_wardrobe_id'] !== $wardrobeId) {
 				$worn[] = (int)$row['item_id'];
+				$own[(int)$row['wear_id']] = true;
+			}
+		}
+		// Its own events are gone for those who saw them through an item.
+		foreach (array_chunk(array_keys($own), 500) as $chunk) {
+			foreach ($this->db->select(Tables::WEARS, ['id' => $chunk]) as $wear) {
+				$this->tellWear($wear, true);
 			}
 		}
 		$this->db->delete(Tables::WEAR_ITEMS, ['item_wardrobe_id' => $wardrobeId]);
@@ -156,7 +166,7 @@ class ItemEvents {
 			$this->db->select(Tables::WEAR_ITEMS, ['item_id' => $itemId]),
 		);
 		$this->db->update(Tables::WEAR_ITEMS, ['item_wardrobe_id' => $toId], ['item_id' => $itemId]);
-		$this->touchEvents(Tables::WEARS, 'wear_event', $wearIds);
+		$this->touchEvents(Tables::WEARS, 'wear_event', $wearIds, [$fromId]);
 
 		$now = $this->time->nowMs();
 		foreach ($this->db->select(Tables::CARE_ITEMS, ['item_id' => $itemId], ['id' => 'ASC']) as $careItem) {
@@ -256,9 +266,33 @@ class ItemEvents {
 	}
 
 	/**
-	 * @param list<int> $ids
+	 * Tells those who see a wear event through an item of their wardrobe
+	 * that it changed or is gone: the wardrobes of its items, and those
+	 * that are named because an item of theirs was in it before.
+	 *
+	 * @param array<string, mixed> $wear the event's row
+	 * @param list<int> $formerly wardrobes whose items were in the event
 	 */
-	private function touchEvents(string $table, string $kind, array $ids): void {
+	public function tellWear(array $wear, bool $deleted, array $formerly = []): void {
+		$home = $this->db->selectOne(Tables::WARDROBES, ['id' => (int)$wear['wardrobe_id']]);
+		if ($home === null) {
+			return;
+		}
+		$audience = array_fill_keys($formerly, true);
+		foreach ($this->db->select(Tables::WEAR_ITEMS, ['wear_id' => (int)$wear['id']]) as $entry) {
+			$audience[(int)$entry['item_wardrobe_id']] = true;
+		}
+		unset($audience[(int)$wear['wardrobe_id']]);
+		foreach (array_keys($audience) as $wardrobeId) {
+			$this->changes->told($wardrobeId, 'wear_event', (string)$wear['uuid'], (string)$home['uuid'], $deleted);
+		}
+	}
+
+	/**
+	 * @param list<int> $ids
+	 * @param list<int> $formerly for wear events, wardrobes whose items were in them
+	 */
+	private function touchEvents(string $table, string $kind, array $ids, array $formerly = []): void {
 		foreach (array_unique($ids) as $id) {
 			$event = $this->db->selectOne($table, ['id' => $id]);
 			if ($event === null) {
@@ -271,6 +305,9 @@ class ItemEvents {
 				'items_hash' => null,
 			], ['id' => $id]);
 			$this->changes->changed((int)$event['wardrobe_id'], $kind, (string)$event['uuid']);
+			if ($table === Tables::WEARS) {
+				$this->tellWear($event, false, $formerly);
+			}
 		}
 	}
 }
