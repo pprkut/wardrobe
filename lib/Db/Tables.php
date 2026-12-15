@@ -29,6 +29,10 @@ final class Tables {
 	public const PHOTOS = 'wdr_photos';
 	public const COMBOS = 'wdr_combos';
 	public const COMBO_MEMBERS = 'wdr_combo_members';
+	public const WEARS = 'wdr_wears';
+	public const WEAR_ITEMS = 'wdr_wear_items';
+	public const CARES = 'wdr_cares';
+	public const CARE_ITEMS = 'wdr_care_items';
 
 	/**
 	 * The tables whose rows belong to one wardrobe, by their column
@@ -49,6 +53,10 @@ final class Tables {
 		self::PHOTOS,
 		self::COMBOS,
 		self::COMBO_MEMBERS,
+		self::WEARS,
+		self::WEAR_ITEMS,
+		self::CARES,
+		self::CARE_ITEMS,
 	];
 
 	/**
@@ -62,12 +70,15 @@ final class Tables {
 		self::LAYERS => [
 			[self::CATEGORIES, 'default_layer_id'],
 			[self::COMBO_MEMBERS, 'layer_id'],
+			[self::WEAR_ITEMS, 'layer_id'],
 		],
 		self::STORAGE_PLACES => [
 			[self::STORAGE_PLACES, 'parent_id'],
 			[self::ITEMS, 'storage_place_id'],
 		],
-		self::CARE_KINDS => [],
+		self::CARE_KINDS => [
+			[self::CARES, 'kind_id'],
+		],
 		self::CATEGORIES => [
 			[self::CATEGORIES, 'parent_id'],
 			[self::ITEMS, 'category_id'],

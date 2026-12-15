@@ -57,6 +57,7 @@ class ComboService extends EntityService {
 		Time $time,
 		private readonly ItemService $items,
 		private readonly ComboMembers $comboMembers,
+		private readonly ItemEvents $events,
 	) {
 		parent::__construct($db, $access, $refs, $changes, $time);
 	}
@@ -351,6 +352,7 @@ class ComboService extends EntityService {
 	protected function afterDelete(array $row, WardrobeAccess $wardrobe): void {
 		$this->db->delete(Tables::COMBO_MEMBERS, ['combo_id' => (int)$row['id']]);
 		$this->comboMembers->removeCombo((int)$row['id']);
+		$this->events->removeCombo((int)$row['id']);
 		$this->forget();
 	}
 

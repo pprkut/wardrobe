@@ -18,6 +18,27 @@ use OCA\Wardrobe\Util\Input;
  * (docs/spec.md §4).
  */
 class CareKindService extends EntityService {
+	public function __construct(
+		\OCA\Wardrobe\Db\Db $db,
+		\OCA\Wardrobe\Access\AccessService $access,
+		\OCA\Wardrobe\Db\Refs $refs,
+		ChangeLog $changes,
+		\OCA\Wardrobe\Util\Time $time,
+		private readonly ItemEvents $events,
+	) {
+		parent::__construct($db, $access, $refs, $changes, $time);
+	}
+
+	/**
+	 * The items cared for with the kind are counted anew.
+	 */
+	#[\Override]
+	protected function afterPut(array $row, ?array $existing, WardrobeAccess $wardrobe, Input $input): void {
+		if ($existing !== null && (bool)$existing['resets_wear_counter'] !== (bool)$row['resets_wear_counter']) {
+			$this->events->kindChanged((int)$row['id']);
+		}
+	}
+
 	#[\Override]
 	public function kind(): string {
 		return 'care_kind';

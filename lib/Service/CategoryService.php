@@ -21,6 +21,27 @@ class CategoryService extends EntityService {
 	/** Where on the body the things of a category are worn; the outfit's picture arranges by it. */
 	public const BODY_ZONES = ['head', 'top', 'bottom', 'feet', 'whole', 'hand', 'other'];
 
+	public function __construct(
+		\OCA\Wardrobe\Db\Db $db,
+		\OCA\Wardrobe\Access\AccessService $access,
+		\OCA\Wardrobe\Db\Refs $refs,
+		ChangeLog $changes,
+		\OCA\Wardrobe\Util\Time $time,
+		private readonly ItemEvents $events,
+	) {
+		parent::__construct($db, $access, $refs, $changes, $time);
+	}
+
+	/**
+	 * Whether care is due for the items of the category follows it.
+	 */
+	#[\Override]
+	protected function afterPut(array $row, ?array $existing, WardrobeAccess $wardrobe, Input $input): void {
+		if ($existing !== null && $existing['wears_before_care'] != $row['wears_before_care']) {
+			$this->events->categoryChanged((int)$row['id']);
+		}
+	}
+
 	#[\Override]
 	public function kind(): string {
 		return 'category';

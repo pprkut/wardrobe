@@ -28,6 +28,7 @@ class WardrobeProvisioner {
 		private readonly Seeder $seeder,
 		private readonly PhotoFiles $files,
 		private readonly ComboMembers $comboMembers,
+		private readonly ItemEvents $events,
 	) {
 	}
 
@@ -85,6 +86,7 @@ class WardrobeProvisioner {
 		}
 		$this->db->transaction(function () use ($id): void {
 			$this->comboMembers->removeWardrobe($id);
+			$this->events->removeWardrobe($id);
 			$grantIds = array_map(
 				static fn (array $grant): int => (int)$grant['id'],
 				$this->db->select(Tables::GRANTS, ['wardrobe_id' => $id]),
