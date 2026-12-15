@@ -50,6 +50,7 @@ class ItemService extends EntityService {
 		private readonly CategoryService $categories,
 		private readonly AttributeService $attributes,
 		private readonly PhotoFiles $files,
+		private readonly ComboMembers $comboMembers,
 	) {
 		parent::__construct($db, $access, $refs, $changes, $time);
 	}
@@ -561,6 +562,9 @@ class ItemService extends EntityService {
 					'since' => (string)$row['state_since'],
 					'recorded_at' => $this->time->nowMs(),
 				]);
+				if ($existing !== null && $existing['state'] !== $row['state']) {
+					$this->comboMembers->itemChanged((int)$row['id']);
+				}
 				return;
 			}
 		}
@@ -573,6 +577,9 @@ class ItemService extends EntityService {
 	#[\Override]
 	protected function afterDelete(array $row, WardrobeAccess $wardrobe): void {
 		$id = (int)$row['id'];
+		// It leaves the combos it is in, whoever they belong to: nobody's
+		// outfit keeps someone from deleting what is theirs.
+		$this->comboMembers->removeItem($id);
 		$this->db->delete(Tables::ITEM_STATES, ['item_id' => $id]);
 		foreach ($this->db->select(Tables::CONDITIONS, ['item_id' => $id]) as $condition) {
 			$this->changes->deleted($wardrobe->id, 'condition', (string)$condition['uuid']);

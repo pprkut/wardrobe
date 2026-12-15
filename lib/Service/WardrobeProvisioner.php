@@ -27,6 +27,7 @@ class WardrobeProvisioner {
 		private readonly Time $time,
 		private readonly Seeder $seeder,
 		private readonly PhotoFiles $files,
+		private readonly ComboMembers $comboMembers,
 	) {
 	}
 
@@ -83,6 +84,7 @@ class WardrobeProvisioner {
 			$this->files->forgetThumbnails((int)$photo['id']);
 		}
 		$this->db->transaction(function () use ($id): void {
+			$this->comboMembers->removeWardrobe($id);
 			$grantIds = array_map(
 				static fn (array $grant): int => (int)$grant['id'],
 				$this->db->select(Tables::GRANTS, ['wardrobe_id' => $id]),

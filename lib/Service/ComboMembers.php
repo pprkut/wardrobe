@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Wardrobe\Service;
+
+use OCA\Wardrobe\Db\Db;
+use OCA\Wardrobe\Db\Tables;
+use OCA\Wardrobe\Util\Time;
+
+/**
+ * What happens to combos when something they contain goes or changes.
+ * Combos reach across wardrobes, so this works on whatever combo holds
+ * the thing, whoever owns it; it is called by the service that has
+ * already decided that the thing itself may be deleted or changed.
+ */
+class ComboMembers {
+	public function __construct(
+		private readonly Db $db,
+		private readonly ChangeLog $changes,
+		private readonly Time $time,
+	) {
+	}
+
+	/**
+	 * An item that is deleted leaves the combos it is in.
+	 */
+	public function removeItem(int $itemId): void {
+		$this->remove(['item_id' => $itemId]);
+	}
+
+	/**
+	 * A combo that is deleted leaves the combos it is nested in.
+	 */
+	public function removeCombo(int $comboId): void {
+		$this->remove(['child_combo_id' => $comboId]);
+	}
+
+	/**
+	 * A wardrobe that is deleted takes its items and combos out of the
+	 * combos of other wardrobes.
+	 */
+	public function removeWardrobe(int $wardrobeId): void {
+		foreach ([[Tables::ITEMS, 'item_id'], [Tables::COMBOS, 'child_combo_id']] as [$table, $column]) {
+			$qb = $this->db->qb();
+			$qb->select('id')->from($table);
+			$this->db->where($qb, ['wardrobe_id' => $wardrobeId]);
+			$ids = array_map(static fn (array $row): int => (int)$row['id'], $this->db->rows($qb));
+			foreach (array_chunk($ids, 500) as $chunk) {
+				$this->remove([$column => $chunk]);
+			}
+		}
+	}
+
+	/**
+	 * The combos an item is in are shown with whether it can be worn:
+	 * they change when its state does.
+	 */
+	public function itemChanged(int $itemId): void {
+		$this->touch(array_map(
+			static fn (array $member): int => (int)$member['combo_id'],
+			$this->db->select(Tables::COMBO_MEMBERS, ['item_id' => $itemId]),
+		));
+	}
+
+	/**
+	 * @param array<string, int|list<int>> $where
+	 */
+	private function remove(array $where): void {
+		$members = $this->db->select(Tables::COMBO_MEMBERS, $where);
+		if ($members === []) {
+			return;
+		}
+		$this->db->delete(Tables::COMBO_MEMBERS, $where);
+		$this->touch(array_map(static fn (array $member): int => (int)$member['combo_id'], $members));
+	}
+
+	/**
+	 * @param list<int> $comboIds
+	 */
+	private function touch(array $comboIds): void {
+		foreach (array_unique($comboIds) as $comboId) {
+			$combo = $this->db->selectOne(Tables::COMBOS, ['id' => $comboId]);
+			if ($combo === null) {
+				continue;
+			}
+			$this->db->update(Tables::COMBOS, [
+				'etag' => bin2hex(random_bytes(16)),
+				'updated_at' => $this->time->nowMs(),
+				// The members are no longer what was sent.
+				'members_hash' => null,
+			], ['id' => $comboId]);
+			$this->changes->changed((int)$combo['wardrobe_id'], 'combo', (string)$combo['uuid']);
+		}
+	}
+}
