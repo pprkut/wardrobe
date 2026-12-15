@@ -30,6 +30,10 @@ servers:
 security:
   - appPassword: []
 
+# Every request of a client other than the web UI carries the header
+# `OCS-APIRequest: true`. Nextcloud takes it in place of the request token
+# of a browser session; without it the answer is 412.
+
 paths:
   /capabilities:
     get:
@@ -53,6 +57,8 @@ paths:
                 grant_scopes: [wardrobe]
         "401":
           $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
 
 components:
   securitySchemes:
@@ -60,16 +66,41 @@ components:
       type: http
       scheme: basic
       description: >
-        A Nextcloud user name and an app password. The web UI uses the
-        Nextcloud session instead.
+        A Nextcloud user name and an app password, together with the
+        header `OCS-APIRequest: true` on every request. The web UI uses
+        the Nextcloud session and its request token instead.
 
   responses:
     Unauthorised:
-      description: No valid credentials.
+      description: >
+        No valid credentials. Wrong credentials are refused by the
+        Nextcloud server before the app is asked, and its answer has no
+        `code`: go by the status.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              code:
+                type: string
+                const: unauthorised
+              message:
+                type: string
+          example:
+            code: unauthorised
+            message: Current user is not logged in
+    NotAnApiRequest:
+      description: >
+        The request carries neither the header `OCS-APIRequest: true` nor
+        the request token of a browser session. Any path answers this way.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+          example:
+            code: precondition_failed
+            message: CSRF check failed
     NotFound:
       description: >
         The thing doesn't exist, or this user may not see it. The two are
