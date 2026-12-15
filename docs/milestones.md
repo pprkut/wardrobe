@@ -136,9 +136,15 @@ The outfit picture with automatic arrangement and layer switches, the
 outfit editor with dragging, "wear this" with slots and swaps; the mask
 editor (§6, §8, §12).
 
+The automatic arrangement is written down in `docs/outfit-layout.md`,
+with examples as data (`api/fixtures/layout/`: an outfit's flattened
+members in, their placements out), because the Android app implements
+the same rules and must pass the same examples.
+
 **Done when:** an outfit of seed categories arranges itself acceptably
-without placements (a test fixes the arrangement for a set of examples,
-and `progress.md` has pictures for the maintainer to judge); nested combos
+without placements (the tests run the examples of
+`api/fixtures/layout/`, and `progress.md` has pictures for the maintainer
+to judge); nested combos
 move as blocks; the mask editor paints, undoes and saves.
 
 ## 9. The prettifier — `m09-prettifier`
