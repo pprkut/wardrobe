@@ -1100,6 +1100,12 @@ paths:
           schema:
             type: string
             enum: [open, none]
+        - name: care_due
+          in: query
+          description: >
+            With `true`, only the items that are due for care; with `false`, the others.
+          schema:
+            type: boolean
         - name: attr
           in: query
           style: deepObject
@@ -1121,7 +1127,7 @@ paths:
         - name: sort
           in: query
           description: >
-            `created_at`, `updated_at`, `name`, `brand` or `purchase_date`, with `-` before it for the reverse. Without it `-created_at`. Items without a value come last.
+            `created_at`, `updated_at`, `name`, `brand`, `purchase_date`, `wear_count` or `last_worn`, with `-` before it for the reverse. Without it `-created_at`. Items without a value come last.
           schema:
             type: string
         - $ref: "#/components/parameters/Limit"
@@ -1265,12 +1271,72 @@ paths:
         "412":
           $ref: "#/components/responses/NotAnApiRequest"
 
+  /items/{id}/move:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: moveItem
+      summary: Move an item to another wardrobe
+      description: >
+        An item of the user's own wardrobe, to a wardrobe they may edit.
+        Its photos move into the files of that wardrobe's owner. Its
+        states, conditions and care events come along (a care event it
+        shared with other items is split, and a kind of care is matched
+        by name or made). Wear events and combos stay where they are and
+        go on referring to it. Sent again after it was done, the answer
+        is the item where it is now.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [wardrobe, category]
+              additionalProperties: true
+              properties:
+                wardrobe:
+                  description: The wardrobe to move the item to.
+                  $ref: "#/components/schemas/Uuid"
+                category:
+                  description: The category of that wardrobe the item gets.
+                  $ref: "#/components/schemas/Uuid"
+                storage_place:
+                  description: A storage place of that wardrobe.
+                  oneOf:
+                    - $ref: "#/components/schemas/Uuid"
+                    - type: "null"
+      responses:
+        "200":
+          description: The item in its new wardrobe.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+        "422":
+          $ref: "#/components/responses/Invalid"
+
   /suggestions:
     get:
       operationId: listSuggestions
-      summary: Earlier values of a field of items
+      summary: Earlier values of a field
       description: >
-        From the items this user may see, the most used first, at most
+        From the items this user may see, or for `occasion` from the wear
+        events of the wardrobes they may see, the most used first, at most
         a hundred.
       parameters:
         - name: field
@@ -1278,7 +1344,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [brand, tag, colour, material, shop, size_label]
+            enum: [brand, tag, colour, material, shop, size_label, occasion]
         - name: q
           in: query
           description: Only values that begin with this.
@@ -1433,6 +1499,315 @@ paths:
       summary: Delete one of the conditions of items
       description: >
         Photos that were attached to it stay with the item.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+
+  /wear-events:
+    get:
+      operationId: listWearEvents
+      summary: The wear events this user may see
+      description: >
+        The events of the wardrobes the user may see, and those of other
+        wardrobes in which an item was worn that they may see (`partial`).
+        The newest first.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [planned, worn]
+        - name: from
+          in: query
+          description: Only events on or after this day.
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: to
+          in: query
+          description: Only events on or before this day.
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: item
+          in: query
+          description: Only the events in which this item was worn.
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - name: item_wardrobe
+          in: query
+          description: The wardrobe of `item`, if several have the id.
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - name: outfit
+          in: query
+          description: Only the events that started from this outfit.
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - name: mine
+          in: query
+          description: >
+            With `true`, only the events of the user's own wardrobe and of the wardrobes they merged.
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          description: >
+            `-date` (the newest first, the default) or `date`.
+          schema:
+            type: string
+            enum: [date, -date]
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WearEvent"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /wear-events/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getWearEvent
+      summary: One of the wear events
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The entity.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WearEvent"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putWearEvent
+      summary: Make or replace one of the wear events
+      description: >
+        Made in the user's own wardrobe unless the body names another.
+        Needs the permission to edit that wardrobe, and the permission to
+        edit the wardrobe of each item that is added. No outfit is changed
+        or made. Items and an outfit of the event that the user may not
+        see stay as they are.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WearEventInput"
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WearEvent"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WearEvent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deleteWearEvent
+      summary: Delete one of the wear events
+      description: >
+        The items are no longer counted as worn on that day.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+
+  /care-events:
+    get:
+      operationId: listCareEvents
+      summary: The care events this user may see
+      description: >
+        The newest first.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - name: from
+          in: query
+          description: Only events on or after this day.
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: to
+          in: query
+          description: Only events on or before this day.
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: item
+          in: query
+          description: Only the events of this item.
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - name: kind
+          in: query
+          description: Only the events of this kind of care.
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CareEvent"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /care-events/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getCareEvent
+      summary: One of the care events
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The entity.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareEvent"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putCareEvent
+      summary: Make or replace one of the care events
+      description: >
+        Belongs to the wardrobe of its items. Needs the permission to
+        edit. To set an item that was `in_care` back to `active`, send the
+        item with its new state.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareEventInput"
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareEvent"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareEvent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deleteCareEvent
+      summary: Delete one of the care events
+      description: >
+        The wears of its items are counted as if it had not been.
       parameters:
         - $ref: "#/components/parameters/WardrobeOfId"
         - $ref: "#/components/parameters/IfMatch"
@@ -2753,7 +3128,7 @@ components:
       type: object
       description: >
         One thing, or a number of identical things.
-      required: [id, wardrobe, name, category, quantity, brand, size_label, colours, materials, tags, notes, storage_place, purchase, state, state_note, retired_reason, state_since, attributes, orphaned, open_conditions, photo, created_at, updated_at, etag]
+      required: [id, wardrobe, name, category, quantity, brand, size_label, colours, materials, tags, notes, storage_place, purchase, state, state_note, retired_reason, state_since, attributes, orphaned, open_conditions, photo, wear_count, last_worn, wears_since_care, care_due, cost_per_wear, created_at, updated_at, etag]
       properties:
         id:
           $ref: "#/components/schemas/Uuid"
@@ -2883,6 +3258,31 @@ components:
                 version:
                   type: integer
             - type: "null"
+        wear_count:
+          type: integer
+          minimum: 0
+          description: >
+            In how many events with the status `worn` the item is, in
+            whoever's wardrobe they were logged. Computed, like the four
+            members after it; a `PUT` ignores them.
+        last_worn:
+          description: The day of the latest of those events.
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        wears_since_care:
+          type: integer
+          minimum: 0
+          description: >
+            The wears since the last care of a kind that resets the
+            counter: those on a later day, and those of the same day that
+            were said to have been worn after the care was logged.
+        care_due:
+          type: boolean
+          description: Whether `wears_since_care` has reached the `wears_before_care` of the item's category.
+        cost_per_wear:
+          type: [integer, "null"]
+          description: The price of the purchase divided by `wear_count`, rounded, in the currency of the purchase; null without a price or a wear.
         created_at:
           $ref: "#/components/schemas/Timestamp"
         updated_at:
@@ -3118,6 +3518,214 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Date"
             - type: "null"
+
+    WearEvent:
+      type: object
+      description: >
+        That items were worn, or are planned to be, on a day. The list of
+        `items` is what wear counts come from. A user who may see the
+        event's wardrobe sees the event with those of its items they may
+        see. A user who may see only an item of it gets it with `partial`
+        set: the items they may see, the day, the time, the status and
+        who logged it, and everything else null.
+      required: [id, wardrobe, date, time, status, outfit, outfit_wardrobe, note, rating, occasion, logged_by, items, partial, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        date:
+          $ref: "#/components/schemas/Date"
+        time:
+          type: [string, "null"]
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        status:
+          type: string
+          enum: [planned, worn]
+          description: A planned event counts for nothing until it is `worn`.
+        outfit:
+          description: The outfit the event started from, if it exists for the user.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        outfit_wardrobe:
+          description: The wardrobe of `outfit`.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        note:
+          type: [string, "null"]
+          maxLength: 10000
+        rating:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 5
+        occasion:
+          type: [string, "null"]
+          maxLength: 255
+        logged_by:
+          type: string
+          description: The id of the user who logged the event.
+        items:
+          type: array
+          description: The items of the event that the user may see.
+          items:
+            $ref: "#/components/schemas/WornItem"
+        partial:
+          type: boolean
+          description: Whether the user sees the event only through its items.
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    WornItem:
+      type: object
+      required: [item, item_wardrobe, layer]
+      properties:
+        item:
+          $ref: "#/components/schemas/Uuid"
+        item_wardrobe:
+          description: The wardrobe of the item.
+          $ref: "#/components/schemas/Uuid"
+        layer:
+          description: The layer it was worn in, of the event's wardrobe.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+
+    WearEventInput:
+      type: object
+      description: >
+        What a client sends to make or replace the entity. Members that
+        are left out are null or their default. Other members, like those
+        of the entity as it was read, are ignored.
+      required: [date]
+      additionalProperties: true
+      properties:
+        wardrobe:
+          description: The wardrobe to make the entity in.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        date:
+          $ref: "#/components/schemas/Date"
+        time:
+          type: [string, "null"]
+        status:
+          description: Without it `worn`.
+          oneOf:
+            - type: string
+              enum: [planned, worn]
+            - type: "null"
+        outfit:
+          description: Any outfit the user may see.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        outfit_wardrobe:
+          description: The wardrobe of `outfit`, if several have the id.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        note:
+          type: [string, "null"]
+        rating:
+          type: [integer, "null"]
+        occasion:
+          type: [string, "null"]
+        items:
+          description: >
+            What was worn, each item once. A `worn` event needs at least
+            one; an item in the state `wanted` can only be planned.
+          type: [array, "null"]
+          maxItems: 200
+          items:
+            type: object
+            required: [item]
+            additionalProperties: true
+            properties:
+              item:
+                $ref: "#/components/schemas/Uuid"
+              item_wardrobe:
+                description: The wardrobe of the item; without it the event's, then any.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              layer:
+                description: >
+                  A layer of the event's wardrobe. Without it, for an item
+                  of that wardrobe, the default layer of its category.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+
+    CareEvent:
+      type: object
+      description: >
+        That items of a wardrobe were cared for on a day. A kind of care
+        that resets the wear counter begins `wears_since_care` anew.
+      required: [id, wardrobe, items, kind, date, note, logged_by, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        items:
+          type: array
+          description: The items of the event that the user may see.
+          items:
+            $ref: "#/components/schemas/Uuid"
+        kind:
+          description: One of the kinds of care of the wardrobe.
+          $ref: "#/components/schemas/Uuid"
+        date:
+          description: Today (UTC) unless given.
+          $ref: "#/components/schemas/Date"
+        note:
+          type: [string, "null"]
+          maxLength: 10000
+        logged_by:
+          type: string
+          description: The id of the user who logged the event.
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    CareEventInput:
+      type: object
+      description: >
+        What a client sends to make or replace the entity. Members that
+        are left out are null or their default. Other members, like those
+        of the entity as it was read, are ignored.
+      required: [items, kind]
+      additionalProperties: true
+      properties:
+        wardrobe:
+          description: The wardrobe to make the entity in; without it the one of the first item.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        items:
+          description: Items of the event's wardrobe, none of them `wanted`.
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/Uuid"
+        kind:
+          $ref: "#/components/schemas/Uuid"
+        date:
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        note:
+          type: [string, "null"]
 
     Photo:
       type: object
