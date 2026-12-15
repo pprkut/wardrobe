@@ -1037,6 +1037,847 @@ paths:
         "412":
           $ref: "#/components/responses/PreconditionFailed"
 
+  /items:
+    get:
+      operationId: listItems
+      summary: The items this user may see
+      description: >
+        Of every wardrobe the user may see, in one list in the order of `sort`.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - name: mine
+          in: query
+          description: >
+            With `true`, only the items of the user's own wardrobe and of the wardrobes they merged.
+          schema:
+            type: boolean
+        - name: owner
+          in: query
+          description: >
+            Only the items of the wardrobe of this user.
+          schema:
+            type: string
+        - name: category
+          in: query
+          description: >
+            Only the items of this category and of those below it.
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - name: state
+          in: query
+          description: >
+            The states to list, separated by commas, or `all`. Without it, every state but `retired`.
+          schema:
+            type: string
+        - name: tag
+          in: query
+          description: >
+            Only the items with this tag.
+          schema:
+            type: string
+        - name: colour
+          in: query
+          description: >
+            Only the items with a colour of this name.
+          schema:
+            type: string
+        - name: brand
+          in: query
+          description: >
+            Only the items of this brand.
+          schema:
+            type: string
+        - name: storage_place
+          in: query
+          description: >
+            Only the items kept in this place or in one inside it.
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - name: condition
+          in: query
+          description: >
+            `open` for the items with an unresolved condition, `none` for those without.
+          schema:
+            type: string
+            enum: [open, none]
+        - name: attr
+          in: query
+          style: deepObject
+          explode: true
+          description: >
+            Only the items with these values of attributes, as
+            `attr[key]=value`. A `choices` value matches if it has the
+            option.
+          schema:
+            type: object
+            additionalProperties:
+              type: string
+        - name: q
+          in: query
+          description: >
+            Free text: every word must be in the name, brand, size, notes, tags, colours, materials or shop.
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: >
+            `created_at`, `updated_at`, `name`, `brand` or `purchase_date`, with `-` before it for the reverse. Without it `-created_at`. Items without a value come last.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The items.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Item"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /items/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getItem
+      summary: One of the items
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The entity.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putItem
+      summary: Make or replace one of the items
+      description: >
+        Made in the wardrobe the body names, or else in the user's own. Values of attributes are checked against the definitions of the category and of those above it. A change of `state` is recorded with `state_since`.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemInput"
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deleteItem
+      summary: Delete one of the items
+      description: >
+        Its conditions, its photos with their files, and the history of its states go with it.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+
+  /items/{id}/states:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: listItemStates
+      summary: The states an item had, the first one first
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The history.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ItemState"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /suggestions:
+    get:
+      operationId: listSuggestions
+      summary: Earlier values of a field of items
+      description: >
+        From the items this user may see, the most used first, at most
+        a hundred.
+      parameters:
+        - name: field
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [brand, tag, colour, material, shop, size_label]
+        - name: q
+          in: query
+          description: Only values that begin with this.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/WardrobeFilter"
+      responses:
+        "200":
+          description: The values.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [value, count]
+                      properties:
+                        value:
+                          type: string
+                        count:
+                          type: integer
+                          minimum: 1
+                        rgb:
+                          description: For a colour, the RGB value it was first given with.
+                          type: [string, "null"]
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /conditions:
+    get:
+      operationId: listConditions
+      summary: The conditions of items this user may see
+      description: >
+        The newest first.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - name: item
+          in: query
+          description: >
+            Only the conditions of this item.
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - name: open
+          in: query
+          description: >
+            With `true`, only those that are not resolved.
+          schema:
+            type: boolean
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The conditions of items.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Condition"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /conditions/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getCondition
+      summary: One of the conditions of items
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The entity.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Condition"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putCondition
+      summary: Make or replace one of the conditions of items
+      description: >
+        Belongs to the wardrobe of its item, and stays with the item. Needs the permission to edit.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConditionInput"
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Condition"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Condition"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deleteCondition
+      summary: Delete one of the conditions of items
+      description: >
+        Photos that were attached to it stay with the item.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+
+  /photos:
+    get:
+      operationId: listPhotos
+      summary: The photos of items this user may see
+      description: >
+        By item, in their order.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - name: item
+          in: query
+          description: >
+            Only the photos of this item, in their order. Their files are looked at, so `missing` is current.
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The photos of items.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Photo"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /photos/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getPhoto
+      summary: One of the photos of items
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The entity.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putPhoto
+      summary: Make or replace one of the photos of items
+      description: >
+        The record of a photo; its files are sent to `/photos/{id}/original` and `/photos/{id}/mask` afterwards. Belongs to the wardrobe of its item, and stays with the item.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotoInput"
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deletePhoto
+      summary: Delete one of the photos of items
+      description: >
+        Its files are deleted from the owner's files (they are in the bin there).
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+
+  /photos/{id}/original:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/WardrobeOfId"
+    put:
+      operationId: putPhotoOriginal
+      summary: Send the original of a photo
+      description: >
+        The image as taken. It is stored in the files of the wardrobe's
+        owner and never changed: the same image again is accepted, another
+        one is refused. The photo's `width` and `height` are those of the
+        image as it is looked at, after the orientation in its metadata.
+      requestBody:
+        required: true
+        description: >
+          The image: JPEG, PNG or WebP, at most 32 MB and 50 megapixels.
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The photo as it is now.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            `original_exists`: the photo has another original.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+        "413":
+          description: >
+            `image_too_large`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: >
+            `unsupported_image`: not a JPEG, PNG or WebP file.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: >
+            `invalid_image`: the image can't be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "507":
+          description: >
+            `storage_failed`: the file could not be stored in the owner's files.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      operationId: getPhotoOriginal
+      summary: The original of a photo, or a thumbnail of it
+      parameters:
+        - $ref: "#/components/parameters/ThumbnailSize"
+        - $ref: "#/components/parameters/PhotoVersion"
+      responses:
+        "200":
+          $ref: "#/components/responses/Image"
+        "304":
+          description: Not changed since the `ETag` in `If-None-Match`.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /photos/{id}/mask:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/WardrobeOfId"
+    put:
+      operationId: putPhotoMask
+      summary: Send a new mask
+      description: >
+        Replaces the mask and makes the cut-out anew. The mask has the
+        `width` and `height` of the photo: white is kept, black is hidden,
+        grey is in between.
+      requestBody:
+        required: true
+        description: >
+          The mask: an 8-bit greyscale PNG.
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The photo as it is now.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            `no_original`: the photo has no original, or it is missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+        "413":
+          description: >
+            `image_too_large`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: >
+            `unsupported_image`: not a PNG file.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: >
+            `mask_size_mismatch` (with the `width` and `height` it must have), `mask_empty` (it hides everything) or `invalid_image`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "507":
+          description: >
+            `storage_failed`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deletePhotoMask
+      summary: Remove the mask
+      description: The photo is shown as it is again.
+      responses:
+        "200":
+          description: The photo as it is now.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    get:
+      operationId: getPhotoMask
+      summary: The mask of a photo, or a thumbnail of it
+      parameters:
+        - $ref: "#/components/parameters/ThumbnailSize"
+        - $ref: "#/components/parameters/PhotoVersion"
+      responses:
+        "200":
+          $ref: "#/components/responses/Image"
+        "304":
+          description: Not changed since the `ETag` in `If-None-Match`.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /photos/{id}/cutout:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/WardrobeOfId"
+    get:
+      operationId: getPhotoCutout
+      summary: The cut-out (the original with the mask applied, trimmed, transparent, without metadata), or a thumbnail of it
+      parameters:
+        - $ref: "#/components/parameters/ThumbnailSize"
+        - $ref: "#/components/parameters/PhotoVersion"
+      responses:
+        "200":
+          $ref: "#/components/responses/Image"
+        "304":
+          description: Not changed since the `ETag` in `If-None-Match`.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /photos/{id}/displayed:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/WardrobeOfId"
+    get:
+      operationId: getPhotoDisplayed
+      summary: The file a photo is displayed with (the cut-out if there is a mask, else the original), or a thumbnail of it
+      parameters:
+        - $ref: "#/components/parameters/ThumbnailSize"
+        - $ref: "#/components/parameters/PhotoVersion"
+      responses:
+        "200":
+          $ref: "#/components/responses/Image"
+        "304":
+          description: Not changed since the `ETag` in `If-None-Match`.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /settings:
+    get:
+      operationId: getSettings
+      summary: What the user chose for their own wardrobe
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putSettings
+      summary: Change the settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Settings"
+      responses:
+        "200":
+          description: The settings as they are now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+        "422":
+          $ref: "#/components/responses/Invalid"
+
 components:
   securitySchemes:
     appPassword:
@@ -1069,6 +1910,23 @@ components:
         the user's own wardrobe wins.
       schema:
         $ref: "#/components/schemas/Uuid"
+    ThumbnailSize:
+      name: size
+      in: query
+      description: >
+        Instead of the file, a thumbnail whose longer side is at most this
+        many pixels. Thumbnails carry no metadata.
+      schema:
+        type: integer
+        enum: [128, 256, 512, 1024]
+    PhotoVersion:
+      name: v
+      in: query
+      description: >
+        The `version` of the photo. With it the answer may be kept for
+        ever; without it, it is checked again with its `ETag` each time.
+      schema:
+        type: integer
     Limit:
       name: limit
       in: query
@@ -1173,6 +2031,17 @@ components:
           example:
             code: grant_exists
             message: There is a grant for this grantee and scope already.
+    Image:
+      description: >
+        The image. Cacheable privately; with `v` in the query, for ever.
+      headers:
+        ETag:
+          $ref: "#/components/headers/ETag"
+      content:
+        image/*:
+          schema:
+            type: string
+            format: binary
     InUse:
       description: >
         What was to be deleted is in use. `count` says by how many things.
@@ -1622,6 +2491,457 @@ components:
         option, `choices` a list of values of options, `measurement` a
         number in the definition's unit. Can't be changed.
 
+    Item:
+      type: object
+      description: >
+        One thing, or a number of identical things.
+      required: [id, wardrobe, name, category, quantity, brand, size_label, colours, materials, tags, notes, storage_place, purchase, state, state_note, retired_reason, state_since, attributes, orphaned, open_conditions, photo, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        name:
+          type: [string, "null"]
+          maxLength: 255
+          description: Optional; a client falls back to brand and category.
+        category:
+          $ref: "#/components/schemas/Uuid"
+        quantity:
+          type: integer
+          minimum: 1
+          default: 1
+        brand:
+          type: [string, "null"]
+          maxLength: 255
+        size_label:
+          type: [string, "null"]
+          maxLength: 64
+          description: The size as written on the label.
+        colours:
+          type: array
+          maxItems: 20
+          description: In order of importance.
+          items:
+            type: object
+            required: [name]
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 64
+              rgb:
+                type: [string, "null"]
+                pattern: "^#[0-9a-fA-F]{6}$"
+        materials:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [material]
+            properties:
+              material:
+                type: string
+                minLength: 1
+                maxLength: 64
+              percentage:
+                type: [integer, "null"]
+                minimum: 1
+                maximum: 100
+        tags:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        notes:
+          type: [string, "null"]
+          maxLength: 10000
+        storage_place:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        purchase:
+          type: object
+          required: [date, price, currency, shop, second_hand]
+          properties:
+            date:
+              oneOf:
+                - $ref: "#/components/schemas/Date"
+                - type: "null"
+            price:
+              type: [integer, "null"]
+              minimum: 0
+              description: In minor units of the currency.
+            currency:
+              type: [string, "null"]
+              pattern: "^[A-Z]{3}$"
+              description: ISO 4217. A price needs it.
+            shop:
+              type: [string, "null"]
+              maxLength: 255
+            second_hand:
+              type: boolean
+        state:
+          $ref: "#/components/schemas/ItemStateName"
+        state_note:
+          type: [string, "null"]
+          maxLength: 255
+          description: For instance to whom the item is lent.
+        retired_reason:
+          type: [string, "null"]
+          enum: [sold, donated, discarded, other, null]
+          description: Only for the state `retired`, where it is `other` unless given.
+        state_since:
+          description: The day the item got its state. A change of state without it is of today (UTC).
+          $ref: "#/components/schemas/Date"
+        attributes:
+          type: object
+          description: >
+            The values for the attribute definitions of the category and of
+            those above it, by `key`. See `AttributeType` for what a value is.
+          additionalProperties: true
+        orphaned:
+          type: object
+          description: >
+            Values the item has for keys that its category doesn't define (any
+            more), or that no longer fit their definition. They are kept until a
+            `PUT` carries `orphaned` without them; a `PUT` without `orphaned`
+            keeps them all.
+          additionalProperties: true
+        open_conditions:
+          type: integer
+          minimum: 0
+          description: How many unresolved conditions the item has.
+        photo:
+          description: The photo that stands for the item, the first with the role `main`.
+          oneOf:
+            - type: object
+              required: [id, version]
+              properties:
+                id:
+                  $ref: "#/components/schemas/Uuid"
+                version:
+                  type: integer
+            - type: "null"
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    ItemInput:
+      type: object
+      description: >
+        What a client sends to make or replace the entity. Members that
+        are left out are null or their default. Other members, like those
+        of the entity as it was read, are ignored.
+      required: [category]
+      additionalProperties: true
+      properties:
+        wardrobe:
+          description: The wardrobe to make the entity in.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        name:
+          type: [string, "null"]
+          maxLength: 255
+          description: Optional; a client falls back to brand and category.
+        category:
+          $ref: "#/components/schemas/Uuid"
+        quantity:
+          type: integer
+          minimum: 1
+          default: 1
+        brand:
+          type: [string, "null"]
+          maxLength: 255
+        size_label:
+          type: [string, "null"]
+          maxLength: 64
+          description: The size as written on the label.
+        colours:
+          type: array
+          maxItems: 20
+          description: In order of importance.
+          items:
+            type: object
+            required: [name]
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 64
+              rgb:
+                type: [string, "null"]
+                pattern: "^#[0-9a-fA-F]{6}$"
+        materials:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [material]
+            properties:
+              material:
+                type: string
+                minLength: 1
+                maxLength: 64
+              percentage:
+                type: [integer, "null"]
+                minimum: 1
+                maximum: 100
+        tags:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        notes:
+          type: [string, "null"]
+          maxLength: 10000
+        storage_place:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        purchase:
+          type: [object, "null"]
+          properties:
+            date:
+              oneOf:
+                - $ref: "#/components/schemas/Date"
+                - type: "null"
+            price:
+              type: [integer, "null"]
+              minimum: 0
+              description: In minor units of the currency.
+            currency:
+              type: [string, "null"]
+              pattern: "^[A-Z]{3}$"
+              description: ISO 4217. A price needs it.
+            shop:
+              type: [string, "null"]
+              maxLength: 255
+            second_hand:
+              type: boolean
+        state:
+          $ref: "#/components/schemas/ItemStateName"
+        state_note:
+          type: [string, "null"]
+          maxLength: 255
+          description: For instance to whom the item is lent.
+        retired_reason:
+          type: [string, "null"]
+          enum: [sold, donated, discarded, other, null]
+          description: Only for the state `retired`, where it is `other` unless given.
+        state_since:
+          description: The day the item got its state. A change of state without it is of today (UTC).
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        attributes:
+          type: object
+          description: >
+            The values for the attribute definitions of the category and of
+            those above it, by `key`. See `AttributeType` for what a value is.
+          additionalProperties: true
+        orphaned:
+          type: [object, "null"]
+          description: The orphaned values to keep, by key. Their values are not read.
+          additionalProperties: true
+
+    ItemStateName:
+      type: string
+      enum: [active, stored, in_care, at_repair, lent, wanted, retired]
+      description: >
+        `active` in use, `stored` put away, `in_care` being washed or
+        cleaned, `at_repair` away for repair, `lent` lent to someone,
+        `wanted` not owned yet, `retired` gone.
+
+    ItemState:
+      type: object
+      description: A state an item got.
+      required: [state, state_note, retired_reason, since, recorded_at]
+      properties:
+        state:
+          $ref: "#/components/schemas/ItemStateName"
+        state_note:
+          type: [string, "null"]
+        retired_reason:
+          type: [string, "null"]
+        since:
+          $ref: "#/components/schemas/Date"
+        recorded_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    Date:
+      type: string
+      description: A calendar date, never shifted by a time zone.
+      pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      examples: ["2026-12-15"]
+
+    Settings:
+      type: object
+      required: [photo_folder]
+      properties:
+        photo_folder:
+          type: string
+          description: >
+            The folder in the user's files where the photos of their
+            wardrobe are stored, one subfolder per item. Changing it moves
+            nothing: files are referred to by their id.
+          default: Wardrobe
+
+    Condition:
+      type: object
+      description: >
+        A dated remark on an item.
+      required: [id, wardrobe, item, kind, since, note, resolved_at, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        item:
+          $ref: "#/components/schemas/Uuid"
+        kind:
+          type: string
+          enum: [damaged, no_longer_fits, other]
+        since:
+          description: Today (UTC) unless given.
+          $ref: "#/components/schemas/Date"
+        note:
+          type: [string, "null"]
+          maxLength: 10000
+        resolved_at:
+          description: The day the condition ended; null while it is open.
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    ConditionInput:
+      type: object
+      description: >
+        What a client sends to make or replace the entity. Members that
+        are left out are null or their default. Other members, like those
+        of the entity as it was read, are ignored.
+      required: [item, kind]
+      additionalProperties: true
+      properties:
+        wardrobe:
+          description: The wardrobe to make the entity in.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        item:
+          $ref: "#/components/schemas/Uuid"
+        kind:
+          type: string
+          enum: [damaged, no_longer_fits, other]
+        since:
+          description: Today (UTC) unless given.
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        note:
+          type: [string, "null"]
+          maxLength: 10000
+        resolved_at:
+          description: The day the condition ended; null while it is open.
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+
+    Photo:
+      type: object
+      description: >
+        A photo of an item: this record, and up to three files.
+      required: [id, wardrobe, item, condition, role, position, width, height, has_original, has_mask, missing, displayed, version, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        item:
+          $ref: "#/components/schemas/Uuid"
+        condition:
+          description: For a photo of damage, the condition it shows.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        role:
+          type: string
+          enum: [main, label, detail, damage, worn]
+          default: main
+        position:
+          type: integer
+          minimum: 0
+          description: Where it stands among the photos of its item. A new one goes after the last by default.
+        width:
+          type: [integer, "null"]
+          description: Of the original as it is looked at; null before it is sent.
+        height:
+          type: [integer, "null"]
+        has_original:
+          type: boolean
+        has_mask:
+          type: boolean
+        missing:
+          type: boolean
+          description: The original was deleted from the owner's files outside the app. Lists that are not narrowed to an item say what was last seen.
+        displayed:
+          type: [string, "null"]
+          enum: [original, cutout, pretty, null]
+          description: Which file the photo is displayed with; null if there is none.
+        version:
+          type: integer
+          description: Counts the changes of the files.
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    PhotoInput:
+      type: object
+      description: >
+        What a client sends to make or replace the entity. Members that
+        are left out are null or their default. Other members, like those
+        of the entity as it was read, are ignored.
+      required: [item]
+      additionalProperties: true
+      properties:
+        wardrobe:
+          description: The wardrobe to make the entity in.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        item:
+          $ref: "#/components/schemas/Uuid"
+        condition:
+          description: For a photo of damage, the condition it shows.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        role:
+          type: string
+          enum: [main, label, detail, damage, worn]
+          default: main
+        position:
+          type: integer
+          minimum: 0
+          description: Where it stands among the photos of its item. A new one goes after the last by default.
+
     Timestamp:
       type: string
       format: date-time
@@ -1856,3 +3176,9 @@ components:
         count:
           type: integer
           description: With `in_use`, how many things use what was to be deleted.
+        width:
+          type: integer
+          description: With `mask_size_mismatch`, the width a mask must have.
+        height:
+          type: integer
+          description: With `mask_size_mismatch`, the height a mask must have.
