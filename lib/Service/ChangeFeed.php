@@ -53,6 +53,7 @@ class ChangeFeed {
 		private readonly ComboService $combos,
 		private readonly WearService $wears,
 		private readonly CareService $cares,
+		private readonly PackingService $packing,
 	) {
 	}
 
@@ -72,6 +73,7 @@ class ChangeFeed {
 			'combo' => $this->combos,
 			'wear_event' => $this->wears,
 			'care_event' => $this->cares,
+			'packing_list' => $this->packing,
 		];
 	}
 

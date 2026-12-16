@@ -127,12 +127,23 @@ final class ChangeFeedTest extends ApiTestCase {
 					['/storage-places', ['name' => 'Place ' . mt_rand(0, 9)]],
 					['/categories', ['name' => 'Category ' . mt_rand(0, 9), 'wears_before_care' => mt_rand(1, 3)]],
 				]);
+				if (mt_rand(0, 3) === 0) {
+					// A packing list holds things of its own wardrobe.
+					$members = [];
+					foreach ($some($client->get('/items', $in + ['state' => 'all'])->json()['items'], 3) as $item) {
+						$members[] = ['type' => 'item', 'item' => $item['id'], 'packed' => mt_rand(0, 1) === 1];
+					}
+					foreach ($some($client->get('/combos', $in)->json()['items'], 2) as $combo) {
+						$members[] = ['type' => 'combo', 'combo' => $combo['id']];
+					}
+					[$path, $body] = ['/packing-lists', ['name' => 'List ' . mt_rand(0, 9), 'members' => $members]];
+				}
 				$name = "put $path";
 				$existing = $pick($client->get($path, $in)->json()['items']);
 				$id = $existing !== null && mt_rand(0, 1) === 0 ? $existing['id'] : self::uuid();
 				$response = $client->put("$path/$id", $in + $body);
 			} elseif ($op < 43) {
-				$path = (string)$pick(['/layers', '/care-kinds', '/storage-places', '/categories', '/attributes']);
+				$path = (string)$pick(['/layers', '/care-kinds', '/storage-places', '/categories', '/attributes', '/packing-lists']);
 				$name = "delete $path";
 				$existing = $pick($seen($path));
 				$response = $existing === null ? null : $client->delete("$path/" . $existing['id'] . '?wardrobe=' . $existing['wardrobe']);

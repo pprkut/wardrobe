@@ -35,6 +35,8 @@ final class Tables {
 	public const CARES = 'wdr_cares';
 	public const CARE_ITEMS = 'wdr_care_items';
 	public const PRETTY = 'wdr_pretty';
+	public const PACKING = 'wdr_packing';
+	public const PACKING_MEMBERS = 'wdr_packing_members';
 
 	/**
 	 * The tables whose rows belong to one wardrobe, by their column
@@ -60,6 +62,8 @@ final class Tables {
 		self::WEAR_ITEMS,
 		self::CARES,
 		self::CARE_ITEMS,
+		self::PACKING,
+		self::PACKING_MEMBERS,
 	];
 
 	/**

@@ -171,6 +171,10 @@ abstract class WallTestCase extends ApiTestCase {
 		$this->things['care_event'] = [
 			self::make('/care-events', ['items' => [$item], 'kind' => $this->things['care_kind'][0], 'date' => '2026-10-02', 'note' => 'By hand.']),
 		];
+		$this->things['packing_list'][] = self::make('/packing-lists', ['name' => 'A weekend away', 'from' => '2026-11-06', 'to' => '2026-11-08', 'note' => 'By train.', 'members' => [
+			['type' => 'item', 'item' => $item, 'packed' => true],
+			['type' => 'combo', 'combo' => $inner],
+		]]);
 		// The prettifier: an attempt that was accepted, and one that waits.
 		$accepted = self::uuid();
 		$waiting = self::uuid();

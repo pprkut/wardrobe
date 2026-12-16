@@ -28,6 +28,7 @@ class ItemEvents {
 		private readonly Refs $refs,
 		private readonly ChangeLog $changes,
 		private readonly Time $time,
+		private readonly PackingMembers $packing,
 	) {
 	}
 
@@ -55,6 +56,7 @@ class ItemEvents {
 	 * that cared for nothing else goes with it.
 	 */
 	public function removeItem(int $itemId): void {
+		$this->packing->removeItem($itemId);
 		$entries = $this->db->select(Tables::WEAR_ITEMS, ['item_id' => $itemId]);
 		$this->db->delete(Tables::WEAR_ITEMS, ['item_id' => $itemId]);
 		$this->touchEvents(
@@ -77,6 +79,7 @@ class ItemEvents {
 	 * from; what was worn stays.
 	 */
 	public function removeCombo(int $comboId): void {
+		$this->packing->removeCombo($comboId);
 		$wearIds = array_map(
 			static fn (array $row): int => (int)$row['id'],
 			$this->db->select(Tables::WEARS, ['combo_id' => $comboId]),
@@ -161,6 +164,8 @@ class ItemEvents {
 	 * same name in the new wardrobe, made there if there is none.
 	 */
 	public function moveItem(int $itemId, int $fromId, int $toId): void {
+		// A packing list holds things of its own wardrobe only.
+		$this->packing->removeItem($itemId);
 		$wearIds = array_map(
 			static fn (array $row): int => (int)$row['wear_id'],
 			$this->db->select(Tables::WEAR_ITEMS, ['item_id' => $itemId]),

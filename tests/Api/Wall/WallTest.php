@@ -49,6 +49,10 @@ final class WallTest extends WallTestCase {
 			self::assertCount(1, self::all($client, '/care-events', ['wardrobe' => $this->wardrobe]), $insider);
 			self::assertSame('Commute', $client->get('/suggestions', ['field' => 'occasion'])->json()['items'][0]['value']);
 			self::assertSame(1, $client->get('/items/' . $this->things['item'][0])->json()['wear_count']);
+			self::assertCount(2, $client->get('/packing-lists/' . $this->things['packing_list'][0])->json()['members'], $insider);
+			$statistics = $client->get('/statistics', ['wardrobe' => $this->wardrobe])->json();
+			self::assertSame(2, $statistics['totals']['wears'], $insider);
+			self::assertSame('Sport', $statistics['by_category'][0]['name'], $insider);
 		}
 	}
 
@@ -227,6 +231,7 @@ final class WallTest extends WallTestCase {
 			'care_kind' => ['name' => 'Mine'],
 			'category' => ['name' => 'Mine'],
 			'attribute' => ['key' => 'mine', 'label' => 'Mine', 'type' => 'text'],
+			'packing_list' => ['name' => 'Mine'],
 		];
 		$references = [
 			'storage_place' => ['parent' => 'storage_place'],
@@ -259,6 +264,13 @@ final class WallTest extends WallTestCase {
 				self::assertSame(self::wardrobeId($outsider), $made->json()['wardrobe']);
 				self::assertSame(204, $client->delete("$path/$taken")->status);
 				self::assertSame(200, self::as(self::OWNER)->get("$path/$taken")->status);
+			}
+			// What is in the wardrobe can't be put on a list of one's own.
+			foreach (['item', 'combo'] as $type) {
+				$real = $client->put('/packing-lists/' . Wall::randomId(), ['name' => 'Mine', 'members' => [['type' => $type, $type => $this->things[$type][0]]]]);
+				$imagined = $client->put('/packing-lists/' . Wall::randomId(), ['name' => 'Mine', 'members' => [['type' => $type, $type => Wall::randomId()]]]);
+				self::assertSame(422, $real->status, $real->body);
+				self::assertSame($imagined->body, $real->body, "A packing list tells that the $type exists.");
 			}
 			// Narrowing a list to the wardrobe gives nothing, as for any id.
 			foreach (Wall::ENTITIES as $path) {

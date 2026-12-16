@@ -24,6 +24,7 @@ class ComboMembers {
 		private readonly Db $db,
 		private readonly ChangeLog $changes,
 		private readonly Time $time,
+		private readonly PackingMembers $packing,
 	) {
 	}
 
@@ -134,6 +135,7 @@ class ComboMembers {
 	 * @param list<int> $causes
 	 */
 	private function tellWears(int $comboId, array $causes): void {
+		$this->packing->comboChanged($comboId);
 		foreach ($this->db->select(Tables::WEARS, ['combo_id' => $comboId]) as $wear) {
 			$this->tellOf($wear, 'wear_event', $causes);
 		}

@@ -2798,6 +2798,192 @@ paths:
         "422":
           $ref: "#/components/responses/Invalid"
 
+  /packing-lists:
+    get:
+      operationId: listPackingLists
+      summary: The packing lists this user may see
+      description: >
+        Of the user's own wardrobe first, then of the wardrobes shared
+        with them.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The packing lists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PackingList"
+                  next_cursor:
+                    $ref: "#/components/schemas/NextCursor"
+              example:
+                items:
+                  - {id: 8a2f2c11-6d1e-4d6b-b0c0-7b1a55d0e0a1, wardrobe: 6f1c1f0e-3a55-4c39-9d0b-0f6f3f1f7a10, name: Weekend in the hills, from: "2027-03-12", to: "2027-03-14", note: null, members: [{id: 8a2f2c11-6d1e-4d6b-b0c0-7b1a55d0e0a2, type: item, item: 8a2f2c11-6d1e-4d6b-b0c0-7b1a55d0e010, combo: null, packed: false}], created_at: "2026-12-16T19:00:00.000Z", updated_at: "2026-12-16T19:00:00.000Z", etag: 5d41402abc4b2a76b9719d911017c592}
+                next_cursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /packing-lists/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getPackingList
+      summary: One of the packing lists
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The entity.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackingList"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putPackingList
+      summary: Make or replace one of the packing lists
+      description: >
+        Made in the wardrobe the body names, or else in the user's own.
+        Needs the permission to edit that wardrobe. The members are
+        replaced as a whole; a member the user may not see (a combo
+        with an item of a wardrobe that isn't shared with them) stays
+        on the list.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackingListInput"
+      responses:
+        "200":
+          description: Replaced, or nothing to change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackingList"
+        "201":
+          description: Made.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackingList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      operationId: deletePackingList
+      summary: Delete one of the packing lists
+      description: >
+        Nothing on the list is deleted with it.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeOfId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+  /statistics:
+    get:
+      operationId: getStatistics
+      summary: Numbers about what was worn and cared for
+      description: >
+        For the wardrobes this user may see, or one of them, and a
+        period. Everything is counted from the items the user may see
+        and from nothing else: the numbers are the ones the user would
+        get if what they may not see didn't exist. Planned events don't
+        count. Items in the state `wanted` are left out of all lists
+        but `most_worn`; retired items are left out of `least_worn` and
+        `not_worn`.
+      parameters:
+        - $ref: "#/components/parameters/WardrobeFilter"
+        - name: from
+          in: query
+          description: The first day of the period. Without it, from the beginning.
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: to
+          in: query
+          description: The last day of the period. Without it, until the end.
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: today
+          in: query
+          description: The user's local date, from which `not_worn_for` is counted. Without it, the server's date in UTC.
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: not_worn_for
+          in: query
+          description: After how many days without a wear an item is listed in `not_worn`.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 36500
+            default: 180
+        - name: limit
+          in: query
+          description: The largest number of entries in each list of items.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        "200":
+          description: The statistics.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Statistics"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
   /changes:
     get:
       operationId: listChanges
@@ -4193,6 +4379,288 @@ components:
         note:
           type: [string, "null"]
 
+    PackingList:
+      type: object
+      description: >
+        What to take along: items and combos of the list's own wardrobe,
+        each with a mark for what is packed.
+      required: [id, wardrobe, name, from, to, note, members, created_at, updated_at, etag]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        from:
+          description: The first day of what the list is for.
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        to:
+          description: The last day. Not before `from`.
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        note:
+          type: [string, "null"]
+          maxLength: 10000
+        members:
+          description: In the list's order. Without the members that don't exist for this user.
+          type: array
+          items:
+            $ref: "#/components/schemas/PackingMember"
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        updated_at:
+          $ref: "#/components/schemas/Timestamp"
+        etag:
+          $ref: "#/components/schemas/Etag"
+
+    PackingMember:
+      type: object
+      required: [id, type, item, combo, packed]
+      properties:
+        id:
+          description: Of the member, unique within the list.
+          $ref: "#/components/schemas/Uuid"
+        type:
+          type: string
+          enum: [item, combo]
+        item:
+          description: With the type `item`, an item of the list's wardrobe.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        combo:
+          description: With the type `combo`, a combo of the list's wardrobe.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        packed:
+          type: boolean
+
+    PackingListInput:
+      type: object
+      description: >
+        What a client sends to make or replace the entity. Members that
+        are left out are null or their default. Other members, like those
+        of the entity as it was read, are ignored.
+      required: [name]
+      additionalProperties: true
+      properties:
+        wardrobe:
+          description: The wardrobe to make the entity in. Without it, where an entity of this id is, or else the user's own.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        from:
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        to:
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        note:
+          type: [string, "null"]
+          maxLength: 10000
+        members:
+          description: An item or a combo is on a list once.
+          type: [array, "null"]
+          maxItems: 500
+          items:
+            type: object
+            required: [type]
+            additionalProperties: true
+            properties:
+              id:
+                description: Without it, the server gives the member one.
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              type:
+                type: string
+                enum: [item, combo]
+              item:
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              combo:
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              packed:
+                type: boolean
+                default: false
+
+    Statistics:
+      type: object
+      required: [from, to, today, not_worn_for, totals, most_worn, least_worn, not_worn, cost_per_wear, by_category, by_layer, care]
+      properties:
+        from:
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        to:
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        today:
+          $ref: "#/components/schemas/Date"
+        not_worn_for:
+          type: integer
+          description: The number of days that was asked for, or the default.
+        totals:
+          type: object
+          required: [items, wears, events, worn_items, not_worn_items]
+          properties:
+            items:
+              type: integer
+              description: The items the user may see, without the wanted ones.
+            wears:
+              type: integer
+              description: How often one of the items was worn in the period.
+            events:
+              type: integer
+              description: The wear events of the period with one of the items.
+            worn_items:
+              type: integer
+              description: The items worn at least once in the period.
+            not_worn_items:
+              type: integer
+              description: All items that `not_worn` would list without `limit`.
+        most_worn:
+          description: By wears in the period, the most first. Only items worn in it.
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemWears"
+        least_worn:
+          description: By wears in the period, the fewest first; items that weren't worn at all come first.
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemWears"
+        not_worn:
+          description: >
+            Items whose last wear, in the period or not, is more than
+            `not_worn_for` days before `today`, or that were never worn:
+            those first, then the longest ago.
+          type: array
+          items:
+            type: object
+            required: [item, last_worn]
+            properties:
+              item:
+                $ref: "#/components/schemas/Item"
+              last_worn:
+                oneOf:
+                  - $ref: "#/components/schemas/Date"
+                  - type: "null"
+        cost_per_wear:
+          description: >
+            The price of an item divided by its wears in the period, for
+            the items that have a price and were worn in it. Without a
+            period this is the item's `cost_per_wear`.
+          type: object
+          required: [lowest, highest]
+          properties:
+            lowest:
+              type: array
+              items:
+                $ref: "#/components/schemas/ItemCost"
+            highest:
+              type: array
+              items:
+                $ref: "#/components/schemas/ItemCost"
+        by_category:
+          description: The wears of the period by the category of the item, the most first. Categories without a wear are left out.
+          type: array
+          items:
+            type: object
+            required: [category, wardrobe, name, wears, items]
+            properties:
+              category:
+                $ref: "#/components/schemas/Uuid"
+              wardrobe:
+                $ref: "#/components/schemas/Uuid"
+              name:
+                type: string
+              wears:
+                type: integer
+              items:
+                type: integer
+                description: How many items of the category were worn.
+        by_layer:
+          description: >
+            The wears of the period by the layer the item was worn in,
+            the most first. The last entry, with null for the layer,
+            counts the wears without a layer and those in a layer of a
+            wardrobe the user may not see.
+          type: array
+          items:
+            type: object
+            required: [layer, wardrobe, name, wears]
+            properties:
+              layer:
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              wardrobe:
+                oneOf:
+                  - $ref: "#/components/schemas/Uuid"
+                  - type: "null"
+              name:
+                type: [string, "null"]
+              wears:
+                type: integer
+        care:
+          description: The care events of the period by their kind, in the order of the kinds. Kinds without an event are left out.
+          type: array
+          items:
+            type: object
+            required: [kind, wardrobe, name, events, items]
+            properties:
+              kind:
+                $ref: "#/components/schemas/Uuid"
+              wardrobe:
+                $ref: "#/components/schemas/Uuid"
+              name:
+                type: string
+              events:
+                type: integer
+              items:
+                type: integer
+                description: How many times an item was cared for; an event for three items counts three.
+
+    ItemWears:
+      type: object
+      required: [item, wears]
+      properties:
+        item:
+          $ref: "#/components/schemas/Item"
+        wears:
+          type: integer
+
+    ItemCost:
+      type: object
+      required: [item, wears, cost_per_wear, currency]
+      properties:
+        item:
+          $ref: "#/components/schemas/Item"
+        wears:
+          type: integer
+        cost_per_wear:
+          type: integer
+          description: In the smallest unit of the currency, like the price.
+        currency:
+          type: [string, "null"]
+
     Changes:
       type: object
       required: [reset, changes, cursor, has_more]
@@ -4217,7 +4685,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [grant, layer, storage_place, care_kind, category, attribute, item, condition, photo, combo, wear_event, care_event]
+          enum: [grant, layer, storage_place, care_kind, category, attribute, item, condition, photo, combo, wear_event, care_event, packing_list]
           description: Clients ignore kinds they don't know.
         id:
           $ref: "#/components/schemas/Uuid"
@@ -4247,7 +4715,7 @@ components:
         dropped_references:
           type: integer
           minimum: 0
-          description: Members of combos and items of events that the wardrobe doesn't have and that were left out.
+          description: Members of combos and packing lists and items of events that the wardrobe doesn't have and that were left out.
 
     ImportCounts:
       type: object

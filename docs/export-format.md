@@ -46,7 +46,8 @@ either, only the image that was accepted, which can't be made again.
   "photos": [],
   "combos": [],
   "wear_events": [],
-  "care_events": []
+  "care_events": [],
+  "packing_lists": []
 }
 ```
 
@@ -57,7 +58,7 @@ A reader accepts a file whose `format` is `wardrobe-export` and whose
 Each entry of a list is the entity as the API gives it
 (`api/openapi.yaml`: `Layer`, `StoragePlace`, `CareKind`, `Category`,
 `Attribute`, `Item`, `Condition`, `Photo`, `Combo`, `WearEvent`,
-`CareEvent`), with these differences:
+`CareEvent`, `PackingList`), with these differences:
 
 - **Left out:** `wardrobe` (the archive is of one wardrobe), `etag`,
   `updated_at`, and everything that is derived: an item's `wear_count`,
@@ -90,13 +91,19 @@ References are ids within the archive: a category's `parent` and
 `HH:MM`, points in time ISO 8601 in UTC with milliseconds. Prices are in
 the currency's smallest unit.
 
+`packing_lists` was added after the first archives were written,
+without a new `version`: a reader that doesn't know the list leaves it
+out, and one that does reads an archive without it as one with none.
+Members whose item or combo the wardrobe doesn't have are left out on
+import, like those of a combo.
+
 Grants are not part of an archive: who may see a wardrobe is not a
 property of its content.
 
 ## Importing
 
-- **Into an empty wardrobe** (no items, combos, wear events, care events
-  or storage places), the archive is read as it is: the lists the
+- **Into an empty wardrobe** (no items, combos, wear events, care events,
+  storage places or packing lists), the archive is read as it is: the lists the
   wardrobe was seeded with make way for those of the archive. Exporting
   again gives the same archive, apart from `exported_at`.
 - **Into a wardrobe with content**, `mode` decides what happens to an

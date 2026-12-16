@@ -63,6 +63,9 @@ final class Wall {
 		'/care-events',
 		'/prettifier',
 		'/capabilities',
+		'/packing-lists',
+		'/statistics?today=2026-12-01',
+		'/statistics?today=2026-12-01&from=2026-01-01&to=2026-12-31&limit=50&not_worn_for=1',
 	];
 
 	/**
@@ -75,6 +78,7 @@ final class Wall {
 		'care_kind' => '/care-kinds',
 		'category' => '/categories',
 		'attribute' => '/attributes',
+		'packing_list' => '/packing-lists',
 	];
 
 	/**
@@ -98,6 +102,7 @@ final class Wall {
 		'care_kind' => self::OF_AN_ENTITY['/care-kinds'],
 		'category' => self::OF_AN_ENTITY['/categories'],
 		'attribute' => self::OF_AN_ENTITY['/attributes'],
+		'packing_list' => self::OF_AN_ENTITY['/packing-lists'],
 		'item' => [
 			['GET', '/items/{id}'], ['GET', '/items/{id}?wardrobe={wardrobe}'],
 			['DELETE', '/items/{id}'], ['DELETE', '/items/{id}?wardrobe={wardrobe}'],
@@ -164,6 +169,10 @@ final class Wall {
 		'/attributes' => [
 			['GET', '/attributes/{id}'], ['GET', '/attributes/{id}?wardrobe={wardrobe}'],
 			['DELETE', '/attributes/{id}'], ['DELETE', '/attributes/{id}?wardrobe={wardrobe}'],
+		],
+		'/packing-lists' => [
+			['GET', '/packing-lists/{id}'], ['GET', '/packing-lists/{id}?wardrobe={wardrobe}'],
+			['DELETE', '/packing-lists/{id}'], ['DELETE', '/packing-lists/{id}?wardrobe={wardrobe}'],
 		],
 	];
 

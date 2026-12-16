@@ -142,6 +142,10 @@ final class TransferTest extends ApiTestCase {
 		self::make('/care-events', ['items' => [$coat, $scarf], 'kind' => $kind, 'date' => '2026-03-05', 'note' => 'Outside.']);
 		self::make('/wear-events', ['date' => '2026-03-05', 'items' => [['item' => $coat]]]);
 		self::make('/wear-events', ['date' => '2026-03-20', 'status' => 'planned', 'items' => [['item' => $coat]], 'outfit' => $franks]);
+		self::make('/packing-lists', ['name' => 'A week in the north', 'from' => '2026-04-01', 'to' => '2026-04-07', 'note' => 'One bag.', 'members' => [
+			['type' => 'item', 'item' => $coat, 'packed' => true],
+			['type' => 'combo', 'combo' => $inner],
+		]]);
 		// Nothing of alice's was worn here: it is frank's hat alone.
 		self::make('/wear-events', ['date' => '2026-03-06', 'items' => [['item' => $hat]]]);
 		return ['coat' => $coat, 'scarf' => $scarf, 'hat' => $hat, 'photo' => $photo, 'second' => $second, 'outfit' => $outfit, 'franks' => $franks, 'layer' => $layer];
@@ -163,11 +167,12 @@ final class TransferTest extends ApiTestCase {
 		$data = $first['wardrobe.json'];
 		self::assertSame(['wardrobe-export', 1], [$data['format'], $data['version']]);
 		self::assertSame(
-			['format', 'version', 'exported_at', 'app_version', 'layers', 'storage_places', 'care_kinds', 'categories', 'attributes', 'items', 'conditions', 'photos', 'combos', 'wear_events', 'care_events'],
+			['format', 'version', 'exported_at', 'app_version', 'layers', 'storage_places', 'care_kinds', 'categories', 'attributes', 'items', 'conditions', 'photos', 'combos', 'wear_events', 'care_events', 'packing_lists'],
 			array_keys($data),
 		);
 		self::assertSame([2, 1, 3, 2, 3, 1], array_map(count(...), [$data['items'], $data['conditions'], $data['photos'], $data['combos'], $data['wear_events'], $data['care_events']]));
 		self::assertCount(2, $data['items'][0]['states']);
+		self::assertSame([true, false], array_column($data['packing_lists'][0]['members'], 'packed'));
 		self::assertEqualsCanonicalizing(
 			['photos/' . $ids['photo'] . '.jpg', 'photos/' . $ids['photo'] . '.mask.png', 'photos/' . $ids['second'] . '.png', 'wardrobe.json'],
 			array_keys($first),
@@ -206,6 +211,8 @@ final class TransferTest extends ApiTestCase {
 		self::assertSame([40, 60, 'image/png'], Pictures::describe($alice->get('/photos/' . $ids['photo'] . '/cutout')->body));
 		self::assertCount(2, $alice->get('/items/' . $ids['coat'] . '/states')->json()['items']);
 		self::assertCount(3, $alice->get('/combos/' . $ids['outfit'])->json()['members']);
+		self::assertSame(1, $result['created']['packing_lists']);
+		self::assertCount(2, self::all($alice, '/packing-lists')[0]['members']);
 		// Grants are not part of an archive.
 		self::assertSame([], self::all($alice, '/grants'));
 

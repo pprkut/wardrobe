@@ -14,6 +14,15 @@ Within `v1`, changes only add.
   it isn't what their category says. `care_due` follows it, so a client
   that works out `care_due` itself has to look there first. A `PUT`
   without it leaves it as it is. (After `contract-1`.)
+- Packing lists: `/packing-lists` and `/packing-lists/{id}`, with
+  `name`, `from`, `to`, `note` and `members` (items and combos of the
+  list's own wardrobe, each with `packed`). The change feed has the
+  kind `packing_list`; an export has the list `packing_lists`, and an
+  import reads it.
+- Statistics: `GET /statistics` with `wardrobe`, `from`, `to`, `today`,
+  `not_worn_for` and `limit`: totals, the most and least worn items,
+  items not worn for a time, cost per wear, wears by category and by
+  layer, and care by kind.
 - The prettifier: `/prettifier` (whether it is set up, and what is left
   of this month's limit), `/pretty-attempts` and `/pretty-attempts/{id}`
   with `/accept` and `/image`, and for administrators

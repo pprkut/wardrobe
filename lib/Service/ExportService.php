@@ -56,6 +56,7 @@ class ExportService {
 		private readonly ComboService $combos,
 		private readonly WearService $wears,
 		private readonly CareService $cares,
+		private readonly PackingService $packing,
 	) {
 	}
 
@@ -86,6 +87,7 @@ class ExportService {
 			'combos' => [$this->combos, Tables::COMBOS],
 			'wear_events' => [$this->wears, Tables::WEARS],
 			'care_events' => [$this->cares, Tables::CARES],
+			'packing_lists' => [$this->packing, Tables::PACKING],
 		] as $name => [$service, $table]) {
 			$data[$name] = [];
 			foreach ($this->db->select($table, ['wardrobe_id' => $own->id], ['id' => 'ASC']) as $row) {

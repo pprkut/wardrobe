@@ -46,6 +46,7 @@ class ImportService {
 		'combos' => 'combo',
 		'wear_events' => 'wear_event',
 		'care_events' => 'care_event',
+		'packing_lists' => 'packing_list',
 	];
 
 	/** What a wardrobe is seeded with: an import into an empty wardrobe replaces it. */
@@ -58,7 +59,7 @@ class ImportService {
 
 	/** What makes a wardrobe one with content. */
 	private const CONTENT = [
-		Tables::ITEMS, Tables::COMBOS, Tables::WEARS, Tables::CARES, Tables::STORAGE_PLACES,
+		Tables::ITEMS, Tables::COMBOS, Tables::WEARS, Tables::CARES, Tables::STORAGE_PLACES, Tables::PACKING,
 	];
 
 	public function __construct(
@@ -77,6 +78,7 @@ class ImportService {
 		private readonly WearService $wears,
 		private readonly CareService $cares,
 		private readonly PhotoFiles $photoFiles,
+		private readonly PackingService $packing,
 	) {
 	}
 
@@ -96,6 +98,7 @@ class ImportService {
 			'combo' => [$this->combos, Tables::COMBOS],
 			'wear_event' => [$this->wears, Tables::WEARS],
 			'care_event' => [$this->cares, Tables::CARES],
+			'packing_list' => [$this->packing, Tables::PACKING],
 		];
 	}
 
@@ -349,6 +352,24 @@ class ImportService {
 					$entity['outfit_wardrobe'] = $own->uuid;
 				}
 			}
+		}
+		if ($name === 'packing_lists' && is_array($entity['members'] ?? null)) {
+			$members = [];
+			foreach ($entity['members'] as $member) {
+				if (is_array($member)) {
+					$missing = match ($member['type'] ?? null) {
+						'item' => $this->refs->id(Tables::ITEMS, $own->id, $member['item'] ?? null) === null,
+						'combo' => $this->refs->id(Tables::COMBOS, $own->id, $member['combo'] ?? null) === null,
+						default => false,
+					};
+					if ($missing) {
+						$dropped++;
+						continue;
+					}
+				}
+				$members[] = $member;
+			}
+			$entity['members'] = $members;
 		}
 		if ($name === 'care_events' && is_array($entity['items'] ?? null)) {
 			$items = [];

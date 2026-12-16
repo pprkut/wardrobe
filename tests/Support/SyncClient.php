@@ -33,6 +33,7 @@ final class SyncClient {
 		'combo' => '/combos',
 		'wear_event' => '/wear-events',
 		'care_event' => '/care-events',
+		'packing_list' => '/packing-lists',
 	];
 
 	/** @var array<string, array<string, mixed>> "kind wardrobe id" => entity */
