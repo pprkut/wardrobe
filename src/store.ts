@@ -7,6 +7,21 @@ import type { Attribute, CareKind, Category, Entity, Layer, StoragePlace, Wardro
 
 import { inject, reactive } from 'vue'
 
+export type Scope = 'all' | 'mine'
+
+const SCOPE_KEY = 'wardrobe.scope'
+
+/**
+ * What the user chose in this browser the last time.
+ */
+function readScope(): Scope {
+	try {
+		return localStorage.getItem(SCOPE_KEY) === 'mine' ? 'mine' : 'all'
+	} catch {
+		return 'all'
+	}
+}
+
 /**
  * What every view needs and what rarely changes: the wardrobes the user
  * may see and their lists. Loaded once, and again by whoever changes a
@@ -20,8 +35,54 @@ export class Store {
 	categories: Category[] = []
 	attributes: Attribute[] = []
 	loaded = false
+	/** What the lists show: everything the user may see, or only their own and what they merged. */
+	scope: Scope = readScope()
 
 	constructor(readonly api: Api) {}
+
+	/**
+	 * Chooses what the lists show, and remembers it in this browser.
+	 *
+	 * @param scope everything, or only the user's own and merged things
+	 */
+	setScope(scope: Scope): void {
+		this.scope = scope
+		try {
+			localStorage.setItem(SCOPE_KEY, scope)
+		} catch {
+			// Without storage the choice holds until the page is left.
+		}
+	}
+
+	/** Whether there is anything to tell apart: a wardrobe of someone else that isn't merged. */
+	get hasMarked(): boolean {
+		return this.wardrobes.some((wardrobe) => wardrobe.shared && !wardrobe.merged)
+	}
+
+	/** For the query of a list that knows `mine`. */
+	get mine(): true | null {
+		return this.scope === 'mine' && this.hasMarked ? true : null
+	}
+
+	/**
+	 * Whose wardrobe a thing is in, if it is to be marked: null for the
+	 * user's own and for what they merged.
+	 *
+	 * @param wardrobe the wardrobe's id
+	 */
+	sharedBy(wardrobe: string): string | null {
+		const found = this.wardrobes.find((candidate) => candidate.id === wardrobe)
+		return found !== undefined && found.shared && !found.merged ? found.owner.display_name : null
+	}
+
+	/**
+	 * Whether the lists show the things of a wardrobe, as the user chose.
+	 *
+	 * @param wardrobe the wardrobe's id
+	 */
+	shows(wardrobe: string): boolean {
+		return this.scope === 'all' || this.sharedBy(wardrobe) === null
+	}
 
 	async load(): Promise<void> {
 		const [wardrobes, layers, places, careKinds, categories, attributes] = await Promise.all([

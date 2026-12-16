@@ -207,7 +207,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 					<span v-else class="wdr-card__picture">{{ t('wardrobe', 'No picture') }}</span>
 					<span class="wdr-card__name">{{ name(item) }}</span>
 				</RouterLink>
-				<div v-if="badges(item).length > 0" class="wdr-badges">
+				<div v-if="badges(item).length > 0 || store.sharedBy(item.wardrobe) !== null" class="wdr-badges">
+					<SharedMark :wardrobe="item.wardrobe" />
 					<span v-for="badge in badges(item)" :key="badge" class="wdr-badge">{{ badge }}</span>
 				</div>
 				<label v-if="store.canEdit(item.wardrobe)" class="wdr-card__select">
@@ -261,6 +262,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						<RouterLink :to="{ name: 'item', params: { wardrobe: item.wardrobe, id: item.id } }">
 							{{ name(item) }}
 						</RouterLink>
+						<SharedMark :wardrobe="item.wardrobe" />
 						<span v-for="badge in badges(item)" :key="badge" class="wdr-badge">{{ badge }}</span>
 					</th>
 					<td>{{ store.category(item.wardrobe, item.category)?.name }}</td>
@@ -287,6 +289,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import SharedMark from '../components/SharedMark.vue'
 import { ITEM_STATES } from '../api/types.ts'
 import { n, t } from '../l10n.ts'
 import { tree, useStore } from '../store.ts'
@@ -395,7 +398,7 @@ async function read(from: string | null): Promise<void> {
 	asked += 1
 	const mine = asked
 	await task.run(async () => {
-		const page = await store.api.list<Item>('/items', { ...filters, care_due: filters.care_due ? true : null, limit: 60, cursor: from })
+		const page = await store.api.list<Item>('/items', { ...filters, care_due: filters.care_due ? true : null, mine: store.mine, limit: 60, cursor: from })
 		if (mine !== asked) {
 			// Something else was asked for in the meantime.
 			return

@@ -13,6 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				{{ name(event) }}
 			</RouterLink>
 			<span v-if="event.logged_by !== store.own?.owner.id" class="wdr-hint">{{ t('wardrobe', 'by {user}', { user: event.logged_by }) }}</span>
+			<SharedMark :wardrobe="event.wardrobe" />
 			<span v-if="event.status === 'planned'" class="wdr-badge">{{ t('wardrobe', 'Planned') }}</span>
 			<NcButton
 				v-if="event.status === 'planned' && !event.partial && store.canEdit(event.wardrobe)"
@@ -31,6 +32,7 @@ import type { Combo, Item, WearEvent } from '../api/types.ts'
 
 import { RouterLink } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import SharedMark from './SharedMark.vue'
 import { n, t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { day, itemName } from '../text.ts'

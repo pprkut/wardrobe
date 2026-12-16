@@ -14,6 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<RouterLink :to="{ name: 'packing-list', params: { wardrobe: list.wardrobe, id: list.id } }">
 					{{ list.name }}
 				</RouterLink>
+				<SharedMark :wardrobe="list.wardrobe" />
 				<span v-if="list.from !== null || list.to !== null">{{ period(list) }}</span>
 				<span class="wdr-badge">{{ t('wardrobe', '{packed} of {all} packed', { packed: list.members.filter((member) => member.packed).length, all: list.members.length }) }}</span>
 			</li>
@@ -58,6 +59,7 @@ import type { PackingList } from '../api/types.ts'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import SharedMark from '../components/SharedMark.vue'
 import { n, t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
@@ -110,6 +112,6 @@ async function make(): Promise<void> {
 }
 
 onMounted(() => task.run(async () => {
-	lists.value = await store.api.all<PackingList>('/packing-lists')
+	lists.value = await store.api.all<PackingList>('/packing-lists', { mine: store.mine })
 }))
 </script>

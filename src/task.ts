@@ -71,6 +71,10 @@ export function describe(error: ApiError): string {
 			return t('wardrobe', 'The photo has no cut-out yet. Cut it out first.')
 		case 'prettifier_limit_reached':
 			return t('wardrobe', 'This month\'s {limit} attempts are used up.', { limit: error.limit ?? 0 })
+		case 'not_an_archive':
+			return t('wardrobe', 'The file is not an archive of a wardrobe.')
+		case 'image_too_large':
+			return t('wardrobe', 'An image is too large.')
 		case 'attempt_not_done':
 			return t('wardrobe', 'This attempt has no image.')
 		default:

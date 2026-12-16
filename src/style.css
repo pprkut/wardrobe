@@ -698,3 +698,18 @@ fieldset.wdr-plain {
 .wdr-packing > li {
 	align-items: center;
 }
+
+/* What is someone else's, in every list. */
+.wdr-shared {
+	border-color: var(--color-primary-element);
+	white-space: nowrap;
+}
+
+h2 > .wdr-shared {
+	font-weight: normal;
+	vertical-align: middle;
+}
+
+.wdr-scope {
+	padding: calc(var(--default-grid-baseline) * 2);
+}

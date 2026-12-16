@@ -10,7 +10,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 		</p>
 		<template v-else>
 			<header class="wdr-toolbar">
-				<h2>{{ list.name }}</h2>
+				<h2>
+					{{ list.name }}
+					<SharedMark :wardrobe />
+				</h2>
 				<div class="wdr-row">
 					<NcButton :to="{ name: 'packing-lists' }">
 						{{ t('wardrobe', 'All lists') }}
@@ -153,6 +156,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import SharedMark from '../components/SharedMark.vue'
 import { t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'

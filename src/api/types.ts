@@ -17,6 +17,42 @@ export interface User {
 	display_name: string
 }
 
+export interface Grantee extends User {
+	type: 'user' | 'group'
+}
+
+export interface Grant {
+	id: string
+	wardrobe: string
+	scope: 'wardrobe' | 'category' | 'item'
+	scope_ref: string | null
+	grantee: Grantee
+	permission: 'view' | 'edit'
+	etag: string
+}
+
+export interface ReceivedGrant {
+	id: string
+	wardrobe: { id: string, owner: User }
+	scope: 'wardrobe' | 'category' | 'item'
+	scope_ref: string | null
+	grantee: Grantee
+	permission: 'view' | 'edit'
+	merged: boolean
+}
+
+export interface Settings {
+	photo_folder: string
+}
+
+export interface ImportResult {
+	empty: boolean
+	created: Record<string, number>
+	replaced: Record<string, number>
+	skipped: Record<string, number>
+	dropped_references: number
+}
+
 export interface Wardrobe {
 	id: string
 	owner: User

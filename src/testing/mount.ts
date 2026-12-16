@@ -115,6 +115,7 @@ export function cleanup(): void {
 		wrapper.unmount()
 	}
 	document.body.innerHTML = ''
+	localStorage.clear()
 }
 
 /**

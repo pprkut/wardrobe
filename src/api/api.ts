@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Page } from './types.ts'
+import type { Grantee, Page } from './types.ts'
 
 export type Query = Record<string, string | number | boolean | null | undefined>
 
@@ -11,13 +11,27 @@ export interface Answer {
 	data: unknown
 }
 
+export interface RequestOptions {
+	query?: Query
+	body?: unknown
+	headers?: Record<string, string>
+	/** The answer is a file, and is wanted as it is. */
+	file?: boolean
+}
+
 /**
  * What carries a request to the server. The web UI has one that speaks
  * HTTP (http.ts); the tests have one that keeps everything in memory
  * (testing/FakeServer.ts).
  */
 export interface Transport {
-	request(method: string, path: string, options?: { query?: Query, body?: unknown, headers?: Record<string, string> }): Promise<Answer>
+	request(method: string, path: string, options?: RequestOptions): Promise<Answer>
+	/**
+	 * The users and groups of this Nextcloud that a search finds, as far
+	 * as the server lets this user look them up. That is Nextcloud's own
+	 * search, not a part of the app's API.
+	 */
+	sharees(search: string): Promise<Grantee[]>
 	/** The address of something an element loads by itself, like an image. */
 	url(path: string, query?: Query): string
 }
@@ -53,7 +67,7 @@ interface ErrorBody {
 export class Api {
 	constructor(private readonly transport: Transport) {}
 
-	private async ask<T>(method: string, path: string, options: { query?: Query, body?: unknown, headers?: Record<string, string> } = {}): Promise<T> {
+	private async ask<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
 		// A filter without a value is no filter.
 		const query = Object.fromEntries(Object.entries(options.query ?? {}).filter(([, value]) => value !== null && value !== undefined && value !== ''))
 		const answer = await this.transport.request(method, path, { ...options, query })
@@ -117,6 +131,40 @@ export class Api {
 
 	post<T>(path: string, body: unknown): Promise<T> {
 		return this.ask<T>('POST', path, { body })
+	}
+
+	/**
+	 * Changes some fields of something.
+	 *
+	 * @param path the path
+	 * @param body the fields
+	 */
+	patch<T>(path: string, body: unknown): Promise<T> {
+		return this.ask<T>('PATCH', path, { body })
+	}
+
+	/**
+	 * Reads a file the server makes, like an export.
+	 *
+	 * @param path the path
+	 */
+	download(path: string): Promise<Blob> {
+		return this.ask<Blob>('GET', path, { file: true })
+	}
+
+	/**
+	 * Sends a file to something that reads it, like the import.
+	 *
+	 * @param path where to
+	 * @param file the file
+	 * @param query what else the path needs
+	 */
+	send<T>(path: string, file: Blob, query: Query = {}): Promise<T> {
+		return this.ask<T>('POST', path, { query, body: file, headers: { 'Content-Type': file.type !== '' ? file.type : 'application/zip' } })
+	}
+
+	sharees(search: string): Promise<Grantee[]> {
+		return this.transport.sharees(search)
 	}
 
 	/**

@@ -46,13 +46,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			{{ status }}
 		</p>
 		<ul class="wdr-grid wdr-grid--outfits">
-			<li v-for="outfit in outfits" :key="outfit.combo.id" class="wdr-card">
+			<li v-for="outfit in outfits" :key="`${outfit.combo.wardrobe}/${outfit.combo.id}`" class="wdr-card">
 				<OutfitPicture :outfit :size="256" />
 				<RouterLink class="wdr-card__name" :to="{ name: 'outfit', params: { wardrobe: outfit.combo.wardrobe, id: outfit.combo.id } }">
 					{{ outfit.combo.name }}
 				</RouterLink>
-				<span v-if="outfit.combo.unavailable_items > 0" class="wdr-badges">
-					<span class="wdr-badge">{{ n('wardrobe', '%n piece can\'t be worn', '%n pieces can\'t be worn', outfit.combo.unavailable_items) }}</span>
+				<span v-if="outfit.combo.unavailable_items > 0 || store.sharedBy(outfit.combo.wardrobe) !== null" class="wdr-badges">
+					<SharedMark :wardrobe="outfit.combo.wardrobe" />
+					<span v-if="outfit.combo.unavailable_items > 0" class="wdr-badge">{{ n('wardrobe', '%n piece can\'t be worn', '%n pieces can\'t be worn', outfit.combo.unavailable_items) }}</span>
 				</span>
 			</li>
 		</ul>
@@ -68,6 +69,7 @@ import { RouterLink } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import OutfitPicture from '../components/OutfitPicture.vue'
 import { n, t } from '../l10n.ts'
+import SharedMark from '../components/SharedMark.vue'
 import { loadOutfit } from '../outfit/load.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
@@ -103,7 +105,7 @@ async function load(): Promise<void> {
 	asked += 1
 	const mine = asked
 	await task.run(async () => {
-		const combos = await store.api.all<Combo>('/combos', { listed: !blocks.value, q: q.value, tag: tag.value })
+		const combos = await store.api.all<Combo>('/combos', { listed: !blocks.value, q: q.value, tag: tag.value, mine: store.mine })
 		const read = await Promise.all(combos.map((combo) => loadOutfit(store.api, store, combo.wardrobe, combo.id)))
 		// An answer to an earlier question must not replace a later one.
 		if (mine !== asked) {

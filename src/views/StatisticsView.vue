@@ -80,6 +80,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 								<RouterLink :to="{ name: 'item', params: { wardrobe: row.item.wardrobe, id: row.item.id } }">
 									{{ itemName(row.item, store.category(row.item.wardrobe, row.item.category)) }}
 								</RouterLink>
+								<SharedMark :wardrobe="row.item.wardrobe" />
 							</th>
 							<td>{{ row.value }}</td>
 						</tr>
@@ -132,6 +133,7 @@ import type { Item, Statistics } from '../api/types.ts'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import SharedMark from '../components/SharedMark.vue'
 import { n, t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
@@ -244,6 +246,7 @@ async function load(): Promise<void> {
 	await task.run(async () => {
 		stats.value = await store.api.get<Statistics>('/statistics', {
 			wardrobe: form.wardrobe,
+			mine: form.wardrobe === '' ? store.mine : null,
 			from: form.from,
 			to: form.to,
 			today: today(),

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Answer, Query, Transport } from '../api/api.ts'
+import type { Answer, Query, RequestOptions, Transport } from '../api/api.ts'
+import type { Grantee, User } from '../api/types.ts'
 
 type Row = Record<string, unknown> & { id: string, wardrobe: string, etag: string }
 
@@ -42,7 +43,7 @@ export class FakeServer implements Transport {
 		'packing-lists': [],
 	}
 
-	readonly wardrobes: Array<Record<string, unknown>> = [{ id: OWN, owner: { id: 'alice', display_name: 'Alice' }, permission: 'owner', shared: false, merged: true }]
+	readonly wardrobes: Array<Record<string, unknown>> = [{ id: OWN, owner: { id: 'alice', display_name: 'Alice' }, permission: 'owner', shared: false, merged: false }]
 	readonly states: Record<string, Array<Record<string, unknown>>> = {}
 	readonly uploads: Array<{ path: string, type: string, size: number }> = []
 	/** Every request that changed something, as `METHOD path`. */
@@ -67,6 +68,20 @@ export class FakeServer implements Transport {
 		by_layer: [],
 		care: [],
 	}
+
+	/** The grants the user made, and the ones they received. */
+	readonly grants: Array<Record<string, unknown>> = []
+	readonly received: Array<Record<string, unknown>> = []
+	/** Who Nextcloud's search finds. */
+	readonly people: Grantee[] = [
+		{ type: 'user', id: 'bob', display_name: 'Bob' },
+		{ type: 'user', id: 'carol', display_name: 'Carol' },
+		{ type: 'group', id: 'family', display_name: 'Family' },
+	]
+
+	readonly userSettings = { photo_folder: 'Wardrobe' }
+	/** What `/import` answers. */
+	importResult: Record<string, unknown> = { empty: true, created: { items: 2, photos: 1 }, replaced: {}, skipped: {}, dropped_references: 0 }
 
 	/** Whether the user is an administrator. */
 	admin = false
@@ -116,7 +131,75 @@ export class FakeServer implements Transport {
 		return `/fake${path}?${params}`
 	}
 
-	async request(method: string, path: string, options: { query?: Query, body?: unknown, headers?: Record<string, string> } = {}): Promise<Answer> {
+	async sharees(search: string): Promise<Grantee[]> {
+		const wanted = search.toLowerCase()
+		return this.people.filter((person) => person.id.includes(wanted) || person.display_name.toLowerCase().includes(wanted))
+	}
+
+	/**
+	 * Shares someone's wardrobe with the user, as its owner would.
+	 *
+	 * @param owner whose wardrobe
+	 * @param permission what the user may do in it
+	 * @param grantee to whom the grant was made: the user, or a group they are in
+	 */
+	share(owner: User, permission: 'view' | 'edit' = 'view', grantee: Grantee = { type: 'user', id: 'alice', display_name: 'Alice' }): { wardrobe: string, grant: string } {
+		const wardrobe = id()
+		const grant = id()
+		this.wardrobes.push({ id: wardrobe, owner, permission, shared: true, merged: false })
+		this.received.push({ id: grant, wardrobe: { id: wardrobe, owner }, scope: 'wardrobe', scope_ref: null, grantee, permission, merged: false })
+		return { wardrobe, grant }
+	}
+
+	private sharing(method: string, [first, second, third]: Array<string | undefined>, body: Record<string, unknown> | undefined): Answer {
+		const missing = { status: 404, data: { code: 'not_found', message: 'Not found.' } }
+		if (first === 'received-grants') {
+			if (second === undefined) {
+				return { status: 200, data: { items: this.received, next_cursor: null } }
+			}
+			const grant = this.received.find((candidate) => candidate.id === third && (candidate.wardrobe as { id: string }).id === second)
+			if (grant === undefined) {
+				return missing
+			}
+			if (method === 'PATCH') {
+				grant.merged = body?.merged === true
+				// The choice is per wardrobe: one merged grant merges it.
+				const wardrobe = this.wardrobes.find((candidate) => candidate.id === second)
+				if (wardrobe !== undefined) {
+					wardrobe.merged = this.received.some((candidate) => (candidate.wardrobe as { id: string }).id === second && candidate.merged === true)
+				}
+			}
+			return { status: 200, data: grant }
+		}
+		if (second === undefined) {
+			return { status: 200, data: { items: this.grants, next_cursor: null } }
+		}
+		const index = this.grants.findIndex((candidate) => candidate.id === second)
+		if (method === 'DELETE') {
+			if (index < 0) {
+				return missing
+			}
+			this.grants.splice(index, 1)
+			return { status: 204, data: null }
+		}
+		if (method === 'PUT' && body !== undefined) {
+			const wanted = body.grantee as { type: 'user' | 'group', id: string }
+			const known = this.people.find((person) => person.type === wanted.type && person.id === wanted.id)
+			if (known === undefined) {
+				return { status: 422, data: { code: 'validation_failed', message: 'Invalid.', fields: { 'grantee.id': wanted.type === 'group' ? 'There is no such group.' : 'There is no such user.' } } }
+			}
+			const grant = { id: second, wardrobe: OWN, scope: body.scope, scope_ref: null, grantee: known, permission: body.permission, etag: this.etag() }
+			if (index < 0) {
+				this.grants.push(grant)
+			} else {
+				this.grants[index] = grant
+			}
+			return { status: index < 0 ? 201 : 200, data: grant }
+		}
+		return index < 0 ? missing : { status: 200, data: this.grants[index] }
+	}
+
+	async request(method: string, path: string, options: RequestOptions = {}): Promise<Answer> {
 		const query = options.query ?? {}
 		this.requests.push({ method, path, query, body: options.body, headers: options.headers ?? {} })
 		const failing = this.failures.findIndex((failure) => failure.method === method && failure.path.test(path))
@@ -135,6 +218,23 @@ export class FakeServer implements Transport {
 		}
 		if (first === 'suggestions') {
 			return { status: 200, data: { items: this.suggestions(String(query.field)), next_cursor: null } }
+		}
+		if (first === 'grants' || first === 'received-grants') {
+			return this.sharing(method, [first, second, third], options.body as Record<string, unknown> | undefined)
+		}
+		if (first === 'settings') {
+			if (method === 'PUT') {
+				Object.assign(this.userSettings, options.body)
+			}
+			return { status: 200, data: { ...this.userSettings } }
+		}
+		if (first === 'export') {
+			return { status: 200, data: new Blob(['an archive'], { type: 'application/zip' }) }
+		}
+		if (first === 'import') {
+			const file = options.body as Blob
+			this.uploads.push({ path, type: file.type, size: file.size })
+			return { status: 200, data: this.importResult }
 		}
 		if (first === 'statistics') {
 			return { status: 200, data: { ...this.statistics, from: query.from ?? null, to: query.to ?? null, not_worn_for: query.not_worn_for ?? 180 } }
@@ -475,6 +575,9 @@ export class FakeServer implements Transport {
 		let rows = [...this.rows[collection]]
 		if (typeof query.wardrobe === 'string') {
 			rows = rows.filter((row) => row.wardrobe === query.wardrobe)
+		}
+		if (query.mine === true) {
+			rows = rows.filter((row) => this.wardrobes.some((wardrobe) => wardrobe.id === row.wardrobe && (wardrobe.shared !== true || wardrobe.merged === true)))
 		}
 		if (typeof query.item === 'string') {
 			rows = rows.filter((row) => row.item === query.item || (Array.isArray(row.items) && row.items.some((worn) => worn === query.item || worn?.item === query.item)))

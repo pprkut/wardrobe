@@ -10,7 +10,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 		</p>
 		<template v-else>
 			<header class="wdr-toolbar">
-				<h2>{{ title }}</h2>
+				<h2>
+					{{ title }}
+					<SharedMark :wardrobe />
+				</h2>
 				<div v-if="editable" class="wdr-row">
 					<NcButton variant="primary" :to="{ name: 'item-edit', params: { wardrobe, id } }">
 						{{ t('wardrobe', 'Edit') }}
@@ -144,6 +147,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import ItemConditions from '../components/ItemConditions.vue'
 import ItemPhotos from '../components/ItemPhotos.vue'
+import SharedMark from '../components/SharedMark.vue'
 import { t } from '../l10n.ts'
 import { tree, useStore } from '../store.ts'
 import { useTask } from '../task.ts'

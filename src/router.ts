@@ -17,6 +17,8 @@ import PackingListsView from './views/PackingListsView.vue'
 import PackingListView from './views/PackingListView.vue'
 import PrettifierSettings from './views/PrettifierSettings.vue'
 import PrettyView from './views/PrettyView.vue'
+import SettingsView from './views/SettingsView.vue'
+import SharingView from './views/SharingView.vue'
 import SimpleListView from './views/SimpleListView.vue'
 import StatisticsView from './views/StatisticsView.vue'
 import WearEdit from './views/WearEdit.vue'
@@ -44,6 +46,8 @@ export const routes: RouteRecordRaw[] = [
 	{ path: '/categories', name: 'categories', component: CategoriesView },
 	{ path: '/storage-places', name: 'storage-places', component: SimpleListView, props: { kind: 'storage-places' } },
 	{ path: '/care-kinds', name: 'care-kinds', component: SimpleListView, props: { kind: 'care-kinds' } },
+	{ path: '/sharing', name: 'sharing', component: SharingView },
+	{ path: '/settings', name: 'settings', component: SettingsView },
 	{ path: '/admin/prettifier', name: 'admin-prettifier', component: PrettifierSettings },
 ]
 

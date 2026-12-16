@@ -2,11 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.vue'
-import { cleanup, show, unnamed, world } from './testing/mount.ts'
+import { cleanup, dressed, field, show, unnamed, world } from './testing/mount.ts'
 
-afterEach(cleanup)
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ['Date'] })
+	vi.setSystemTime(new Date(Date.UTC(2026, 2, 14, 9, 30)))
+})
+
+afterEach(() => {
+	cleanup()
+	vi.useRealTimers()
+})
 
 test('the app has a way to every view, and starts with the items', async () => {
 	const w = world()
@@ -24,11 +32,15 @@ test('the app has a way to every view, and starts with the items', async () => {
 		['Categories', '/categories'],
 		['Storage places', '/storage-places'],
 		['Kinds of care', '/care-kinds'],
+		['Sharing', '/sharing'],
+		['Settings', '/settings'],
 	])
+	// Nothing is shared with the user: nothing to choose.
+	expect(wrapper.find('#wdr-scope').exists()).toBe(false)
 	expect(router.currentRoute.value.name).toBe('items')
 	expect(wrapper.text()).toContain('A coat')
 
-	for (const [path, heading] of [['/packing-lists', 'Packing lists'], ['/statistics', 'Statistics'], ['/calendar/new', 'Log or plan what is worn'], ['/categories', 'Categories'], ['/storage-places', 'Storage places'], ['/care-kinds', 'Kinds of care'], ['/items/new', 'New item']] as const) {
+	for (const [path, heading] of [['/packing-lists', 'Packing lists'], ['/statistics', 'Statistics'], ['/calendar/new', 'Log or plan what is worn'], ['/categories', 'Categories'], ['/storage-places', 'Storage places'], ['/care-kinds', 'Kinds of care'], ['/items/new', 'New item'], ['/sharing', 'Sharing'], ['/settings', 'Settings']] as const) {
 		await router.push(path)
 		await flushPromises()
 		expect(wrapper.find('h2').text()).toBe(heading)
@@ -73,5 +85,84 @@ test('an administrator is offered the settings of the prettifier, nobody else is
 		expect(unnamed(wrapper)).toEqual([])
 	} finally {
 		document.getElementById('initial-state-wardrobe-admin')?.remove()
+	}
+})
+
+test('what is shared with a user is marked in every view, can be left out, and is among their own once merged', async () => {
+	const w = dressed()
+	const { wardrobe: theirs } = w.server.share({ id: 'bob', display_name: 'Bob' })
+	const hats = w.server.seed('categories', { wardrobe: theirs, name: 'Hats' })
+	const hat = w.server.seed('items', { wardrobe: theirs, name: 'Felt hat', category: hats.id })
+	const look = w.server.seed('combos', { wardrobe: theirs, name: 'Sunday best', listed: true, members: [{ id: 'm1', type: 'item', item: hat.id, item_wardrobe: theirs }] })
+	w.server.seed('wear-events', { wardrobe: theirs, date: '2026-03-10', items: [{ item: hat.id, item_wardrobe: theirs }] })
+	w.server.seed('wear-events', { date: '2026-03-11', items: [{ item: w.shirt.id }] })
+	const bag = w.server.seed('packing-lists', { wardrobe: theirs, name: 'Trip of bob' })
+	w.server.seed('packing-lists', { name: 'Gym bag' })
+	Object.assign(w.server.statistics, { most_worn: [{ item: hat, wears: 4 }, { item: w.shirt, wears: 2 }] })
+	const { wrapper, router } = await show(App, w.server)
+
+	const marks = () => wrapper.findAll('.wdr-shared').map((mark) => mark.text())
+	const VIEWS = [
+		['/items', 'Felt hat', 'Striped shirt'],
+		[`/items/${theirs}/${hat.id}`, 'Felt hat', null],
+		['/outfits', 'Sunday best', 'Walk in the rain'],
+		[`/outfits/${theirs}/${look.id}`, 'Sunday best', null],
+		['/calendar', 'Felt hat', 'Striped shirt'],
+		['/packing-lists', 'Trip of bob', 'Gym bag'],
+		[`/packing-lists/${theirs}/${bag.id}`, 'Trip of bob', null],
+		['/statistics', 'Felt hat', 'Striped shirt'],
+	] as const
+	for (const [path, shared, own] of VIEWS) {
+		await router.push(path)
+		await flushPromises()
+		expect(wrapper.text(), path).toContain(shared)
+		expect(marks(), path).toEqual(['Shared by Bob'])
+		if (own !== null) {
+			expect(wrapper.text(), path).toContain(own)
+		}
+		expect(unnamed(wrapper), path).toEqual([])
+	}
+
+	// Left out of every list, and the choice is remembered.
+	await field(wrapper, 'Show').setValue('mine')
+	await flushPromises()
+	expect(localStorage.getItem('wardrobe.scope')).toBe('mine')
+	for (const [path, shared, own] of VIEWS) {
+		if (own === null) {
+			continue
+		}
+		await router.push(path)
+		await flushPromises()
+		expect(wrapper.text(), path).toContain(own)
+		// The fake's statistics are what the test put in: there the question is what counts.
+		if (path === '/statistics') {
+			expect(w.server.sent('GET', /^\/statistics$/).query.mine).toBe(true)
+			continue
+		}
+		expect(wrapper.text(), path).not.toContain(shared)
+		expect(marks(), path).toEqual([])
+	}
+	// By its address, a shared thing is still there, and marked.
+	await router.push(`/items/${theirs}/${hat.id}`)
+	await flushPromises()
+	expect(marks()).toEqual(['Shared by Bob'])
+
+	// Merged: among the user's own, without a mark, and nothing left to choose.
+	await router.push('/sharing')
+	await flushPromises()
+	const merge = field(wrapper, 'Show the things of Bob among my own')
+	;(merge.element as HTMLInputElement).checked = true
+	await merge.trigger('change')
+	await flushPromises()
+	expect(w.server.sent('PATCH', /^\/received-grants\//).body).toEqual({ merged: true })
+	expect(wrapper.find('#wdr-scope').exists()).toBe(false)
+	for (const [path, shared, own] of VIEWS) {
+		await router.push(path)
+		await flushPromises()
+		expect(wrapper.text(), path).toContain(shared)
+		if (own !== null) {
+			expect(wrapper.text(), path).toContain(own)
+		}
+		expect(marks(), path).toEqual([])
 	}
 })

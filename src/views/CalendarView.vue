@@ -237,7 +237,7 @@ async function load(): Promise<void> {
 			])
 			namesLoaded = true
 		}
-		events.value = await store.api.all<WearEvent>('/wear-events', { from: all[0], to: all[all.length - 1], sort: 'date' })
+		events.value = await store.api.all<WearEvent>('/wear-events', { from: all[0], to: all[all.length - 1], sort: 'date', mine: store.mine })
 	})
 }
 
