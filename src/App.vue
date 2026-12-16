@@ -9,6 +9,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<template #list>
 				<NcAppNavigationItem :name="t('wardrobe', 'Items')" :to="{ name: 'items' }" />
 				<NcAppNavigationItem :name="t('wardrobe', 'Outfits')" :to="{ name: 'outfits' }" />
+				<NcAppNavigationItem :name="t('wardrobe', 'Calendar')" :to="{ name: 'calendar' }" />
+				<NcAppNavigationItem :name="t('wardrobe', 'Packing lists')" :to="{ name: 'packing-lists' }" />
+				<NcAppNavigationItem :name="t('wardrobe', 'Statistics')" :to="{ name: 'statistics' }" />
 				<NcAppNavigationItem :name="t('wardrobe', 'Categories')" :to="{ name: 'categories' }" />
 				<NcAppNavigationItem :name="t('wardrobe', 'Storage places')" :to="{ name: 'storage-places' }" />
 				<NcAppNavigationItem :name="t('wardrobe', 'Kinds of care')" :to="{ name: 'care-kinds' }" />

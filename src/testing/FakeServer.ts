@@ -5,7 +5,7 @@ import type { Answer, Query, Transport } from '../api/api.ts'
 
 type Row = Record<string, unknown> & { id: string, wardrobe: string, etag: string }
 
-const COLLECTIONS = ['layers', 'storage-places', 'care-kinds', 'categories', 'attributes', 'items', 'conditions', 'photos', 'combos', 'wear-events', 'care-events'] as const
+const COLLECTIONS = ['layers', 'storage-places', 'care-kinds', 'categories', 'attributes', 'items', 'conditions', 'photos', 'combos', 'wear-events', 'care-events', 'packing-lists'] as const
 type Collection = typeof COLLECTIONS[number]
 
 export const OWN = '00000000-0000-4000-8000-000000000001'
@@ -39,6 +39,7 @@ export class FakeServer implements Transport {
 		combos: [],
 		'wear-events': [],
 		'care-events': [],
+		'packing-lists': [],
 	}
 
 	readonly wardrobes: Array<Record<string, unknown>> = [{ id: OWN, owner: 'alice', permission: 'owner', shared: false, merged: true }]
@@ -51,6 +52,22 @@ export class FakeServer implements Transport {
 	/** The prettifier as an administrator set it up, and what the user has used. */
 	readonly prettifier = { provider: 'fake' as string | null, model: null as string | null, has_key: false, monthly_limit: 20, used: 0 }
 	readonly attempts: Row[] = []
+	/** What `/statistics` answers; a test puts in what it wants to see. */
+	statistics: Record<string, unknown> = {
+		from: null,
+		to: null,
+		today: '2026-01-01',
+		not_worn_for: 180,
+		totals: { items: 0, wears: 0, events: 0, worn_items: 0, not_worn_items: 0 },
+		most_worn: [],
+		least_worn: [],
+		not_worn: [],
+		cost_per_wear: { lowest: [], highest: [] },
+		by_category: [],
+		by_layer: [],
+		care: [],
+	}
+
 	/** Whether the user is an administrator. */
 	admin = false
 	private readonly failures: Array<{ method: string, path: RegExp, answer: Answer }> = []
@@ -118,6 +135,9 @@ export class FakeServer implements Transport {
 		}
 		if (first === 'suggestions') {
 			return { status: 200, data: { items: this.suggestions(String(query.field)), next_cursor: null } }
+		}
+		if (first === 'statistics') {
+			return { status: 200, data: { ...this.statistics, from: query.from ?? null, to: query.to ?? null, not_worn_for: query.not_worn_for ?? 180 } }
 		}
 		if (first === 'prettifier' || first === 'pretty-attempts' || first === 'admin') {
 			return this.pretty(method, [first, second, third], query, options.body as Record<string, unknown> | undefined)
@@ -234,6 +254,7 @@ export class FakeServer implements Transport {
 			combos: { note: null, tags: [], listed: false, members: [] },
 			'wear-events': { time: null, status: 'worn', outfit: null, outfit_wardrobe: null, occasion: null, note: null, rating: null, logged_by: 'alice', items: [], partial: false },
 			'care-events': { note: null, items: [], logged_by: 'alice' },
+			'packing-lists': { from: null, to: null, note: null, members: [] },
 		}[collection] as Record<string, unknown>
 		const row = {
 			wardrobe: OWN,
@@ -261,6 +282,9 @@ export class FakeServer implements Transport {
 				...member,
 				id: member.id ?? id(),
 			}))
+		}
+		if (collection === 'packing-lists') {
+			row.members = (row.members as Array<Record<string, unknown>>).map((member) => ({ item: null, combo: null, packed: false, ...member, id: member.id ?? id() }))
 		}
 		if (collection === 'wear-events') {
 			row.items = (row.items as Array<Record<string, unknown> | string>).map((worn) => (typeof worn === 'string' ? worn : { layer: null, ...worn, item_wardrobe: worn.item_wardrobe ?? row.wardrobe }))
@@ -468,6 +492,15 @@ export class FakeServer implements Transport {
 			if (typeof query.tag === 'string') {
 				rows = rows.filter((row) => (row.tags as string[]).includes(String(query.tag)))
 			}
+			rows.sort((a, b) => String(a.name).localeCompare(String(b.name), 'en'))
+		}
+		if (collection === 'wear-events') {
+			rows = rows.filter((row) => (typeof query.from !== 'string' || String(row.date) >= query.from)
+				&& (typeof query.to !== 'string' || String(row.date) <= query.to)
+				&& (typeof query.status !== 'string' || row.status === query.status))
+			rows.sort((a, b) => `${String(a.date)} ${String(a.time ?? '')}`.localeCompare(`${String(b.date)} ${String(b.time ?? '')}`))
+		}
+		if (collection === 'packing-lists') {
 			rows.sort((a, b) => String(a.name).localeCompare(String(b.name), 'en'))
 		}
 		if (collection === 'photos') {

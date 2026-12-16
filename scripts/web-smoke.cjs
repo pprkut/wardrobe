@@ -383,7 +383,73 @@ async function prettifier(page, shot, loaded) {
 }
 
 /**
+ * The calendar, a packing list and the statistics: plans a day with an
+ * outfit, says that it was worn, packs a list, and looks at the numbers.
  *
+ * @param {import('playwright').Page} page the page, logged in, with items and outfits
+ * @param {(name: string) => Promise<unknown>} shot takes a screenshot
+ */
+async function calendar(page, shot) {
+	const first = (selector) => page.$eval(selector, (select) => [...select.options].find((option) => option.value !== '')?.value)
+	const soon = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10)
+
+	await page.goto(`${base}/index.php/apps/wardrobe/#/calendar`)
+	await page.waitForSelector('table.wdr-calendar')
+	await page.click('a:has-text("Log or plan")')
+	await page.waitForSelector('#wdr-wear-outfit')
+	await page.fill('#wdr-wear-date', soon)
+	await page.selectOption('#wdr-wear-status', 'planned')
+	await page.selectOption('#wdr-wear-outfit', await first('#wdr-wear-outfit'))
+	await page.click('button:has-text("Take its items")')
+	await page.waitForSelector('.wdr-worn__name')
+	await page.fill('#wdr-wear-occasion', 'Dinner')
+	await shot('wear-form')
+	await page.click('button[type="submit"]')
+	await page.waitForSelector('table.wdr-calendar .wdr-badge:has-text("Planned")')
+	await shot('calendar-month')
+
+	await page.selectOption('#wdr-calendar-view', 'week')
+	await page.waitForSelector('.wdr-week .wdr-badge:has-text("Planned")')
+	await page.waitForSelector('[role="status"]:has-text("planned")')
+	await shot('calendar-week')
+	await page.click('.wdr-week button:has-text("Worn")')
+	await page.waitForSelector('.wdr-week .wdr-badge', { state: 'detached' })
+	// It can be opened and changed.
+	await page.locator('.wdr-calendar__events a').last().click()
+	await page.waitForSelector('#wdr-wear-status')
+	const now = [await page.inputValue('#wdr-wear-status'), await page.inputValue('#wdr-wear-occasion')]
+	if (now.join() !== 'worn,Dinner') {
+		throw new Error(`The event that was marked as worn is not what was planned: ${now.join()}.`)
+	}
+
+	await page.goto(`${base}/index.php/apps/wardrobe/#/packing-lists`)
+	await page.waitForSelector('#wdr-packing-name')
+	await page.fill('#wdr-packing-name', 'Weekend in the hills')
+	await page.fill('#wdr-packing-from', '2027-03-12')
+	await page.fill('#wdr-packing-to', '2027-03-14')
+	await page.click('button:has-text("Make the list")')
+	await page.waitForSelector('#wdr-packing-item')
+	await page.selectOption('#wdr-packing-item', await first('#wdr-packing-item'))
+	await page.click('button:has-text("Add the item")')
+	await page.waitForSelector('text=0 of 1 packed')
+	await page.selectOption('#wdr-packing-combo', await first('#wdr-packing-combo'))
+	await page.click('button:has-text("Add the outfit")')
+	await page.waitForSelector('text=0 of 2 packed')
+	await page.check('.wdr-list input[type="checkbox"]')
+	await page.waitForSelector('text=1 of 2 packed')
+	await shot('packing-list')
+	await page.click('a:has-text("All lists")')
+	await page.waitForSelector('.wdr-list a:has-text("Weekend in the hills")')
+	await shot('packing-lists')
+
+	await page.goto(`${base}/index.php/apps/wardrobe/#/statistics`)
+	await page.waitForSelector('table[aria-labelledby="wdr-stats-most"]')
+	await page.waitForSelector('table[aria-labelledby="wdr-stats-categories"]')
+	await shot('statistics')
+}
+
+/**
+ * Walks through the app in a browser and takes the screenshots.
  */
 async function main() {
 	const browser = await chromium.launch({ executablePath: process.env.WARDROBE_SMOKE_BROWSER || undefined })
@@ -489,6 +555,7 @@ async function main() {
 	try {
 		await outfits(page, shot, loaded)
 		await prettifier(page, shot, loaded)
+		await calendar(page, shot)
 	} catch (error) {
 		// Where it stopped, to look at.
 		await shot('failed')

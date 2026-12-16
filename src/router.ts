@@ -4,6 +4,7 @@
 import type { RouteRecordRaw, RouterHistory } from 'vue-router'
 
 import { createRouter } from 'vue-router'
+import CalendarView from './views/CalendarView.vue'
 import CategoriesView from './views/CategoriesView.vue'
 import ItemEdit from './views/ItemEdit.vue'
 import ItemsView from './views/ItemsView.vue'
@@ -12,9 +13,13 @@ import MaskEdit from './views/MaskEdit.vue'
 import OutfitEdit from './views/OutfitEdit.vue'
 import OutfitsView from './views/OutfitsView.vue'
 import OutfitView from './views/OutfitView.vue'
+import PackingListsView from './views/PackingListsView.vue'
+import PackingListView from './views/PackingListView.vue'
 import PrettifierSettings from './views/PrettifierSettings.vue'
 import PrettyView from './views/PrettyView.vue'
 import SimpleListView from './views/SimpleListView.vue'
+import StatisticsView from './views/StatisticsView.vue'
+import WearEdit from './views/WearEdit.vue'
 import WearOutfit from './views/WearOutfit.vue'
 
 export const routes: RouteRecordRaw[] = [
@@ -30,6 +35,12 @@ export const routes: RouteRecordRaw[] = [
 	{ path: '/outfits/:wardrobe/:id', name: 'outfit', component: OutfitView, props: true },
 	{ path: '/outfits/:wardrobe/:id/edit', name: 'outfit-edit', component: OutfitEdit, props: true },
 	{ path: '/outfits/:wardrobe/:id/wear', name: 'outfit-wear', component: WearOutfit, props: true },
+	{ path: '/calendar', name: 'calendar', component: CalendarView },
+	{ path: '/calendar/new', name: 'wear-new', component: WearEdit },
+	{ path: '/calendar/:wardrobe/:id', name: 'wear-edit', component: WearEdit, props: true },
+	{ path: '/packing-lists', name: 'packing-lists', component: PackingListsView },
+	{ path: '/packing-lists/:wardrobe/:id', name: 'packing-list', component: PackingListView, props: true },
+	{ path: '/statistics', name: 'statistics', component: StatisticsView },
 	{ path: '/categories', name: 'categories', component: CategoriesView },
 	{ path: '/storage-places', name: 'storage-places', component: SimpleListView, props: { kind: 'storage-places' } },
 	{ path: '/care-kinds', name: 'care-kinds', component: SimpleListView, props: { kind: 'care-kinds' } },

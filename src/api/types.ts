@@ -265,6 +265,48 @@ export interface CareEvent extends Entity {
 	items: string[]
 }
 
+export interface PackingMember {
+	id: string
+	type: 'item' | 'combo'
+	item: string | null
+	combo: string | null
+	packed: boolean
+}
+
+export interface PackingList extends Entity {
+	name: string
+	from: string | null
+	to: string | null
+	note: string | null
+	members: PackingMember[]
+}
+
+export interface ItemWears {
+	item: Item
+	wears: number
+}
+
+export interface ItemCost extends ItemWears {
+	cost_per_wear: number
+	currency: string | null
+}
+
+/** What `GET /statistics` gives. */
+export interface Statistics {
+	from: string | null
+	to: string | null
+	today: string
+	not_worn_for: number
+	totals: { items: number, wears: number, events: number, worn_items: number, not_worn_items: number }
+	most_worn: ItemWears[]
+	least_worn: ItemWears[]
+	not_worn: Array<{ item: Item, last_worn: string | null }>
+	cost_per_wear: { lowest: ItemCost[], highest: ItemCost[] }
+	by_category: Array<{ category: string, wardrobe: string, name: string, wears: number, items: number }>
+	by_layer: Array<{ layer: string | null, wardrobe: string | null, name: string | null, wears: number }>
+	care: Array<{ kind: string, wardrobe: string, name: string, events: number, items: number }>
+}
+
 export interface Suggestion {
 	value: string
 	count: number

@@ -71,6 +71,18 @@ export function today(): string {
 }
 
 /**
+ * A day some days before or after another.
+ *
+ * @param date as YYYY-MM-DD
+ * @param days how many days later; negative for earlier
+ */
+export function shiftDay(date: string, days: number): string {
+	const shifted = new Date(`${date}T00:00:00Z`)
+	shifted.setUTCDate(shifted.getUTCDate() + days)
+	return shifted.toISOString().slice(0, 10)
+}
+
+/**
  * The names of the things the API names in English.
  */
 export function labels(): Record<string, Record<string, string>> {

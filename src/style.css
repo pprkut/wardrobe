@@ -575,3 +575,125 @@ button.wdr-tree__handle {
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
+
+fieldset.wdr-plain {
+	border: 0;
+	padding: 0;
+	margin: 0;
+	min-inline-size: 0;
+}
+
+.wdr-calendar {
+	inline-size: 100%;
+	table-layout: fixed;
+	border-collapse: collapse;
+}
+
+.wdr-calendar th {
+	text-align: start;
+	padding: var(--default-grid-baseline);
+}
+
+.wdr-calendar td {
+	vertical-align: top;
+	block-size: 6em;
+	padding: var(--default-grid-baseline);
+	border: 1px solid var(--color-border);
+	overflow-wrap: anywhere;
+}
+
+.wdr-calendar__outside {
+	background-color: var(--color-background-dark);
+}
+
+.wdr-calendar__today {
+	outline: 2px solid var(--color-primary-element);
+	outline-offset: -2px;
+}
+
+.wdr-calendar__day {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: var(--default-grid-baseline);
+}
+
+.wdr-calendar__day a {
+	text-decoration: underline;
+}
+
+.wdr-calendar td .wdr-calendar__day a {
+	min-inline-size: 24px;
+	min-block-size: 24px;
+	text-align: center;
+	text-decoration: none;
+	font-weight: bold;
+	border-radius: var(--border-radius);
+}
+
+.wdr-calendar__day a:focus-visible,
+.wdr-calendar__events a:focus-visible {
+	outline: 2px solid var(--color-main-text);
+}
+
+.wdr-calendar__events {
+	list-style: none;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--default-grid-baseline);
+}
+
+.wdr-calendar__events li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--default-grid-baseline);
+}
+
+.wdr-calendar__events a {
+	text-decoration: underline;
+}
+
+.wdr-calendar__planned {
+	font-style: italic;
+}
+
+.wdr-week > li {
+	border: 1px solid var(--color-border);
+	border-radius: var(--border-radius-large);
+	padding: calc(var(--default-grid-baseline) * 2);
+}
+
+.wdr-week h3 {
+	margin: 0;
+}
+
+.wdr-worn__name {
+	min-inline-size: 12em;
+	font-weight: bold;
+}
+
+.wdr-bar {
+	display: inline-block;
+	inline-size: 8em;
+	block-size: 0.75em;
+	margin-inline-end: var(--default-grid-baseline);
+	border: 1px solid var(--color-border-maxcontrast);
+	border-radius: var(--border-radius);
+	vertical-align: middle;
+}
+
+.wdr-bar > span {
+	display: block;
+	block-size: 100%;
+	background-color: var(--color-primary-element);
+}
+
+.wdr-totals {
+	inline-size: auto;
+}
+
+.wdr-packing > li {
+	align-items: center;
+}
