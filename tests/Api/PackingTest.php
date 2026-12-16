@@ -134,8 +134,14 @@ final class PackingTest extends ApiTestCase {
 	public function testASharedListIsSeenAndPackedTogether(): void {
 		$shirt = self::item(['name' => 'A shirt']);
 		$id = self::make('/packing-lists', ['name' => 'A trip', 'members' => [['type' => 'item', 'item' => $shirt]]]);
-		self::grant('alice', 'user', 'bob', 'view');
+		$grant = self::grant('alice', 'user', 'bob', 'view');
 		self::grant('alice', 'user', 'carol', 'edit');
+
+		// Among bob's own only once he merged alice's wardrobe.
+		$count = static fn (string $user, array $query = []): int => count(self::as($user)->get('/packing-lists', $query)->json()['items']);
+		self::assertSame([1, 0, 1], [$count('bob'), $count('bob', ['mine' => 'true']), $count('alice', ['mine' => 'true'])]);
+		self::assertSame(200, self::as('bob')->patch('/received-grants/' . self::wardrobeId('alice') . "/$grant", ['merged' => true])->status);
+		self::assertSame(1, $count('bob', ['mine' => 'true']));
 
 		$list = self::listAs('bob', $id);
 		self::assertSame(self::wardrobeId('alice'), $list['wardrobe']);

@@ -64,7 +64,9 @@ final class Wall {
 		'/prettifier',
 		'/capabilities',
 		'/packing-lists',
+		'/packing-lists?mine=true',
 		'/statistics?today=2026-12-01',
+		'/statistics?today=2026-12-01&mine=true',
 		'/statistics?today=2026-12-01&from=2026-01-01&to=2026-12-31&limit=50&not_worn_for=1',
 	];
 

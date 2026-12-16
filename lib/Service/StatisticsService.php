@@ -53,7 +53,12 @@ class StatisticsService {
 		/** @var array<int, array<string, mixed>> $rows */
 		$rows = [];
 		$wardrobeIds = [];
+		$mine = in_array($query['mine'] ?? null, ['true', '1', true], true);
 		foreach ($this->items->visibleRows($viewer, $query['wardrobe'] ?? null) as $row) {
+			$wardrobe = $viewer->wardrobe((int)$row['wardrobe_id']);
+			if ($mine && ($wardrobe === null || (!$wardrobe->isOwn() && !$wardrobe->merged))) {
+				continue;
+			}
 			$rows[(int)$row['id']] = $row;
 			$wardrobeIds[(int)$row['wardrobe_id']] = true;
 		}

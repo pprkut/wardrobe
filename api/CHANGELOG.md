@@ -14,6 +14,9 @@ Within `v1`, changes only add.
   it isn't what their category says. `care_due` follows it, so a client
   that works out `care_due` itself has to look there first. A `PUT`
   without it leaves it as it is. (After `contract-1`.)
+- `mine` on `GET /packing-lists` and `GET /statistics`, as on the lists
+  of items, combos and wear events: only what is in the user's own
+  wardrobe and in the wardrobes they merged.
 - Packing lists: `/packing-lists` and `/packing-lists/{id}`, with
   `name`, `from`, `to`, `note` and `members` (items and combos of the
   list's own wardrobe, each with `packed`). The change feed has the

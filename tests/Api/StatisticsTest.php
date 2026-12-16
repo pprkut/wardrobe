@@ -182,6 +182,16 @@ final class StatisticsTest extends ApiTestCase {
 		self::assertSame([['A belt', 2]], self::named($bobsOnly['most_worn'], 'wears'));
 		// She sees both layers the belt was worn in.
 		self::assertEqualsCanonicalizing([['Rain', 1], ['Main', 1]], $layers($bobsOnly));
+		// `mine` is her own wardrobe, and bob's once she merged it.
+		self::assertSame($own, self::statistics('alice', ['mine' => 'true']));
+		$bobsWardrobe = self::wardrobeId('bob');
+		foreach (self::as('alice')->get('/received-grants')->json()['items'] as $received) {
+			if ($received['wardrobe']['id'] === $bobsWardrobe) {
+				self::assertSame(200, self::as('alice')->patch("/received-grants/$bobsWardrobe/{$received['id']}", ['merged' => true])->status);
+			}
+		}
+		$merged = self::statistics('alice', ['mine' => 'true']);
+		self::assertSame([6, 11], [$merged['totals']['items'], $merged['totals']['wears']]);
 
 		// With a grant, carol gets alice's numbers and no others; without
 		// it again, she gets what she got before.

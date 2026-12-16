@@ -19,6 +19,7 @@ use OCA\Wardrobe\Http\ApiException;
 use OCA\Wardrobe\Util\Input;
 use OCA\Wardrobe\Util\Time;
 use OCA\Wardrobe\Util\Uuid;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 
 /**
  * Packing lists (docs/spec.md §8): a name, optional dates, and items and
@@ -117,6 +118,26 @@ class PackingService extends EntityService {
 			'note' => $input->string('note', false, 10_000),
 			'members_hash' => sha1(json_encode($members, JSON_THROW_ON_ERROR)),
 		];
+	}
+
+	/**
+	 * `mine`: only the lists of the viewer's own wardrobe and of the
+	 * wardrobes they merged.
+	 *
+	 * @param array<string, mixed> $query
+	 * @param list<WardrobeAccess> $wardrobes
+	 */
+	#[\Override]
+	protected function filter(IQueryBuilder $qb, array $query, array $wardrobes): void {
+		if (in_array($query['mine'] ?? null, ['true', '1', true], true)) {
+			$ids = [];
+			foreach ($wardrobes as $wardrobe) {
+				if ($wardrobe->isOwn() || $wardrobe->merged) {
+					$ids[] = $wardrobe->id;
+				}
+			}
+			$this->db->where($qb, ['wardrobe_id' => $ids]);
+		}
 	}
 
 	/**

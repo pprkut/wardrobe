@@ -2807,6 +2807,12 @@ paths:
         with them.
       parameters:
         - $ref: "#/components/parameters/WardrobeFilter"
+        - name: mine
+          in: query
+          description: >
+            With `true`, only the lists of the user's own wardrobe and of the wardrobes they merged.
+          schema:
+            type: boolean
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -2939,6 +2945,12 @@ paths:
         `not_worn`.
       parameters:
         - $ref: "#/components/parameters/WardrobeFilter"
+        - name: mine
+          in: query
+          description: >
+            With `true`, only the items of the user's own wardrobe and of the wardrobes they merged.
+          schema:
+            type: boolean
         - name: from
           in: query
           description: The first day of the period. Without it, from the beginning.
