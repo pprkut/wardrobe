@@ -6,6 +6,7 @@
 // that the built app runs in Nextcloud's page, against the real API,
 // without an error. Everything it enters is invented.
 
+const { execFileSync } = require('node:child_process')
 const zlib = require('node:zlib')
 const { chromium } = require('playwright')
 
@@ -314,6 +315,74 @@ async function outfits(page, shot, loaded) {
 }
 
 /**
+ * The prettifier, with the fake provider (scripts/web-smoke.sh switches
+ * it on): an administrator sets it up, an attempt is asked for, made by
+ * the background job, and accepted; another one fails.
+ *
+ * @param {import('playwright').Page} page the page
+ * @param {(name: string) => Promise<unknown>} shot takes a screenshot
+ * @param {(selector: string) => Promise<unknown>} loaded waits for an image
+ */
+async function prettifier(page, shot, loaded) {
+	const occ = (...args) => execFileSync('php', [`${process.env.NEXTCLOUD_DIR}/occ`, '--no-interaction', '--no-ansi', ...args], { encoding: 'utf8' })
+	const work = () => {
+		const [job] = JSON.parse(occ('background-job:list', '--class', 'OCA\\Wardrobe\\BackgroundJob\\WorkPrettyAttempts', '--output=json'))
+		occ('background-job:execute', String(job.id), '--force-execute')
+	}
+
+	await page.goto(`${base}/index.php/apps/wardrobe/#/items`)
+	await page.click('a:has-text("Pretty images (administration)")')
+	await page.waitForSelector('#wdr-prettifier-provider')
+	const fake = await page.$eval('#wdr-prettifier-provider', (select) => [...select.options].find((option) => option.textContent.includes('Fake'))?.value)
+	await page.selectOption('#wdr-prettifier-provider', fake)
+	await page.fill('#wdr-prettifier-limit', '5')
+	await page.click('button:has-text("Save")')
+	await page.waitForSelector('text=Pretty images are switched on.')
+	await shot('prettifier-settings')
+
+	// A photo that was cut out, whichever.
+	const photo = await page.evaluate(async () => {
+		const response = await fetch(`${window.OC.generateUrl('/apps/wardrobe/api/v1')}/photos?limit=200`, { headers: { requesttoken: window.OC.requestToken } })
+		return (await response.json()).items.find((candidate) => candidate.has_mask)
+	})
+	await page.goto(`${base}/index.php/apps/wardrobe/#/photos/${photo.wardrobe}/${photo.id}/pretty`)
+	await page.waitForSelector('#wdr-pretty-hint')
+	await loaded('.wdr-photos img')
+	await page.waitForSelector('text=5 of 5 attempts left this month.')
+	await page.fill('#wdr-pretty-hint', 'Keep the shape exactly.')
+	await page.click('button:has-text("Ask for a pretty image")')
+	await page.waitForSelector('ol.wdr-photos li:has-text("Being made")')
+	await page.waitForSelector('text=4 of 5 attempts left this month.')
+	await shot('pretty-pending')
+	work()
+	// The page asks again by itself.
+	await loaded('ol.wdr-photos img')
+	await shot('pretty-attempt')
+	await page.click('button:has-text("Use this one")')
+	await loaded('img[alt="The pretty image in use"]')
+	await page.waitForSelector('ol.wdr-photos li:has-text("In use")')
+
+	// One that the provider refuses: it says so, and costs nothing.
+	await page.fill('#wdr-pretty-hint', 'fake:refused')
+	await page.click('button:has-text("Ask for a pretty image")')
+	await page.waitForSelector('ol.wdr-photos li:has-text("Being made")')
+	work()
+	await page.waitForSelector('ol.wdr-photos li:has-text("The service would not make an image of this.")')
+	await page.waitForSelector('text=4 of 5 attempts left this month.')
+	await shot('pretty-accepted')
+
+	// The item is shown with the pretty image now.
+	await page.click('a:has-text("Back to the item")')
+	await page.waitForSelector('dl.wdr-details')
+	await loaded('.wdr-photos img')
+	const shown = await page.$eval('.wdr-photos img', (image) => image.src)
+	if (!shown.includes('/displayed')) {
+		throw new Error(`The item's photo is ${shown}.`)
+	}
+	await shot('item-pretty')
+}
+
+/**
  *
  */
 async function main() {
@@ -419,6 +488,7 @@ async function main() {
 
 	try {
 		await outfits(page, shot, loaded)
+		await prettifier(page, shot, loaded)
 	} catch (error) {
 		// Where it stopped, to look at.
 		await shot('failed')

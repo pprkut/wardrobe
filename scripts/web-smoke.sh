@@ -46,6 +46,13 @@ export OC_PASS
 php "$NEXTCLOUD_DIR/occ" user:delete "$user" >/dev/null 2>&1 || true
 php "$NEXTCLOUD_DIR/occ" user:add --password-from-env "$user" >/dev/null
 php "$NEXTCLOUD_DIR/occ" app:enable wardrobe >/dev/null
+# An administrator, so that the settings of the prettifier are there to
+# look at.
+php "$NEXTCLOUD_DIR/occ" group:adduser admin "$user" >/dev/null
+if [ "$mode" = walk ]; then
+    # The walk uses the fake provider, which calls nobody.
+    php "$NEXTCLOUD_DIR/occ" config:system:set wardrobe.prettifier_fake --value=true --type=boolean >/dev/null
+fi
 
 log=$(mktemp)
 # PHP's own folder for sessions may be the web server's, and closed to us.
@@ -56,6 +63,13 @@ cleanup() {
     kill "$server" 2>/dev/null || true
     rm -rf "$log" "$sessions"
     php "$NEXTCLOUD_DIR/occ" user:delete "$user" >/dev/null 2>&1 || true
+    if [ "$mode" = walk ]; then
+        # The walk chose the fake: nothing of it is left behind.
+        php "$NEXTCLOUD_DIR/occ" config:system:delete wardrobe.prettifier_fake >/dev/null 2>&1 || true
+        for key in prettifier_provider prettifier_model prettifier_monthly_limit; do
+            php "$NEXTCLOUD_DIR/occ" config:app:delete wardrobe "$key" >/dev/null 2>&1 || true
+        done
+    fi
 }
 trap cleanup EXIT INT TERM
 
@@ -79,5 +93,5 @@ if [ "$mode" = serve ]; then
 fi
 
 mkdir -p "$app_dir/build/screenshots"
-WARDROBE_SMOKE_URL="http://127.0.0.1:$port" WARDROBE_SMOKE_USER="$user" WARDROBE_SMOKE_OUT="$app_dir/build/screenshots" \
+NEXTCLOUD_DIR="$NEXTCLOUD_DIR" WARDROBE_SMOKE_URL="http://127.0.0.1:$port" WARDROBE_SMOKE_USER="$user" WARDROBE_SMOKE_OUT="$app_dir/build/screenshots" \
     node "$app_dir/scripts/web-smoke.cjs"

@@ -10,14 +10,15 @@ the work. A new session starts here.
 
 ## State
 
-Milestones 0 to 8 are done: the scaffold with its checks, wardrobes and
+Milestones 0 to 9 are done: the scaffold with its checks, wardrobes and
 grants with the access service and the harness of the wall tests, the
 user-defined lists with the seed, items with their conditions and
 photos, combos, wear and care events with what is counted from them,
-the change feed with export and import, and the web UI for items, the
-lists, outfits and the mask of a photo.
+the change feed with export and import, the web UI for items, the
+lists, outfits and the mask of a photo, and the prettifier with its
+fake, one real provider that was not tried with a key, and its views.
 
-Next: milestone 9, `m09-prettifier`.
+Next: milestone 10, `m10-calendar-stats`.
 
 ## Needs the maintainer
 
@@ -36,7 +37,24 @@ Things only the maintainer can do or give. Work goes on without them.
   what `just web-smoke` draws (into `build/screenshots/outfit-*.png`);
   `just serve` is the same with real photos to try, and
   `docs/outfit-layout.md` has the numbers to change.
-- A provider and a key for a trial of the prettifier (milestone 9).
+- A trial of the prettifier with a real key. The provider is Google's
+  Gemini API, written from its documentation and never called
+  (decision 0010). With a key of that API: `just serve`, log in as the
+  user it prints (an administrator), open "Pretty images
+  (administration)", choose "Google Gemini API", enter the key, save.
+  Then, in another terminal, `just prettifier-trial <a picture of a garment>`
+  sends that picture once and writes the answer to
+  `build/prettifier-trial.png`. To look for: that there is an image at
+  all (the default model's name comes from Google's examples, and
+  whether that model answers the method used here is not confirmed: if
+  the trial says `provider_failed: status 404` or `400`, try the name
+  of another image model in the settings and say which worked); that
+  the image shows the same garment; and how long it took. After that,
+  in the app: a photo's "Pretty image" page, for the whole path.
+  Without the key, everything but the call itself is tested against
+  the fake. Mind that `just check` and `just web-smoke` use the same
+  installed server and leave its prettifier switched off, without a
+  key: enter the key again after them.
 
 ## Milestones
 
@@ -692,3 +710,91 @@ Open:
   `docs/outfit-layout.md` and its examples.
 - The keyboard paths were walked by `web-smoke` and the tests, not
   with a screen reader.
+
+### 9. The prettifier — `m09-prettifier`
+
+Built:
+
+- The provider interface (`lib/Prettifier/Provider.php`), a fake that
+  calls nobody and is offered only where the server's `config.php` has
+  `'wardrobe.prettifier_fake' => true`, and Google's Gemini API as the
+  real one.
+- The administrator's settings (`/admin/prettifier`): provider, model,
+  key, attempts per user and month. The key is a sensitive value of
+  the server's configuration and is in no answer.
+- Attempts (`/pretty-attempts`): asked for with an id of the client,
+  `pending` until `done` or `failed` with a code, kept until discarded,
+  accepted to become the photo's pretty image. Worked on after the
+  answer where PHP runs under FPM, and by the background job
+  `WorkPrettyAttempts` otherwise.
+- The photo: the file `pretty`, `has_pretty`, `pretty_stale` (set by a
+  new mask, dismissed or replaced by the user), `displayed: pretty`.
+  The pretty image is in the export and read by the import.
+- The web UI: a photo's "Pretty image" page (what is sent, the hint,
+  what is left this month, the attempts next to the cut-out, each to
+  use or discard, the reason of a failure in words, asking again every
+  three seconds while one is pending), and the administrator's page.
+- The picture of an outfit draws cut-outs, not pretty images (an
+  item's `photo.has_mask`).
+- `just prettifier-trial <picture>`: one call to the real provider with
+  the stored key, for the maintainer.
+- `just web-smoke` walks through it with the fake: an administrator
+  switches it on in the settings page, an attempt is asked for, made
+  by the background job and used, and one is refused.
+
+Decided: [decision 0010](decisions/0010-prettifier.md).
+
+Left out, and why:
+
+- A second real provider: the interface is there, the need is not.
+- Retrying when the provider is busy: the attempt fails at no cost and
+  the user asks again.
+- A count of attempts that survives `DELETE /wardrobe` (decision 0010).
+- Translations of the new texts: with all others, in milestone 11.
+
+Measured:
+
+- 166 API tests (156 before). The ten of `PrettyTest` run against the
+  fake through the administrator's API and the background job (run
+  with `occ background-job:execute`): the settings and who may change
+  them, an attempt from request to image, accepting and discarding,
+  stale images, each failure with its code, the limit, who sees
+  attempts, export and import, and the key. The key test sets an
+  invented key, makes the fake throw an exception that contains the key
+  and the hint, and then looks for both in every answer, in the whole
+  `nextcloud.log` and in `occ config:list`: they are in none, and the
+  log has the attempt's id, `provider_failed` and the exception's class.
+- The wall: the paths of the pretty image and of the attempts are in
+  `Wall::BY_ID`, `/prettifier` and `/capabilities` in the survey, and
+  the world has an accepted attempt and a pending one of a grantee. An
+  outsider who asks for an attempt of the owner's photo gets what they
+  get for a photo that doesn't exist.
+- 99 unit tests (80 before): the Gemini provider with a client that
+  answers what the test says (what is sent, and the kind of every
+  answer without an image, with and without the client's exception),
+  the fake, and that the fake is offered only with the switch.
+- 81 tests of the web UI (70 before).
+- `just web-smoke` with the prettifier in it, without an error of the
+  page or the API.
+- The built app: 504 kB of JavaScript (161 kB gzipped), 45 kB of CSS.
+- No call to a real provider was made, and no real key was used.
+
+The attempts of a photo after the walk of `just web-smoke` (the fake
+answers with the cut-out on white, so there is nothing pretty to see),
+and the administrator's page:
+
+| | |
+|---|---|
+| ![Two attempts, one in use and one that the service refused](pictures/pretty-attempts.png) | ![The settings: service, model, attempts per user and month](pictures/prettifier-settings.png) |
+
+Open:
+
+- The real provider was never called. See "Needs the maintainer".
+- Work after the answer (`fastcgi_finish_request`) is not exercised by
+  the tests: they run on PHP's built-in server, where the job does the
+  work. The path is twelve lines (`lib/Prettifier/AfterResponse.php`)
+  around the same `PrettyService::work()` the job calls.
+- That a claim older than five minutes is taken over, and that an
+  attempt fails after three tries, is not tested: the tests can't move
+  the server's clock.
+

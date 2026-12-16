@@ -89,6 +89,13 @@ web-smoke: web-build
 serve: web-build
     scripts/web-smoke.sh serve
 
+# Sends one picture to the prettifier's provider as it is set up in the
+# installed server (with the stored key: this costs an attempt's price)
+# and writes the answer to build/prettifier-trial.png. For a person.
+prettifier-trial picture hint="":
+    mkdir -p build
+    php scripts/prettifier-trial.php "{{ picture }}" build/prettifier-trial.png "{{ hint }}"
+
 # The dependencies' licences and known vulnerabilities.
 dependencies: licences audit
 
