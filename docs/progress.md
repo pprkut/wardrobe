@@ -10,15 +10,16 @@ the work. A new session starts here.
 
 ## State
 
-Milestones 0 to 9 are done: the scaffold with its checks, wardrobes and
+Milestones 0 to 10 are done: the scaffold with its checks, wardrobes and
 grants with the access service and the harness of the wall tests, the
 user-defined lists with the seed, items with their conditions and
 photos, combos, wear and care events with what is counted from them,
 the change feed with export and import, the web UI for items, the
 lists, outfits and the mask of a photo, and the prettifier with its
-fake, one real provider that was not tried with a key, and its views.
+fake, one real provider that was not tried with a key, and its views,
+and the calendar, packing lists and statistics.
 
-Next: milestone 10, `m10-calendar-stats`.
+Next: milestone 11, `m11-sharing-release`.
 
 ## Needs the maintainer
 
@@ -55,6 +56,16 @@ Things only the maintainer can do or give. Work goes on without them.
   the fake. Mind that `just check` and `just web-smoke` use the same
   installed server and leave its prettifier switched off, without a
   key: enter the key again after them.
+- A look at the calendar, a packing list and the statistics
+  (`just serve`, or the pictures `just web-smoke` leaves in
+  `build/screenshots/calendar-*.png`, `packing-list.png` and
+  `statistics.png`). To look for: whether a month as a table and a week
+  as a list are what is wanted, and whether the statistics as plain
+  tables are enough or should become charts (decision 0011 added no
+  charting library).
+- A decision on packing lists across wardrobes: a list holds items and
+  combos of its own wardrobe only (decision 0011). If a list should
+  hold things of several wardrobes, it needs the rules of combos.
 
 ## Milestones
 
@@ -801,3 +812,75 @@ Open:
   attempt fails after three tries, is not tested: the tests can't move
   the server's clock.
 
+### 10. Calendar, packing lists, statistics — `m10-calendar-stats`
+
+Built:
+
+- Packing lists: `/packing-lists` (migration `Version000800`,
+  `PackingService`, `PackingMembers`), with members that are items and
+  combos of the list's wardrobe and a `packed` mark each. In the change
+  feed (`packing_list`), the export and the import (`packing_lists`).
+  An item that is deleted or moved and a combo that is deleted leave
+  the lists.
+- Statistics: `GET /statistics` (`StatisticsService`) for the wardrobes
+  a user sees or one of them, and a period: totals, most and least
+  worn, not worn for a number of days, cost per wear, wears by category
+  and by layer, care by kind.
+- The web UI: the calendar by month (a table of weeks) and by week (a
+  list of days) with what was worn and what is planned, a way to log or
+  plan for each day, "worn" on what is planned; a form for a wear event
+  (day, time, status, an outfit whose items can be taken over, items
+  with their layers, occasion, rating, note; delete); the packing lists
+  and a list (tick, add an item or an outfit, take off, name, days,
+  note, delete); the statistics as tables.
+- `just web-smoke` plans a day with an outfit, marks it as worn in the
+  week view, opens it, makes and packs a list, and opens the statistics.
+
+Decided: [decision 0011](decisions/0011-calendar-packing-statistics.md).
+The calendar needed nothing new in the API: wear events had `planned`,
+`from` and `to` since milestone 5.
+
+Left out, and why:
+
+- Charts: tables with a bar for a share say the same, and need no
+  dependency.
+- A calendar by day, and dragging an event to another day: the form
+  changes the day.
+- Statistics by who logged a wear.
+- Care events in the calendar: the item page has them.
+- Translations of the new texts: with all others, in milestone 11.
+
+Measured:
+
+- 174 API tests (166 before) in 6 min 10 s: five of `PackingTest`,
+  three of `StatisticsTest`. The feed's random test now also writes and
+  deletes packing lists, and the transfer test carries one through
+  export and import.
+- The wall: `/packing-lists` and two forms of `/statistics` are in the
+  survey, packing lists in `Wall::ENTITIES` and `BY_ID`, and the world
+  has a list with an item and a combo. An outsider can't put an item or
+  a combo of the owner on a list of their own, and is answered as for an
+  id nobody used. With the statistics reading every item on purpose
+  (not only those the access check gives), 12 of the 13 tests of
+  `WallTest` and `StatisticsTest` fail.
+- `/statistics` on the test server, for a wardrobe of 300 items and
+  1000 wear events of three items: 62 ms (42 kB); one month of it
+  57 ms; with `limit=100` 135 ms (334 kB). `/items?limit=100` takes
+  71 ms there.
+- 92 tests of the web UI (81 before).
+- `just web-smoke` with the calendar, a packing list and the statistics
+  in it, without an error of the page or the API.
+
+A month of the calendar, a packing list and the statistics after the
+walk of `just web-smoke`:
+
+| | | |
+|---|---|---|
+| ![December with one outfit worn and one planned](pictures/calendar-month.png) | ![A list with an item packed and an outfit to pack](pictures/packing-list.png) | ![The statistics: totals and the most worn items](pictures/statistics.png) |
+
+Open:
+
+- Two people who tick the same list at the same moment: the second
+  gets "someone else changed this" and has to reload (decision 0011).
+- The calendar shows a week beginning on the day Nextcloud says for
+  the user's locale; that was only tried with the default (Sunday).

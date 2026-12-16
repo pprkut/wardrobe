@@ -23,3 +23,4 @@ one it replaces.
 | [0008](0008-web-ui.md) | The web UI: addresses after the `#`, plain form controls, one store, the API behind a transport with a fake, changes in bulk, photos in image elements |
 | [0009](0009-outfit-picture.md) | The picture of an outfit: the arrangement as a function with examples, blocks, what is moved is in front, each move stored at once; the mask as strokes; "wear this"; a new address is a new view |
 | [0010](0010-prettifier.md) | The prettifier: the provider interface, Gemini's `generateContent` as the first provider and what is not confirmed about it, the fake behind a switch, attempts as their own resource, who may ask, what the limit counts, work after the answer and a job, the key |
+| [0011](0011-calendar-packing-statistics.md) | The calendar as a view of the wear events; packing lists that hold things of their own wardrobe; statistics counted from the items a user sees, what a period means for each number, and `today` |
