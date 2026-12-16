@@ -453,24 +453,134 @@ async function calendar(page, shot) {
 }
 
 /**
+ * Sharing, as two users: the first shares their wardrobe and exports it;
+ * the second, whose language is German, sees it marked, leaves it out,
+ * merges it, and reads the export into their own wardrobe.
+ *
+ * @param {import('playwright').Browser} browser the browser
+ * @param {import('playwright').Page} page the first user's page, logged in, with items
+ * @param {(name: string) => Promise<unknown>} shot takes a screenshot of the first user's page
+ * @param {(page: import('playwright').Page) => void} watch collects the problems of a page
+ */
+async function sharing(browser, page, shot, watch) {
+	const friend = process.env.WARDROBE_SMOKE_FRIEND
+	await page.goto(`${base}/index.php/apps/wardrobe/#/sharing`)
+	await page.waitForSelector('#wdr-share-id')
+	// Nextcloud's own search finds the other user by a part of the name.
+	await page.fill('#wdr-share-id', friend.slice(0, -2))
+	await page.waitForSelector(`#wdr-share-found option[value="${friend}"]`, { state: 'attached' })
+	await page.fill('#wdr-share-id', friend)
+	await page.selectOption('#wdr-share-permission', 'view')
+	await page.click('form button[type="submit"]')
+	await page.waitForSelector(`select[aria-label="What ${friend} may do"]`)
+	await shot('sharing')
+
+	await page.goto(`${base}/index.php/apps/wardrobe/#/settings`)
+	await page.waitForSelector('#wdr-settings-folder')
+	const [download] = await Promise.all([
+		page.waitForEvent('download'),
+		page.click('text=Export my wardrobe'),
+	])
+	const archive = await download.path()
+	await page.waitForFunction(() => document.querySelector('[role="status"]')?.textContent.includes('downloads'))
+	await shot('settings')
+
+	const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+	const other = await context.newPage()
+	watch(other)
+	const picture = (name) => other.screenshot({ path: `${out}/${name}.png`, fullPage: true })
+	try {
+		await other.goto(`${base}/index.php/login`)
+		await other.fill('input[name="user"]', friend)
+		await other.fill('input[name="password"]', process.env.WARDROBE_SMOKE_FRIEND_PASS)
+		await other.click('button[type="submit"]')
+		await other.waitForLoadState('networkidle')
+		await other.goto(`${base}/index.php/apps/wardrobe/`)
+
+		// In German, with the first user's things marked.
+		await other.waitForSelector('.wdr-grid .wdr-shared')
+		const heading = (await other.textContent('h2')).trim()
+		const mark = (await other.textContent('.wdr-grid .wdr-shared')).trim()
+		if (heading !== 'Teile' || !mark.startsWith('Geteilt von ')) {
+			throw new Error(`The second user's page is not in German: "${heading}", "${mark}".`)
+		}
+		await picture('shared-items-de')
+		for (const [path, selector] of [['outfits', '.wdr-grid'], ['calendar', 'table.wdr-calendar'], ['packing-lists', '.wdr-packing'], ['statistics', 'table.wdr-totals']]) {
+			await other.goto(`${base}/index.php/apps/wardrobe/#/${path}`)
+			await other.waitForSelector(`${selector} .wdr-shared, ${selector} ~ * .wdr-shared`)
+		}
+
+		// Left out of the lists.
+		await other.goto(`${base}/index.php/apps/wardrobe/#/items`)
+		await other.waitForSelector('.wdr-grid .wdr-shared')
+		await other.selectOption('#wdr-scope', 'mine')
+		await other.waitForSelector('.wdr-grid', { state: 'detached' })
+		await other.selectOption('#wdr-scope', 'all')
+		await other.waitForSelector('.wdr-grid .wdr-shared')
+
+		// Merged: among their own, without a mark.
+		await other.goto(`${base}/index.php/apps/wardrobe/#/sharing`)
+		await other.waitForSelector('section:last-of-type input[type="checkbox"]')
+		await picture('sharing-received-de')
+		await other.check('section:last-of-type input[type="checkbox"]')
+		await other.waitForSelector('#wdr-scope', { state: 'detached' })
+		await other.goto(`${base}/index.php/apps/wardrobe/#/items`)
+		await other.waitForSelector('.wdr-grid li')
+		if (await other.$('.wdr-shared') !== null) {
+			throw new Error('A merged wardrobe is still marked.')
+		}
+		await other.goto(`${base}/index.php/apps/wardrobe/#/sharing`)
+		await other.waitForSelector('section:last-of-type input[type="checkbox"]')
+		await other.uncheck('section:last-of-type input[type="checkbox"]')
+		await other.waitForSelector('#wdr-scope')
+
+		// The first user's export, read into the second user's empty wardrobe.
+		await other.goto(`${base}/index.php/apps/wardrobe/#/settings`)
+		await other.waitForSelector('#wdr-settings-file')
+		await other.setInputFiles('#wdr-settings-file', { name: 'wardrobe.zip', mimeType: 'application/zip', buffer: require('node:fs').readFileSync(archive) })
+		await other.click('form:last-of-type button[type="submit"]')
+		await other.waitForSelector('table[aria-labelledby="wdr-settings-result"]', { timeout: 120_000 })
+		await picture('settings-import-de')
+		// Now there is each item twice: their own without a mark, and the shared one.
+		await other.goto(`${base}/index.php/apps/wardrobe/#/items`)
+		await other.waitForSelector('.wdr-grid .wdr-shared')
+		const all = await other.$$eval('.wdr-grid li', (cards) => cards.length)
+		const marked = await other.$$eval('.wdr-grid li .wdr-shared', (marks) => marks.length)
+		if (all !== marked * 2 || marked === 0) {
+			throw new Error(`After the import ${all} items are shown, ${marked} of them marked.`)
+		}
+		await other.selectOption('#wdr-scope', 'mine')
+		await other.waitForFunction((count) => document.querySelectorAll('.wdr-grid li').length === count && document.querySelector('.wdr-shared') === null, marked)
+	} catch (error) {
+		await picture('failed-second-user')
+		throw error
+	} finally {
+		await context.close()
+	}
+}
+
+/**
  * Walks through the app in a browser and takes the screenshots.
  */
 async function main() {
 	const browser = await chromium.launch({ executablePath: process.env.WARDROBE_SMOKE_BROWSER || undefined })
 	const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
 	const problems = []
-	page.on('console', (message) => {
-		// Nextcloud can't draw a favicon without PHP's imagick: not ours.
-		if (message.type() === 'error' && !message.location().url.includes('/apps/theming/favicon')) {
-			problems.push(`console: ${message.text()} ${message.location().url}`)
-		}
-	})
-	page.on('pageerror', (error) => problems.push(`page: ${error.message}`))
-	page.on('response', (response) => {
-		if (response.status() >= 400 && response.url().includes('/apps/wardrobe')) {
-			problems.push(`${response.status()} ${response.url()}`)
-		}
-	})
+	const watch = (watched) => {
+		watched.on('console', (message) => {
+			// Nextcloud can't draw a favicon without PHP's imagick: not ours.
+			if (message.type() === 'error' && !message.location().url.includes('/apps/theming/favicon')) {
+				problems.push(`console: ${message.text()} ${message.location().url}`)
+			}
+		})
+		watched.on('pageerror', (error) => problems.push(`page: ${error.message}`))
+		watched.on('response', (response) => {
+			if (response.status() >= 400 && response.url().includes('/apps/wardrobe')) {
+				problems.push(`${response.status()} ${response.url()}`)
+			}
+		})
+	}
+	watch(page)
 	// The page scrolls within Nextcloud's frame, so a picture of all of it
 	// needs a window that is high enough.
 	const shot = async (name, width = 1280) => {
@@ -560,6 +670,7 @@ async function main() {
 		await outfits(page, shot, loaded)
 		await prettifier(page, shot, loaded)
 		await calendar(page, shot)
+		await sharing(browser, page, shot, watch)
 	} catch (error) {
 		// Where it stopped, to look at.
 		await shot('failed')

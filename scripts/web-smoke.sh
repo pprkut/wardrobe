@@ -22,6 +22,9 @@ NEXTCLOUD_DIR=${NEXTCLOUD_DIR:-"$HOME/nextcloud-server"}
 port=${WARDROBE_SMOKE_PORT:-8767}
 mode=${1:-walk}
 user=wardrobe-smoke
+# A second user, whose language is German: the first one's wardrobe is
+# shared with them.
+friend=wardrobe-smoke-friend
 
 if [ ! -f "$NEXTCLOUD_DIR/config/config.php" ]; then
     echo "web-smoke: no server in $NEXTCLOUD_DIR; run \`just setup\` first" >&2
@@ -45,6 +48,10 @@ OC_PASS=$(head -c 18 /dev/urandom | base64 | tr '/+' 'ab')
 export OC_PASS
 php "$NEXTCLOUD_DIR/occ" user:delete "$user" >/dev/null 2>&1 || true
 php "$NEXTCLOUD_DIR/occ" user:add --password-from-env "$user" >/dev/null
+FRIEND_PASS=$(head -c 18 /dev/urandom | base64 | tr '/+' 'ab')
+php "$NEXTCLOUD_DIR/occ" user:delete "$friend" >/dev/null 2>&1 || true
+OC_PASS=$FRIEND_PASS php "$NEXTCLOUD_DIR/occ" user:add --password-from-env "$friend" >/dev/null
+php "$NEXTCLOUD_DIR/occ" user:setting "$friend" core lang de >/dev/null
 php "$NEXTCLOUD_DIR/occ" app:enable wardrobe >/dev/null
 # An administrator, so that the settings of the prettifier are there to
 # look at.
@@ -63,6 +70,7 @@ cleanup() {
     kill "$server" 2>/dev/null || true
     rm -rf "$log" "$sessions"
     php "$NEXTCLOUD_DIR/occ" user:delete "$user" >/dev/null 2>&1 || true
+    php "$NEXTCLOUD_DIR/occ" user:delete "$friend" >/dev/null 2>&1 || true
     if [ "$mode" = walk ]; then
         # The walk chose the fake: nothing of it is left behind.
         php "$NEXTCLOUD_DIR/occ" config:system:delete wardrobe.prettifier_fake >/dev/null 2>&1 || true
@@ -87,11 +95,13 @@ done
 if [ "$mode" = serve ]; then
     echo "Wardrobe is at http://127.0.0.1:$port/index.php/apps/wardrobe/"
     echo "Log in as $user with the password $OC_PASS"
-    echo "The user is deleted when this is stopped (Ctrl-C)."
+    echo "To look at sharing, and at the app in German: share the wardrobe with"
+    echo "$friend and log in as them (in a private window) with the password $FRIEND_PASS"
+    echo "Both users are deleted when this is stopped (Ctrl-C)."
     wait "$server"
     exit 0
 fi
 
 mkdir -p "$app_dir/build/screenshots"
-NEXTCLOUD_DIR="$NEXTCLOUD_DIR" WARDROBE_SMOKE_URL="http://127.0.0.1:$port" WARDROBE_SMOKE_USER="$user" WARDROBE_SMOKE_OUT="$app_dir/build/screenshots" \
+NEXTCLOUD_DIR="$NEXTCLOUD_DIR" WARDROBE_SMOKE_URL="http://127.0.0.1:$port" WARDROBE_SMOKE_USER="$user" WARDROBE_SMOKE_FRIEND="$friend" WARDROBE_SMOKE_FRIEND_PASS="$FRIEND_PASS" WARDROBE_SMOKE_OUT="$app_dir/build/screenshots" \
     node "$app_dir/scripts/web-smoke.cjs"
