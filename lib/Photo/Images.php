@@ -198,6 +198,14 @@ final class Images {
 	}
 
 	/**
+	 * An image from elsewhere as a PNG of the app's own making: the
+	 * pixels, and no metadata.
+	 */
+	public static function clean(string $data): string {
+		return self::encode(self::load($data), 'image/png');
+	}
+
+	/**
 	 * A smaller rendition of an image, its longer side at most $side.
 	 *
 	 * @return array{data: string, mime: string}
