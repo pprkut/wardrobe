@@ -8,4 +8,6 @@
 extend-exclude = ["LICENSES/", "composer.lock", "package-lock.json", "l10n/", "img/"]
 
 [default]
+# The German texts of appinfo/info.xml: the rest of the file is checked.
+extend-ignore-re = ['(?s)<(name|summary|description) lang="de">.*?</(name|summary|description)>']
 locale = "en"

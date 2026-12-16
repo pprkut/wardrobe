@@ -7,15 +7,50 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 	xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
 	<id>wardrobe</id>
 	<name>Wardrobe</name>
+	<name lang="de">Kleiderschrank</name>
 	<summary>What you own and wear</summary>
-	<description><![CDATA[An inventory of clothes and other personal items, with photos, in categories you define. Outfits are made of layers and reusable combinations, and wearing and care are recorded. A wardrobe can be shared with other users and groups, and everything can be exported.]]></description>
+	<summary lang="de">Was du besitzt und trägst</summary>
+	<description><![CDATA[An inventory of clothes and other personal items, and a record of wearing them.
+
+- **Items** with photos, in categories you define, described by the attributes you define for them
+- **Photos that stay yours:** the original is never changed, a mask cuts the item out and can always be corrected, and every photo is an ordinary file in your Nextcloud
+- **Outfits made of layers and reusable combinations:** put together once what you usually wear together, combine the combinations, and swap a part for a day
+- **A calendar** of what was worn and what is planned, **packing lists**, and **statistics:** most and least worn, cost per wear, what was not worn for a long time
+- **Care and condition:** what was washed or repaired, what is damaged or no longer fits, where things are stored
+- **Sharing** of a wardrobe with other users and groups, to look at or to change; shared things are marked, can be left out, or shown among your own
+- **An export** of everything as one archive, an import, and a documented API for other clients
+
+Optionally, an administrator can connect a service that makes an image in the style of a shop photo from a cut-out. It is the only thing the app ever sends anywhere, it is off by default, and it sends only the cut-out.]]></description>
+	<description lang="de"><![CDATA[Ein Verzeichnis von Kleidung und anderen persönlichen Dingen, und ein Protokoll darüber, was getragen wurde.
+
+- **Teile** mit Fotos, in Kategorien, die du festlegst, beschrieben mit den Merkmalen, die du für sie festlegst
+- **Fotos, die deine bleiben:** Das Original wird nie verändert, eine Maske stellt das Teil frei und kann jederzeit korrigiert werden, und jedes Foto ist eine gewöhnliche Datei in deiner Nextcloud
+- **Outfits aus Lagen und wiederverwendbaren Kombinationen:** Stelle einmal zusammen, was du üblicherweise zusammen trägst, kombiniere die Kombinationen, und tausche für einen Tag ein Teil aus
+- **Ein Kalender** mit dem, was getragen wurde und was geplant ist, **Packlisten** und **Statistik:** am häufigsten und am seltensten getragen, Kosten pro Tragen, was lange nicht getragen wurde
+- **Pflege und Zustand:** was gewaschen oder repariert wurde, was beschädigt ist oder nicht mehr passt, wo die Dinge aufbewahrt werden
+- **Teilen** eines Kleiderschranks mit anderen Personen und Gruppen, zum Ansehen oder zum Ändern; Geteiltes ist markiert, lässt sich ausblenden oder unter den eigenen Dingen zeigen
+- **Ein Export** von allem als ein Archiv, ein Import und eine dokumentierte API für andere Programme
+
+Auf Wunsch kann eine Administratorin oder ein Administrator einen Dienst anbinden, der aus einem freigestellten Bild ein Bild im Stil eines Produktfotos macht. Das ist das Einzige, was die App je irgendwohin schickt, es ist in der Voreinstellung ausgeschaltet, und es wird nur das freigestellte Bild geschickt.]]></description>
 	<version>0.1.0</version>
 	<licence>AGPL-3.0-or-later</licence>
 	<author>Heinz Wiesinger</author>
 	<namespace>Wardrobe</namespace>
+	<documentation>
+		<user>https://github.com/pprkut/wardrobe/blob/master/README.md#for-users</user>
+		<admin>https://github.com/pprkut/wardrobe/blob/master/README.md#for-administrators</admin>
+		<developer>https://github.com/pprkut/wardrobe/blob/master/api/openapi.yaml</developer>
+	</documentation>
 	<category>organization</category>
+	<website>https://github.com/pprkut/wardrobe</website>
 	<bugs>https://github.com/pprkut/wardrobe/issues</bugs>
 	<repository type="git">https://github.com/pprkut/wardrobe.git</repository>
+	<screenshot>https://raw.githubusercontent.com/pprkut/wardrobe/master/docs/pictures/items-grid.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/pprkut/wardrobe/master/docs/pictures/item.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/pprkut/wardrobe/master/docs/pictures/outfit-rainy-day.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/pprkut/wardrobe/master/docs/pictures/calendar-month.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/pprkut/wardrobe/master/docs/pictures/statistics.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/pprkut/wardrobe/master/docs/pictures/sharing.png</screenshot>
 	<dependencies>
 		<php min-version="8.3"/>
 		<lib>gd</lib>

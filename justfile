@@ -23,7 +23,7 @@ check-light: static php-unit web-unit
 
 # Before a milestone is done: everything CI runs. A missing tool fails.
 check:
-    WARDROBE_STRICT=1 just static php-unit web-unit web-build dependencies api-test
+    WARDROBE_STRICT=1 just static php-unit web-unit release dependencies api-test
 
 # What needs neither a build nor a server.
 static: reuse typos editorconfig shellcheck zizmor php-format php-lint php-analyse contract web-lint web-types l10n
@@ -104,6 +104,16 @@ serve: web-build
 prettifier-trial picture hint="":
     mkdir -p build
     php scripts/prettifier-trial.php "{{ picture }}" build/prettifier-trial.png "{{ hint }}"
+
+# What the app store reads: info.xml against the store's schema (which the
+# server of `just setup` ships), the version, the changelog, the screenshots.
+appinfo:
+    php scripts/check-appinfo.php
+
+# The package of a release, checked: build/release/wardrobe-<version>.tar.gz.
+# Signing and uploading it are the maintainer's (README.md, "Releasing").
+release: web-build
+    scripts/release.sh
 
 # The dependencies' licences and known vulnerabilities.
 dependencies: licences audit

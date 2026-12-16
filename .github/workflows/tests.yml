@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: CC0-1.0
 
 # The code's tests, on every push: the unit tests of PHP and the frontend,
-# the frontend build, and the API tests against a Nextcloud server, for
+# the frontend build and the package of a release, and the API tests against a Nextcloud server, for
 # the supported versions on SQLite and for the newest on PostgreSQL.
 
 name: Tests
@@ -91,5 +91,5 @@ jobs:
       - run: just setup
       - run: just php-unit
       - run: just web-unit
-      - run: just web-build
+      - run: just release
       - run: just api-test
