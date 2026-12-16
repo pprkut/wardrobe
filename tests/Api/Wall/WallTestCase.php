@@ -11,6 +11,7 @@ namespace OCA\Wardrobe\Tests\Api\Wall;
 
 use OCA\Wardrobe\Tests\Support\ApiTestCase;
 use OCA\Wardrobe\Tests\Support\Pictures;
+use OCA\Wardrobe\Tests\Support\Prettifier;
 use OCA\Wardrobe\Tests\Support\Wall;
 
 /**
@@ -54,6 +55,9 @@ abstract class WallTestCase extends ApiTestCase {
 	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
+		// Set up before the survey: what an administrator does is seen
+		// by everyone, and is not behind the wall.
+		Prettifier::setUp();
 		self::addToGroup(self::EDITOR, self::GROUP);
 		$this->wardrobe = self::wardrobeId(self::OWNER);
 		foreach (self::OUTSIDERS as $outsider) {
@@ -105,6 +109,12 @@ abstract class WallTestCase extends ApiTestCase {
 			}
 		}
 		return array_values(array_filter($all, static fn (int $i): bool => $i % self::PARTS === $part, ARRAY_FILTER_USE_KEY));
+	}
+
+	#[\Override]
+	protected function tearDown(): void {
+		Prettifier::switchOff();
+		parent::tearDown();
 	}
 
 	/**
@@ -161,6 +171,14 @@ abstract class WallTestCase extends ApiTestCase {
 		$this->things['care_event'] = [
 			self::make('/care-events', ['items' => [$item], 'kind' => $this->things['care_kind'][0], 'date' => '2026-10-02', 'note' => 'By hand.']),
 		];
+		// The prettifier: an attempt that was accepted, and one that waits.
+		$accepted = self::uuid();
+		$waiting = self::uuid();
+		self::assertSame(201, self::as(self::OWNER)->put("/pretty-attempts/$accepted", ['photo' => $masked, 'hint' => 'Keep the lining.'])->status);
+		Prettifier::work();
+		self::assertSame(200, self::as(self::OWNER)->post("/pretty-attempts/$accepted/accept", null)->status);
+		self::assertSame(201, self::as(self::EDITOR)->put("/pretty-attempts/$waiting", ['photo' => $masked])->status);
+		$this->things['pretty_attempt'] = [$accepted, $waiting];
 		// Thumbnails that are made and kept are no way around the wall.
 		self::assertSame(200, self::as(self::OWNER)->get("/photos/$masked/displayed", ['size' => 128])->status);
 	}

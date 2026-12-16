@@ -332,7 +332,7 @@ class ItemService extends EntityService {
 			'attributes' => $attributes === [] ? new \stdClass() : $attributes,
 			'orphaned' => $orphaned === [] ? new \stdClass() : $orphaned,
 			'open_conditions' => $index['conditions'][(int)$row['id']] ?? 0,
-			'photo' => $photo === null ? null : ['id' => (string)$photo['uuid'], 'version' => (int)$photo['version']],
+			'photo' => $photo === null ? null : ['id' => (string)$photo['uuid'], 'version' => (int)$photo['version'], 'has_mask' => $photo['mask_file'] !== null],
 		] + $this->derived($row);
 	}
 
@@ -675,8 +675,11 @@ class ItemService extends EntityService {
 		}
 		$this->db->delete(Tables::CONDITIONS, ['item_id' => $id]);
 		foreach ($this->db->select(Tables::PHOTOS, ['item_id' => $id]) as $photo) {
-			$this->files->delete($wardrobe->owner, [$photo['original_file'], $photo['mask_file'], $photo['cutout_file']]);
+			$this->files->delete($wardrobe->owner, [$photo['original_file'], $photo['mask_file'], $photo['cutout_file'], $photo['pretty_file']]);
 			$this->files->forgetThumbnails((int)$photo['id']);
+			// The attempts of the prettifier go with their photo; their
+			// rows stay for the month's count, and the job takes the images.
+			$this->db->update(Tables::PRETTY, ['deleted_at' => $this->time->nowMs()], ['photo_id' => (int)$photo['id'], 'deleted_at' => null]);
 			$this->changes->deleted($wardrobe->id, 'photo', (string)$photo['uuid']);
 		}
 		$this->db->delete(Tables::PHOTOS, ['item_id' => $id]);

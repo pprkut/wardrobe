@@ -34,7 +34,17 @@ log=$(mktemp)
 PHP_CLI_SERVER_WORKERS=4 php -d opcache.enable=1 -d memory_limit=512M \
     -S "127.0.0.1:$port" -t "$NEXTCLOUD_DIR" >"$log" 2>&1 &
 server=$!
-trap 'kill "$server" 2>/dev/null || true; rm -f "$log"' EXIT INT TERM
+# The tests start from a prettifier that nobody set up, set it up with
+# the fake provider, and leave it switched off. So a
+# key that was entered into this server for a trial is gone afterwards.
+forget_prettifier() {
+    php "$NEXTCLOUD_DIR/occ" config:system:delete wardrobe.prettifier_fake >/dev/null 2>&1 || true
+    for key in prettifier_provider prettifier_model prettifier_monthly_limit prettifier_key; do
+        php "$NEXTCLOUD_DIR/occ" config:app:delete wardrobe "$key" >/dev/null 2>&1 || true
+    done
+}
+forget_prettifier
+trap 'kill "$server" 2>/dev/null || true; rm -f "$log"; forget_prettifier' EXIT INT TERM
 
 tries=0
 until curl --silent --noproxy '*' --output /dev/null "$WARDROBE_TEST_URL/status.php"; do

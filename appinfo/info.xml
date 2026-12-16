@@ -25,6 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 	</dependencies>
 	<background-jobs>
 		<job>OCA\Wardrobe\BackgroundJob\PruneChanges</job>
+		<job>OCA\Wardrobe\BackgroundJob\WorkPrettyAttempts</job>
 	</background-jobs>
 	<navigations>
 		<navigation>

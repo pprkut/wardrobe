@@ -61,6 +61,8 @@ final class Wall {
 		'/wear-events',
 		'/wear-events?status=planned&sort=date',
 		'/care-events',
+		'/prettifier',
+		'/capabilities',
 	];
 
 	/**
@@ -131,6 +133,14 @@ final class Wall {
 			['GET', '/photos/{id}/cutout?size=256&wardrobe={wardrobe}'], ['GET', '/photos/{id}/displayed?size=128&v=1'],
 			['UPLOAD', '/photos/{id}/original'], ['UPLOAD', '/photos/{id}/mask'], ['UPLOAD', '/photos/{id}/mask?wardrobe={wardrobe}'],
 			['DELETE', '/photos/{id}/mask'],
+			['GET', '/photos/{id}/pretty'], ['GET', '/photos/{id}/pretty?size=128&wardrobe={wardrobe}'],
+			['DELETE', '/photos/{id}/pretty'], ['DELETE', '/photos/{id}/pretty/stale'],
+			['GET', '/pretty-attempts?photo={id}'], ['GET', '/pretty-attempts?photo={id}&wardrobe={wardrobe}'],
+		],
+		'pretty_attempt' => [
+			['GET', '/pretty-attempts/{id}'], ['DELETE', '/pretty-attempts/{id}'],
+			['GET', '/pretty-attempts/{id}/image'], ['GET', '/pretty-attempts/{id}/image?size=128'],
+			['POST', '/pretty-attempts/{id}/accept'],
 		],
 	];
 

@@ -78,6 +78,18 @@ class PhotoController extends EntityController {
 		return $this->entity($this->service->deleteMask($this->access->viewer(), $id, $this->request->getParam('wardrobe')));
 	}
 
+	#[NoAdminRequired]
+	#[FrontpageRoute(verb: 'DELETE', url: '/api/v1/photos/{id}/pretty')]
+	public function deletePretty(string $id): Response {
+		return $this->entity($this->service->removePretty($this->access->viewer(), $id, $this->request->getParam('wardrobe')));
+	}
+
+	#[NoAdminRequired]
+	#[FrontpageRoute(verb: 'DELETE', url: '/api/v1/photos/{id}/pretty/stale')]
+	public function keepPretty(string $id): Response {
+		return $this->entity($this->service->keepPretty($this->access->viewer(), $id, $this->request->getParam('wardrobe')));
+	}
+
 	/**
 	 * A file of a photo, or with `size` a thumbnail of it.
 	 *
@@ -87,7 +99,7 @@ class PhotoController extends EntityController {
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	#[FrontpageRoute(verb: 'GET', url: '/api/v1/photos/{id}/{file}', requirements: ['file' => 'original|mask|cutout|displayed'])]
+	#[FrontpageRoute(verb: 'GET', url: '/api/v1/photos/{id}/{file}', requirements: ['file' => 'original|mask|cutout|pretty|displayed'])]
 	public function file(string $id, string $file): Response {
 		$image = $this->service->file($this->access->viewer(), $id, $this->request->getParam('wardrobe'), $file, $this->request->getParam('size'));
 		$etag = '"' . $image['etag'] . '"';

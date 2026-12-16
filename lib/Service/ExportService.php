@@ -36,7 +36,7 @@ class ExportService {
 	private const LEFT_OUT = [
 		'wardrobe', 'etag', 'updated_at',
 		'wear_count', 'last_worn', 'wears_since_care', 'care_due', 'cost_per_wear', 'open_conditions', 'photo',
-		'has_original', 'has_mask', 'missing', 'displayed', 'version', 'width', 'height',
+		'has_original', 'has_mask', 'has_pretty', 'missing', 'displayed', 'version', 'width', 'height',
 		'unavailable_items', 'partial', 'logged_by',
 	];
 
@@ -131,14 +131,16 @@ class ExportService {
 
 	/**
 	 * The record of a photo with the names of its files in the archive.
-	 * The cut-out is not exported: it is made again from the mask.
+	 * The cut-out is not exported: it is made again from the mask. The
+	 * attempts of the prettifier are not exported either, only the image
+	 * that was accepted.
 	 *
 	 * @param array<string, mixed> $row
 	 * @param array<string, mixed> $entity
 	 * @return array<string, mixed>
 	 */
 	private function photo(\ZipArchive $zip, string $owner, array $row, array $entity): array {
-		$files = ['original' => null, 'mask' => null];
+		$files = ['original' => null, 'mask' => null, 'pretty' => null];
 		$original = $row['original_file'] === null ? null : $this->files->mustRead($owner, $row['original_file']);
 		if ($original !== null) {
 			$extension = match ((string)$row['mime']) {
@@ -155,6 +157,12 @@ class ExportService {
 				$files['mask'] = 'photos/' . $row['uuid'] . '.mask.png';
 				$zip->addFromString($files['mask'], $mask);
 				$zip->setCompressionName($files['mask'], \ZipArchive::CM_STORE);
+			}
+			$pretty = $row['pretty_file'] === null ? null : $this->files->mustRead($owner, $row['pretty_file']);
+			if ($pretty !== null) {
+				$files['pretty'] = 'photos/' . $row['uuid'] . '.pretty.png';
+				$zip->addFromString($files['pretty'], $pretty);
+				$zip->setCompressionName($files['pretty'], \ZipArchive::CM_STORE);
 			}
 		}
 		return $entity + ['files' => $files];

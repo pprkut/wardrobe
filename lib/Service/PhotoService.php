@@ -32,7 +32,7 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 class PhotoService extends EntityService {
 	public const ROLES = ['main', 'label', 'detail', 'damage', 'worn'];
 	/** The files of a photo that can be asked for. */
-	public const FILES = ['original', 'mask', 'cutout', 'displayed'];
+	public const FILES = ['original', 'mask', 'cutout', 'pretty', 'displayed'];
 
 	/** Whether photos are shown with a look at their files. */
 	private bool $live = false;
@@ -125,6 +125,7 @@ class PhotoService extends EntityService {
 		$hasOriginal = $row['original_file'] !== null;
 		$missing = (bool)$row['missing'];
 		$hasMask = $hasOriginal && !$missing && $row['mask_file'] !== null;
+		$hasPretty = $hasOriginal && !$missing && $row['pretty_file'] !== null;
 		return [
 			'item' => $this->refs->uuid(Tables::ITEMS, $wardrobe->id, $row['item_id']),
 			'condition' => $this->refs->uuid(Tables::CONDITIONS, $wardrobe->id, $row['condition_id']),
@@ -134,9 +135,12 @@ class PhotoService extends EntityService {
 			'height' => $row['height'] === null ? null : (int)$row['height'],
 			'has_original' => $hasOriginal,
 			'has_mask' => $hasMask,
+			'has_pretty' => $hasPretty,
+			'pretty_stale' => $hasPretty && (bool)$row['pretty_stale'],
 			'missing' => $missing,
 			'displayed' => match (true) {
 				!$hasOriginal, $missing => null,
+				$hasPretty => 'pretty',
 				$hasMask => 'cutout',
 				default => 'original',
 			},
@@ -164,8 +168,23 @@ class PhotoService extends EntityService {
 		if (!$missing && $row['mask_file'] !== null && !$this->files->exists($wardrobe->owner, $row['mask_file'])) {
 			$changed['mask_file'] = null;
 			$changed['cutout_file'] = null;
+			$changed += $this->newCutout($row);
+		}
+		if (!$missing && $row['pretty_file'] !== null && !$this->files->exists($wardrobe->owner, $row['pretty_file'])) {
+			$changed = ['pretty_file' => null, 'pretty_attempt' => null, 'pretty_stale' => false] + $changed;
 		}
 		return $changed === [] ? $row : $this->change($row, $changed);
+	}
+
+	/**
+	 * What changes with the cut-out: attempts of the prettifier made
+	 * before are of another cut-out, and so is an accepted pretty image.
+	 *
+	 * @param array<string, mixed> $row
+	 * @return array<string, scalar|null>
+	 */
+	private function newCutout(array $row): array {
+		return ['cutout_rev' => (int)$row['cutout_rev'] + 1] + ($row['pretty_file'] !== null ? ['pretty_stale' => true] : []);
 	}
 
 	/**
@@ -225,8 +244,11 @@ class PhotoService extends EntityService {
 
 	#[\Override]
 	protected function afterDelete(array $row, WardrobeAccess $wardrobe): void {
-		$this->files->delete($wardrobe->owner, [$row['original_file'], $row['mask_file'], $row['cutout_file']]);
+		$this->files->delete($wardrobe->owner, [$row['original_file'], $row['mask_file'], $row['cutout_file'], $row['pretty_file']]);
 		$this->files->forgetThumbnails((int)$row['id']);
+		// The attempts of the prettifier go with their photo; their rows
+		// stay for the month's count, and the job takes the images.
+		$this->db->update(Tables::PRETTY, ['deleted_at' => $this->time->nowMs()], ['photo_id' => (int)$row['id'], 'deleted_at' => null]);
 		$this->touchItem($row);
 	}
 
@@ -271,7 +293,7 @@ class PhotoService extends EntityService {
 			'mask_file' => null,
 			'cutout_file' => null,
 			'missing' => false,
-		]);
+		] + $this->newCutout($row));
 		return $this->present($row, $wardrobe);
 	}
 
@@ -293,7 +315,7 @@ class PhotoService extends EntityService {
 			'mask_file' => $this->files->write($wardrobe->owner, (string)$item['uuid'], $uuid . '.mask.png', $mask),
 			'cutout_file' => $this->files->write($wardrobe->owner, (string)$item['uuid'], $uuid . '.cutout.png', $cutout),
 			'missing' => false,
-		]);
+		] + $this->newCutout($row));
 		return $this->present($row, $wardrobe);
 	}
 
@@ -306,7 +328,57 @@ class PhotoService extends EntityService {
 		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid);
 		if ($row['mask_file'] !== null) {
 			$this->files->delete($wardrobe->owner, [$row['mask_file'], $row['cutout_file']]);
-			$row = $this->change($row, ['mask_file' => null, 'cutout_file' => null]);
+			$row = $this->change($row, ['mask_file' => null, 'cutout_file' => null] + $this->newCutout($row));
+		}
+		return $this->present($row, $wardrobe);
+	}
+
+	/**
+	 * Makes an image the pretty image of a photo (docs/spec.md §7).
+	 *
+	 * @param string $image a PNG without metadata
+	 * @param ?string $attempt the id of the attempt it came from
+	 * @param bool $stale whether it was made from another cut-out than the photo has now
+	 * @return array<string, mixed> the photo
+	 */
+	public function setPretty(Viewer $viewer, string $uuid, mixed $wardrobeUuid, string $image, ?string $attempt, bool $stale): array {
+		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid);
+		if ($row['original_file'] === null) {
+			throw new ApiException(Http::STATUS_CONFLICT, 'no_original', 'The photo has no original.');
+		}
+		$item = $this->items->row((int)$row['item_id']) ?? throw ApiException::notFound();
+		$row = $this->change($row, [
+			'pretty_file' => $this->files->write($wardrobe->owner, (string)$item['uuid'], $uuid . '.pretty.png', $image),
+			'pretty_attempt' => $attempt,
+			'pretty_stale' => $stale,
+		]);
+		return $this->present($row, $wardrobe);
+	}
+
+	/**
+	 * Takes the pretty image away: the photo is shown with its cut-out
+	 * or its original again.
+	 *
+	 * @return array<string, mixed> the photo
+	 */
+	public function removePretty(Viewer $viewer, string $uuid, mixed $wardrobeUuid): array {
+		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid);
+		if ($row['pretty_file'] !== null) {
+			$this->files->delete($wardrobe->owner, [$row['pretty_file']]);
+			$row = $this->change($row, ['pretty_file' => null, 'pretty_attempt' => null, 'pretty_stale' => false]);
+		}
+		return $this->present($row, $wardrobe);
+	}
+
+	/**
+	 * Dismisses the mark that the pretty image is older than the cut-out.
+	 *
+	 * @return array<string, mixed> the photo
+	 */
+	public function keepPretty(Viewer $viewer, string $uuid, mixed $wardrobeUuid): array {
+		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid);
+		if ($row['pretty_file'] !== null && (bool)$row['pretty_stale']) {
+			$row = $this->change($row, ['pretty_stale' => false]);
 		}
 		return $this->present($row, $wardrobe);
 	}
@@ -329,9 +401,14 @@ class PhotoService extends EntityService {
 		}
 		$row = $this->look($row, $wardrobe);
 		if ($which === 'displayed') {
-			$which = $row['mask_file'] !== null ? 'cutout' : 'original';
+			$which = match (true) {
+				$row['pretty_file'] !== null => 'pretty',
+				$row['mask_file'] !== null => 'cutout',
+				default => 'original',
+			};
 		}
-		if ($row['original_file'] === null || (bool)$row['missing'] || ($which !== 'original' && $row['mask_file'] === null)) {
+		$needed = $which === 'pretty' ? 'pretty_file' : ($which === 'original' ? 'original_file' : 'mask_file');
+		if ($row['original_file'] === null || (bool)$row['missing'] || $row[$needed] === null) {
 			throw ApiException::notFound();
 		}
 		$etag = $which . '-' . (int)$row['version'] . '-' . (string)$row['etag'];
@@ -374,9 +451,12 @@ class PhotoService extends EntityService {
 	}
 
 	/**
+	 * A photo for someone who wants to change it: found through the
+	 * access check, and refused to who may only look.
+	 *
 	 * @return array{0: array<string, mixed>, 1: WardrobeAccess}
 	 */
-	private function forWriting(Viewer $viewer, string $uuid, mixed $wardrobeUuid): array {
+	public function forWriting(Viewer $viewer, string $uuid, mixed $wardrobeUuid): array {
 		[$row, $wardrobe] = $this->find($viewer, $uuid, $wardrobeUuid) ?? throw ApiException::notFound();
 		AccessService::need($wardrobe, Permission::Edit);
 		return [$row, $wardrobe];

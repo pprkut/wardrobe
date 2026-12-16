@@ -21,10 +21,12 @@ A ZIP archive with:
 | `wardrobe.json` | Everything but the images, as UTF-8 JSON |
 | `photos/<id>.jpg`, `.png` or `.webp` | The original of a photo, as it was uploaded (without metadata, as the server stores it) |
 | `photos/<id>.mask.png` | The mask of a photo, if it has one: a greyscale PNG of the original's size, white where the item is |
+| `photos/<id>.pretty.png` | The accepted pretty image of a photo, if it has one |
 
-`<id>` is the id of the photo in `wardrobe.json`. Cut-outs and the other
-derived images are not in the archive: they are made again from the
-original and the mask.
+`<id>` is the id of the photo in `wardrobe.json`. Cut-outs and
+thumbnails are not in the archive: they are made again from the
+original and the mask. The attempts of the prettifier are not in it
+either, only the image that was accepted, which can't be made again.
 
 ## `wardrobe.json`
 
@@ -60,15 +62,18 @@ Each entry of a list is the entity as the API gives it
 - **Left out:** `wardrobe` (the archive is of one wardrobe), `etag`,
   `updated_at`, and everything that is derived: an item's `wear_count`,
   `last_worn`, `wears_since_care`, `care_due`, `cost_per_wear`,
-  `open_conditions` and `photo`; a photo's `has_original`, `has_mask`,
+  `open_conditions` and `photo`; a photo's `has_original`, `has_mask`, `has_pretty`,
   `missing`, `displayed`, `version`, `width` and `height`; a combo's
   `unavailable_items`; a wear event's `partial`; and `logged_by` of wear
   and care events.
 - **Added to an item:** `states`, its history of states in the order
   they were recorded, each with `state`, `state_note`, `retired_reason`,
   `since` (a date) and `recorded_at`. The last one is the item's state.
-- **Added to a photo:** `files`, with `original` and `mask`: the names
-  of the entries in the archive, or `null`.
+- **Added to a photo:** `files`, with `original`, `mask` and `pretty`:
+  the names of the entries in the archive, or `null`. (`pretty` since
+  the prettifier exists; an archive without it has no pretty images.)
+  `pretty_stale` is kept, so the mark that the pretty image is older
+  than the mask survives.
 - **Added to a wear event:** `worn_at`, when it was marked as worn, or
   `null`. Whether a wear counts since a care of the same day depends on
   it.

@@ -81,7 +81,7 @@ class WardrobeProvisioner {
 		$id = (int)$row['id'];
 		// The files the app wrote for the photos go with the wardrobe.
 		foreach ($this->db->select(Tables::PHOTOS, ['wardrobe_id' => $id]) as $photo) {
-			$this->files->delete($userId, [$photo['original_file'], $photo['mask_file'], $photo['cutout_file']]);
+			$this->files->delete($userId, [$photo['original_file'], $photo['mask_file'], $photo['cutout_file'], $photo['pretty_file']]);
 			$this->files->forgetThumbnails((int)$photo['id']);
 		}
 		$this->db->transaction(function () use ($id): void {

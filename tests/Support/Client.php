@@ -34,8 +34,12 @@ final class Client {
 	}
 
 	/**
+	 * A request each time it is called: the same call can answer
+	 * differently.
+	 *
 	 * @param array<string, mixed> $query
 	 * @param array<string, string> $headers
+	 * @phpstan-impure
 	 */
 	public function get(string $path, array $query = [], array $headers = []): Response {
 		return $this->request('GET', $path, $query, null, $headers);
@@ -50,10 +54,10 @@ final class Client {
 	}
 
 	/**
-	 * @param array<string, mixed>|\stdClass $body
+	 * @param array<string, mixed>|\stdClass|null $body null for a request without a body
 	 * @param array<string, string> $headers
 	 */
-	public function post(string $path, array|\stdClass $body = [], array $headers = []): Response {
+	public function post(string $path, array|\stdClass|null $body = [], array $headers = []): Response {
 		return $this->request('POST', $path, [], $body, $headers);
 	}
 

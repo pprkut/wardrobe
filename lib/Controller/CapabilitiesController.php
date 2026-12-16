@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Wardrobe\Controller;
 
+use OCA\Wardrobe\Access\AccessService;
 use OCA\Wardrobe\Http\ApiResponse;
 use OCA\Wardrobe\Service\CapabilitiesService;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
@@ -20,6 +21,7 @@ class CapabilitiesController extends ApiController {
 	public function __construct(
 		IRequest $request,
 		private readonly CapabilitiesService $capabilities,
+		private readonly AccessService $access,
 	) {
 		parent::__construct($request);
 	}
@@ -27,6 +29,6 @@ class CapabilitiesController extends ApiController {
 	#[NoAdminRequired]
 	#[FrontpageRoute(verb: 'GET', url: '/api/v1/capabilities')]
 	public function get(): Response {
-		return ApiResponse::json($this->capabilities->get());
+		return ApiResponse::json($this->capabilities->get($this->access->viewer()));
 	}
 }

@@ -37,10 +37,11 @@ final class WallTest extends WallTestCase {
 			self::assertCount(2, self::all($client, '/conditions', ['wardrobe' => $this->wardrobe]));
 			self::assertCount(3, self::all($client, '/photos', ['wardrobe' => $this->wardrobe]));
 			self::assertCount(1, self::all($client, '/items/' . $this->things['item'][1] . '/states'));
-			foreach (['original', 'mask', 'cutout', 'displayed'] as $file) {
+			foreach (['original', 'mask', 'cutout', 'pretty', 'displayed'] as $file) {
 				self::assertSame(200, $client->get('/photos/' . $this->things['photo'][0] . "/$file")->status, "$insider $file");
 				self::assertSame(200, $client->get('/photos/' . $this->things['photo'][0] . "/$file", ['size' => 128])->status, "$insider $file");
 			}
+			self::assertTrue($client->get('/photos/' . $this->things['photo'][0])->json()['has_pretty'], $insider);
 			self::assertSame('Northwind', $client->get('/suggestions', ['field' => 'brand'])->json()['items'][0]['value']);
 			self::assertCount(2, self::all($client, '/combos', ['wardrobe' => $this->wardrobe]), $insider);
 			self::assertCount(2, $client->get('/combos/' . $this->things['combo'][1] . '/items')->json()['items']);
@@ -76,7 +77,27 @@ final class WallTest extends WallTestCase {
 		foreach ($this->thingsOfPart($part) as [$kind, $id]) {
 			Wall::assertAsIfUnknown(self::as($asking), $kind, $id, ['wardrobe' => $this->wardrobe]);
 		}
+		// The attempts of the prettifier are there for who may edit.
+		foreach ([self::OWNER, self::EDITOR] as $insider) {
+			self::assertCount(2, self::as($insider)->get('/pretty-attempts', ['photo' => $this->things['photo'][0]])->json()['items'], $insider);
+			self::assertSame(200, self::as($insider)->get('/pretty-attempts/' . $this->things['pretty_attempt'][0] . '/image')->status, $insider);
+		}
+		foreach (self::OUTSIDERS as $outsider) {
+			// Asking for an attempt of the owner's photo is asking for
+			// one of a photo that doesn't exist, whatever the id.
+			foreach ([Wall::randomId(), $this->things['pretty_attempt'][1]] as $id) {
+				$real = self::as($outsider)->put("/pretty-attempts/$id", ['photo' => $this->things['photo'][0], 'wardrobe' => $this->wardrobe]);
+				$imagined = self::as($outsider)->put("/pretty-attempts/$id", ['photo' => Wall::randomId(), 'wardrobe' => $this->wardrobe]);
+				self::assertSame([404, $imagined->body], [$real->status, $real->body], $outsider);
+				$real = self::as($outsider)->put("/pretty-attempts/$id", ['photo' => $this->things['photo'][0]]);
+				$imagined = self::as($outsider)->put("/pretty-attempts/$id", ['photo' => Wall::randomId()]);
+				self::assertSame([404, $imagined->body], [$real->status, $real->body], $outsider);
+			}
+			self::assertSame(0, self::as($outsider)->get('/prettifier')->json()['used']);
+		}
 		// Asking changed nothing.
+		self::assertCount(2, self::as(self::OWNER)->get('/pretty-attempts', ['photo' => $this->things['photo'][0]])->json()['items']);
+		self::assertTrue(self::as(self::OWNER)->get('/photos/' . $this->things['photo'][0])->json()['has_pretty']);
 		self::assertCount(2, self::all(self::as(self::OWNER), '/grants'));
 	}
 

@@ -15,11 +15,19 @@ use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\TemplateResponse;
+use OCP\AppFramework\Services\IInitialState;
+use OCP\IGroupManager;
 use OCP\IRequest;
+use OCP\IUserSession;
 use OCP\Util;
 
 class PageController extends Controller {
-	public function __construct(IRequest $request) {
+	public function __construct(
+		IRequest $request,
+		private readonly IInitialState $initialState,
+		private readonly IGroupManager $groups,
+		private readonly IUserSession $session,
+	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
 
@@ -29,6 +37,9 @@ class PageController extends Controller {
 	public function index(): TemplateResponse {
 		Util::addScript(Application::APP_ID, 'wardrobe-main');
 		Util::addStyle(Application::APP_ID, 'wardrobe-main');
+		// For what the page offers; the API checks by itself.
+		$user = $this->session->getUser();
+		$this->initialState->provideInitialState('admin', $user !== null && $this->groups->isAdmin($user->getUID()));
 		return new TemplateResponse(Application::APP_ID, 'main');
 	}
 }

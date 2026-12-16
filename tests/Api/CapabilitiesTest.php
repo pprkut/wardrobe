@@ -20,7 +20,7 @@ final class CapabilitiesTest extends ApiTestCase {
 		self::assertSame('1.0.0', $body['api_version']);
 		self::assertMatchesRegularExpression('/^\d+\.\d+\.\d+/', $body['app_version']);
 		self::assertSame(['wardrobe'], $body['grant_scopes']);
-		self::assertFalse($body['prettifier']['available']);
+		self::assertSame(['available' => false, 'attempts_left' => 20], $body['prettifier']);
 	}
 
 	public function testWithoutCredentialsTheAnswerIsAnError(): void {

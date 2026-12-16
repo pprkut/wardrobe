@@ -14,6 +14,20 @@ Within `v1`, changes only add.
   it isn't what their category says. `care_due` follows it, so a client
   that works out `care_due` itself has to look there first. A `PUT`
   without it leaves it as it is. (After `contract-1`.)
+- The prettifier: `/prettifier` (whether it is set up, and what is left
+  of this month's limit), `/pretty-attempts` and `/pretty-attempts/{id}`
+  with `/accept` and `/image`, and for administrators
+  `/admin/prettifier`. A photo has `has_pretty` and `pretty_stale`, the
+  file `pretty` (`GET` and `DELETE /photos/{id}/pretty`), and
+  `DELETE /photos/{id}/pretty/stale`; its `displayed` can now be
+  `pretty`. New error codes: `prettifier_not_configured`, `no_cutout`,
+  `prettifier_limit_reached` (with `limit` and `used`),
+  `attempt_not_done`. `capabilities.prettifier` is now true where it is
+  set up, and carries `attempts_left`.
+- An item's `photo` says `has_mask`: a picture that puts items on top of
+  each other draws `/photos/{id}/cutout` then, not `displayed`, which
+  may be a pretty image with a background.
+
 - `fixtures/layout/`: examples of how the picture of an outfit arranges
   members without a `placement` (`docs/outfit-layout.md`), for clients
   that draw it. Nothing of `openapi.yaml` changed.

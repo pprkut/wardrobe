@@ -381,6 +381,16 @@ class ImportService {
 		if ($mask !== null) {
 			$this->photos->putMask($viewer, $uuid, $own->uuid, $mask);
 		}
+		$pretty = $this->entry($zip, $files['pretty'] ?? null);
+		if ($pretty !== null) {
+			try {
+				// As every image from outside: only its pixels are kept.
+				$pretty = Images::clean($pretty);
+			} catch (\Throwable) {
+				throw new ApiException(Http::STATUS_UNPROCESSABLE_ENTITY, 'invalid_image', 'A pretty image of the archive is not an image.');
+			}
+			$this->photos->setPretty($viewer, $uuid, $own->uuid, $pretty, null, ($entity['pretty_stale'] ?? false) === true);
+		}
 	}
 
 	/**

@@ -326,6 +326,54 @@ class PhotoFiles {
 		}
 	}
 
+	/**
+	 * The image of an attempt of the prettifier, kept in the app's own
+	 * data until the attempt is accepted or discarded.
+	 */
+	public function attemptImage(int $attemptId): ?string {
+		try {
+			return $this->attempts()->getFile($attemptId . '.png')->getContent();
+		} catch (\Throwable) {
+			return null;
+		}
+	}
+
+	public function keepAttemptImage(int $attemptId, string $data): void {
+		$this->attempts()->newFile($attemptId . '.png', $data);
+	}
+
+	public function forgetAttemptImage(int $attemptId): void {
+		try {
+			$this->attempts()->getFile($attemptId . '.png')->delete();
+		} catch (\Throwable) {
+		}
+	}
+
+	/**
+	 * The ids of the attempts an image is kept of.
+	 *
+	 * @return list<int>
+	 */
+	public function attemptImages(): array {
+		$ids = [];
+		try {
+			foreach ($this->attempts()->getDirectoryListing() as $file) {
+				$ids[] = (int)$file->getName();
+			}
+		} catch (\Throwable) {
+		}
+		return $ids;
+	}
+
+	private function attempts(): ISimpleFolder {
+		$appData = $this->appData->get(Application::APP_ID);
+		try {
+			return $appData->getFolder('pretty');
+		} catch (NotFoundException) {
+			return $appData->newFolder('pretty');
+		}
+	}
+
 	private function thumbnails(int $photoId): ISimpleFolder {
 		$appData = $this->appData->get(Application::APP_ID);
 		try {

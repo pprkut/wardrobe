@@ -2480,6 +2480,324 @@ paths:
         "412":
           $ref: "#/components/responses/NotAnApiRequest"
 
+  /photos/{id}/pretty:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/WardrobeOfId"
+    get:
+      operationId: getPhotoPretty
+      summary: The accepted pretty image (a generated image in the style of a shop photo, without metadata), or a thumbnail of it
+      parameters:
+        - $ref: "#/components/parameters/ThumbnailSize"
+        - $ref: "#/components/parameters/PhotoVersion"
+      responses:
+        "200":
+          $ref: "#/components/responses/Image"
+        "304":
+          description: Not changed since the `ETag` in `If-None-Match`.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    delete:
+      operationId: deletePhotoPretty
+      summary: Take the pretty image away
+      description: >
+        The photo is displayed with its cut-out or its original again. The
+        attempt the image came from stays, until it is discarded.
+      responses:
+        "200":
+          description: The photo as it is now.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /photos/{id}/pretty/stale:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/WardrobeOfId"
+    delete:
+      operationId: keepPhotoPretty
+      summary: Dismiss the mark that the pretty image is older than the cut-out
+      responses:
+        "200":
+          description: The photo as it is now.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /prettifier:
+    get:
+      operationId: getPrettifier
+      summary: Whether the prettifier can be used, and how much of this month's limit this user has left
+      responses:
+        "200":
+          description: The state of the prettifier for this user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prettifier"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /pretty-attempts:
+    get:
+      operationId: listPrettyAttempts
+      summary: The attempts to make a pretty image of one photo
+      description: >
+        The newest first. For those who may edit the wardrobe of the
+        photo: attempts are working material, and each cost something.
+      parameters:
+        - name: photo
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - $ref: "#/components/parameters/WardrobeOfId"
+      responses:
+        "200":
+          description: The attempts that were not discarded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PrettyAttempt"
+                  next_cursor:
+                    type: "null"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /pretty-attempts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getPrettyAttempt
+      summary: One attempt; clients ask again while it is `pending`
+      responses:
+        "200":
+          description: The attempt.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrettyAttempt"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putPrettyAttempt
+      summary: Ask for a pretty image of a photo
+      description: >
+        One attempt, with an id the client makes, so that a request that
+        is sent again asks for nothing twice: an id that is an attempt
+        already answers with that attempt. The cut-out of the photo is
+        sent to the provider the administrator chose, with a fixed
+        instruction and the hint, and nothing else. The attempt is
+        `pending` until it is `done` or `failed`; a failed attempt does
+        not count against the limit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrettyAttemptInput"
+      responses:
+        "200":
+          description: The attempt that has this id already.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrettyAttempt"
+        "201":
+          description: Asked for.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrettyAttempt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            `prettifier_not_configured`: no administrator has set the
+            prettifier up. `no_cutout`: the photo has no mask, so there is
+            no cut-out to send.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          description: >
+            `prettifier_limit_reached`: this user has used this month's
+            attempts. The answer carries `limit` and `used`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deletePrettyAttempt
+      summary: Discard an attempt
+      description: >
+        Its image is deleted. If it was accepted, the photo keeps its
+        pretty image. A discarded attempt still counts against the limit.
+      responses:
+        "204":
+          description: Discarded.
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /pretty-attempts/{id}/accept:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: acceptPrettyAttempt
+      summary: Make the image of an attempt the pretty image of its photo
+      responses:
+        "200":
+          description: The photo as it is now.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            `attempt_not_done`: the attempt is pending or failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /pretty-attempts/{id}/image:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: getPrettyAttemptImage
+      summary: The image of an attempt that is `done`, or a thumbnail of it
+      parameters:
+        - $ref: "#/components/parameters/ThumbnailSize"
+      responses:
+        "200":
+          $ref: "#/components/responses/Image"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+
+  /admin/prettifier:
+    get:
+      operationId: getPrettifierSettings
+      summary: How the prettifier is set up; for administrators
+      responses:
+        "200":
+          description: The settings. The key is never among them.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrettifierSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+    put:
+      operationId: putPrettifierSettings
+      summary: Set the prettifier up; for administrators
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrettifierSettingsInput"
+      responses:
+        "200":
+          description: The settings as they are now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrettifierSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+        "422":
+          $ref: "#/components/responses/Invalid"
+
   /changes:
     get:
       operationId: listChanges
@@ -2872,7 +3190,7 @@ components:
             attempts_left:
               type: integer
               minimum: 0
-              description: This user's remaining attempts this month.
+              description: This user's remaining attempts this month; more about the limit is at `/prettifier`.
         grant_scopes:
           type: array
           description: The scopes of grants this server implements.
@@ -3383,12 +3701,19 @@ components:
           description: The photo that stands for the item, the first with the role `main`.
           oneOf:
             - type: object
-              required: [id, version]
+              required: [id, version, has_mask]
               properties:
                 id:
                   $ref: "#/components/schemas/Uuid"
                 version:
                   type: integer
+                has_mask:
+                  type: boolean
+                  description: >
+                    Whether it has a cut-out. A picture that puts items on
+                    top of each other, like that of an outfit, shows the
+                    cut-out and not the pretty image, which has a
+                    background.
             - type: "null"
         wear_count:
           type: integer
@@ -3934,8 +4259,8 @@ components:
     Photo:
       type: object
       description: >
-        A photo of an item: this record, and up to three files.
-      required: [id, wardrobe, item, condition, role, position, width, height, has_original, has_mask, missing, displayed, version, created_at, updated_at, etag]
+        A photo of an item: this record, and up to four files.
+      required: [id, wardrobe, item, condition, role, position, width, height, has_original, has_mask, has_pretty, pretty_stale, missing, displayed, version, created_at, updated_at, etag]
       properties:
         id:
           $ref: "#/components/schemas/Uuid"
@@ -3971,7 +4296,19 @@ components:
         displayed:
           type: [string, "null"]
           enum: [original, cutout, pretty, null]
-          description: Which file the photo is displayed with; null if there is none.
+          description: >
+            Which file the photo is displayed with, in this order of
+            preference: the accepted pretty image, the cut-out, the
+            original; null if there is none.
+        has_pretty:
+          type: boolean
+          description: Whether an attempt of the prettifier was accepted for it.
+        pretty_stale:
+          type: boolean
+          description: >
+            The mask changed after the pretty image was made. The image
+            stays in use until a new one is accepted, it is taken away, or
+            the mark is dismissed (`DELETE /photos/{id}/pretty/stale`).
         version:
           type: integer
           description: Counts the changes of the files.
@@ -3981,6 +4318,147 @@ components:
           $ref: "#/components/schemas/Timestamp"
         etag:
           $ref: "#/components/schemas/Etag"
+
+    Prettifier:
+      type: object
+      required: [available, monthly_limit, used, left]
+      properties:
+        available:
+          type: boolean
+          description: Whether an administrator has configured it.
+        monthly_limit:
+          type: integer
+          minimum: 0
+          description: How many attempts a user has per calendar month (UTC).
+        used:
+          type: integer
+          minimum: 0
+          description: This user's attempts this month that did not fail.
+        left:
+          type: integer
+          minimum: 0
+
+    PrettyAttempt:
+      type: object
+      description: >
+        One request to the prettifier for one photo. Not part of the
+        change feed: who asked for it asks again until it is no longer
+        `pending`.
+      required: [id, wardrobe, photo, status, hint, error, stale, accepted, requested_by, created_at, finished_at]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          $ref: "#/components/schemas/Uuid"
+        photo:
+          $ref: "#/components/schemas/Uuid"
+        status:
+          type: string
+          enum: [pending, done, failed]
+        hint:
+          type: [string, "null"]
+          maxLength: 300
+        error:
+          description: >
+            Why a `failed` attempt failed. `provider_refused`: the provider
+            would not make an image of this. `provider_rejected_key`: the
+            key is not accepted; an administrator has to look.
+            `provider_busy`: the provider's own limits; later may work.
+            `provider_failed`: anything else on the way.
+            `not_configured`: the prettifier was switched off in the
+            meantime. `photo_gone`: the photo or its cut-out was gone, or
+            the user may no longer edit it.
+          type: [string, "null"]
+          enum: [provider_refused, provider_rejected_key, provider_busy, provider_failed, not_configured, photo_gone, null]
+        stale:
+          type: boolean
+          description: The mask of the photo changed since the attempt was asked for.
+        accepted:
+          type: boolean
+          description: Whether its image is the pretty image of the photo.
+        requested_by:
+          type: string
+          description: The id of the user who asked, and whose limit it counts against.
+        created_at:
+          $ref: "#/components/schemas/Timestamp"
+        finished_at:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+
+    PrettyAttemptInput:
+      type: object
+      required: [photo]
+      additionalProperties: true
+      properties:
+        photo:
+          $ref: "#/components/schemas/Uuid"
+        wardrobe:
+          description: The wardrobe of the photo, if several have the id.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        hint:
+          description: A short wish in the user's words, like "keep the print exactly". One line.
+          type: [string, "null"]
+          maxLength: 300
+
+    PrettifierSettings:
+      type: object
+      required: [provider, providers, model, has_key, monthly_limit, available]
+      properties:
+        provider:
+          description: The id of the provider in use; null switches the prettifier off.
+          type: [string, "null"]
+        providers:
+          type: array
+          description: The providers this server has.
+          items:
+            type: object
+            required: [id, name, default_model, needs_key]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              default_model:
+                type: string
+              needs_key:
+                type: boolean
+        model:
+          description: The model to ask for; null for the provider's default.
+          type: [string, "null"]
+          maxLength: 100
+        has_key:
+          type: boolean
+          description: Whether a key is stored. The key itself is never returned.
+        monthly_limit:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          description: Attempts per user and calendar month.
+        available:
+          type: boolean
+
+    PrettifierSettingsInput:
+      type: object
+      additionalProperties: true
+      properties:
+        provider:
+          type: [string, "null"]
+        model:
+          type: [string, "null"]
+          maxLength: 100
+        key:
+          description: >
+            A new key. Left out or null, the stored key stays; an empty
+            string removes it.
+          type: [string, "null"]
+          maxLength: 500
+        monthly_limit:
+          type: integer
+          minimum: 0
+          maximum: 100000
 
     PhotoInput:
       type: object
@@ -4490,3 +4968,9 @@ components:
         height:
           type: integer
           description: With `mask_size_mismatch`, the height a mask must have.
+        limit:
+          type: integer
+          description: With `prettifier_limit_reached`, the attempts a user has per month.
+        used:
+          type: integer
+          description: With `prettifier_limit_reached`, how many of them this user has used.
