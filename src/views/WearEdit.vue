@@ -214,7 +214,7 @@ function keyOf(entity: Pick<Item, 'id' | 'wardrobe'>): string {
  * @param item an item
  */
 function itemLabel(item: Item): string {
-	return itemName(item, store.category(item.wardrobe, item.category))
+	return store.named(item.wardrobe, itemName(item, store.category(item.wardrobe, item.category)))
 }
 
 /**

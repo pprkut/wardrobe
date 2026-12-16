@@ -336,7 +336,7 @@ function say(id: string): void {
  * @param item an item
  */
 function itemLabel(item: Item): string {
-	return itemName(item, store.category(item.wardrobe, item.category))
+	return store.named(item.wardrobe, itemName(item, store.category(item.wardrobe, item.category)))
 }
 
 /**

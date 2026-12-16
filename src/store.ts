@@ -5,6 +5,7 @@ import type { InjectionKey } from 'vue'
 import type { Api } from './api/api.ts'
 import type { Attribute, CareKind, Category, Entity, Layer, StoragePlace, Wardrobe } from './api/types.ts'
 
+import { t } from '@nextcloud/l10n'
 import { inject, reactive } from 'vue'
 
 export type Scope = 'all' | 'mine'
@@ -73,6 +74,18 @@ export class Store {
 	sharedBy(wardrobe: string): string | null {
 		const found = this.wardrobes.find((candidate) => candidate.id === wardrobe)
 		return found !== undefined && found.shared && !found.merged ? found.owner.display_name : null
+	}
+
+	/**
+	 * A name for where there is no room for a mark, as in a list to
+	 * choose from: with the owner, if the thing is someone else's.
+	 *
+	 * @param wardrobe the wardrobe the thing is in
+	 * @param name what the thing is called
+	 */
+	named(wardrobe: string, name: string): string {
+		const owner = this.sharedBy(wardrobe)
+		return owner === null ? name : t('wardrobe', '{name} (shared by {owner})', { name, owner })
 	}
 
 	/**

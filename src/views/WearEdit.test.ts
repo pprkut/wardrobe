@@ -121,7 +121,7 @@ test('an entry of a wardrobe that is shared to look at can be read and not chang
 	await flushPromises()
 	expect(wrapper.find('.notecard').text()).toBe('You may look at this, but not change it.')
 	expect(wrapper.find('fieldset').attributes('disabled')).toBeDefined()
-	expect(wrapper.findAll('.wdr-worn__name').map((name) => name.text())).toEqual(['Sun hat'])
+	expect(wrapper.findAll('.wdr-worn__name').map((name) => name.text())).toEqual(['Sun hat (shared by Bob)'])
 	expect(wrapper.findAll('button[type="submit"]')).toHaveLength(0)
 	expect(button(wrapper, 'Back to the calendar').attributes('href')).toBe('/calendar?day=2026-03-01')
 

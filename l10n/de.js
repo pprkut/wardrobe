@@ -576,6 +576,7 @@ OC.L10N.register(
         "Length": "Länge",
         "Sleeve length": "Ärmellänge",
         "Waist width": "Bundweite",
-        "Inside leg": "Schrittlänge"
+        "Inside leg": "Schrittlänge",
+        "{name} (shared by {owner})": "{name} (geteilt von {owner})"
     },
 "nplurals=2; plural=(n != 1);");
