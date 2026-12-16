@@ -138,3 +138,18 @@ test('a piece is dragged by as much of the picture as the pointer moves', async 
 	await shirt.trigger('pointerup', { pointerId: 2, clientX: 10, clientY: 10 })
 	expect(wrapper.emitted('place')).toHaveLength(1)
 })
+
+test('a piece is drawn with its cut-out, also when the photo has a pretty image on a background', async () => {
+	const plain = await picture()
+	expect(plain.wrapper.find('img[alt="Striped shirt"]').attributes('src')).toContain('/displayed?')
+	cleanup()
+
+	const { wrapper } = await picture({}, (outfit) => {
+		for (const leaf of Object.values(outfit.leaves)) {
+			if (leaf.item?.photo) {
+				leaf.item.photo.has_mask = true
+			}
+		}
+	})
+	expect(wrapper.find('img[alt="Striped shirt"]').attributes('src')).toContain('/cutout?')
+})

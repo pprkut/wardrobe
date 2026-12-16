@@ -54,3 +54,21 @@ test('going from one outfit to another shows the other', async () => {
 	await flushPromises()
 	expect(wrapper.find('h2').text()).toBe('Tuesday')
 })
+
+test('an administrator is offered the settings of the prettifier, nobody else is', async () => {
+	const w = world()
+	w.server.admin = true
+	// What the server's page says about the user (Nextcloud's initial state).
+	document.body.insertAdjacentHTML('beforeend', `<input type="hidden" id="initial-state-wardrobe-admin" value="${btoa('true')}">`)
+	try {
+		const { wrapper, router } = await show(App, w.server)
+		const links = wrapper.findAll('nav a, .app-navigation a').map((link) => link.text())
+		expect(links.at(-1)).toBe('Pretty images (administration)')
+		await router.push('/admin/prettifier')
+		await flushPromises()
+		expect(wrapper.find('h2').text()).toBe('Pretty images')
+		expect(unnamed(wrapper)).toEqual([])
+	} finally {
+		document.getElementById('initial-state-wardrobe-admin')?.remove()
+	}
+})

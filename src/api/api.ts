@@ -32,6 +32,7 @@ export class ApiError extends Error {
 		message: string,
 		readonly fields: Record<string, string> = {},
 		readonly count: number | null = null,
+		readonly limit: number | null = null,
 	) {
 		super(message)
 	}
@@ -42,6 +43,7 @@ interface ErrorBody {
 	message?: string
 	fields?: Record<string, string>
 	count?: number
+	limit?: number
 }
 
 /**
@@ -60,7 +62,7 @@ export class Api {
 		}
 		if (answer.status >= 400) {
 			const body = (answer.data ?? {}) as ErrorBody
-			throw new ApiError(answer.status, body.code ?? 'unknown', body.message ?? '', body.fields ?? {}, body.count ?? null)
+			throw new ApiError(answer.status, body.code ?? 'unknown', body.message ?? '', body.fields ?? {}, body.count ?? null, body.limit ?? null)
 		}
 		return answer.data as T
 	}
@@ -102,8 +104,29 @@ export class Api {
 		return this.ask<T>('PUT', path, { body, headers })
 	}
 
+	/**
+	 * A write to something that has no versions: a request that is sent
+	 * again does the same.
+	 *
+	 * @param path the path
+	 * @param body what to write
+	 */
+	write<T>(path: string, body: unknown): Promise<T> {
+		return this.ask<T>('PUT', path, { body })
+	}
+
 	post<T>(path: string, body: unknown): Promise<T> {
 		return this.ask<T>('POST', path, { body })
+	}
+
+	/**
+	 * A request that takes something away and answers with what is left.
+	 *
+	 * @param path the path
+	 * @param query what else the path needs
+	 */
+	take<T>(path: string, query: Query = {}): Promise<T> {
+		return this.ask<T>('DELETE', path, { query })
 	}
 
 	async remove(path: string, entity: { wardrobe: string, etag: string }): Promise<void> {
@@ -131,7 +154,17 @@ export class Api {
 	 * @param size the longer side, in pixels
 	 * @param file which of its files
 	 */
-	image(photo: { id: string, wardrobe: string, version: number }, size: 128 | 256 | 512 | 1024, file: 'displayed' | 'original' | 'mask' = 'displayed'): string {
+	image(photo: { id: string, wardrobe: string, version: number }, size: 128 | 256 | 512 | 1024, file: 'displayed' | 'original' | 'mask' | 'cutout' | 'pretty' = 'displayed'): string {
 		return this.transport.url(`/photos/${photo.id}/${file}`, { wardrobe: photo.wardrobe, size, v: photo.version })
+	}
+
+	/**
+	 * The address of the image of an attempt of the prettifier.
+	 *
+	 * @param attempt its id
+	 * @param size the longer side, in pixels
+	 */
+	attemptImage(attempt: string, size: 128 | 256 | 512 | 1024): string {
+		return this.transport.url(`/pretty-attempts/${attempt}/image`, { size })
 	}
 }

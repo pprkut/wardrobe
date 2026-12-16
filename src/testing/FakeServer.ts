@@ -48,6 +48,11 @@ export class FakeServer implements Transport {
 	readonly writes: string[] = []
 	/** Every request, with its query. */
 	readonly requests: Array<{ method: string, path: string, query: Query, body: unknown, headers: Record<string, string> }> = []
+	/** The prettifier as an administrator set it up, and what the user has used. */
+	readonly prettifier = { provider: 'fake' as string | null, model: null as string | null, has_key: false, monthly_limit: 20, used: 0 }
+	readonly attempts: Row[] = []
+	/** Whether the user is an administrator. */
+	admin = false
 	private readonly failures: Array<{ method: string, path: RegExp, answer: Answer }> = []
 	private clock = Date.UTC(2026, 0, 1)
 
@@ -114,6 +119,9 @@ export class FakeServer implements Transport {
 		if (first === 'suggestions') {
 			return { status: 200, data: { items: this.suggestions(String(query.field)), next_cursor: null } }
 		}
+		if (first === 'prettifier' || first === 'pretty-attempts' || first === 'admin') {
+			return this.pretty(method, [first, second, third], query, options.body as Record<string, unknown> | undefined)
+		}
 		if (!COLLECTIONS.includes(first as Collection)) {
 			return { status: 404, data: { code: 'not_found', message: 'Not found.' } }
 		}
@@ -137,12 +145,19 @@ export class FakeServer implements Transport {
 			this.uploads.push({ path, type: file.type, size: file.size })
 			Object.assign(existing, third === 'original'
 				? { has_original: true, displayed: 'original', width: 30, height: 40 }
-				: { has_mask: true, displayed: 'cutout' })
+				: { has_mask: true, displayed: existing.has_pretty === true ? 'pretty' : 'cutout', pretty_stale: existing.has_pretty })
 			Object.assign(existing, { version: Number(existing.version) + 1, etag: this.etag() })
 			return { status: 200, data: this.present(collection, existing) }
 		}
 		if (third === 'mask' && method === 'DELETE' && existing !== undefined) {
-			Object.assign(existing, { has_mask: false, displayed: 'original', version: Number(existing.version) + 1, etag: this.etag() })
+			Object.assign(existing, { has_mask: false, displayed: existing.has_pretty === true ? 'pretty' : 'original', pretty_stale: existing.has_pretty, version: Number(existing.version) + 1, etag: this.etag() })
+			return { status: 200, data: this.present(collection, existing) }
+		}
+		if (third === 'pretty' && method === 'DELETE' && existing !== undefined) {
+			Object.assign(existing, path.endsWith('/stale')
+				? { pretty_stale: false }
+				: { has_pretty: false, pretty_stale: false, displayed: existing.has_mask === true ? 'cutout' : 'original' })
+			Object.assign(existing, { version: Number(existing.version) + 1, etag: this.etag() })
 			return { status: 200, data: this.present(collection, existing) }
 		}
 		if (method === 'GET') {
@@ -171,6 +186,11 @@ export class FakeServer implements Transport {
 			return { status: existing === undefined ? 201 : 200, data: this.present(collection, row) }
 		}
 		return { status: 405, data: { code: 'method_not_allowed', message: '' } }
+	}
+
+	private now(): string {
+		this.clock += 1000
+		return new Date(this.clock).toISOString()
 	}
 
 	private etag(): string {
@@ -210,7 +230,7 @@ export class FakeServer implements Transport {
 				cost_per_wear: null,
 			},
 			conditions: { since: now.slice(0, 10), note: null, resolved_at: null },
-			photos: { condition: null, role: 'main', position: this.rows.photos.length, width: null, height: null, has_original: false, has_mask: false, missing: false, displayed: null, version: 1 },
+			photos: { condition: null, role: 'main', position: this.rows.photos.length, width: null, height: null, has_original: false, has_mask: false, has_pretty: false, pretty_stale: false, missing: false, displayed: null, version: 1 },
 			combos: { note: null, tags: [], listed: false, members: [] },
 			'wear-events': { time: null, status: 'worn', outfit: null, outfit_wardrobe: null, occasion: null, note: null, rating: null, logged_by: 'alice', items: [], partial: false },
 			'care-events': { note: null, items: [], logged_by: 'alice' },
@@ -301,6 +321,106 @@ export class FakeServer implements Transport {
 		return { items, slots, missing }
 	}
 
+	/**
+	 * Ends an attempt that is pending, as the provider would.
+	 *
+	 * @param attempt its id
+	 * @param error why it failed, or null if it is done
+	 */
+	finish(attempt: string, error: string | null = null): void {
+		const row = this.attempts.find((candidate) => candidate.id === attempt)
+		if (row === undefined) {
+			throw new Error(`No attempt ${attempt}.`)
+		}
+		Object.assign(row, { status: error === null ? 'done' : 'failed', error, finished_at: this.now() })
+		if (error !== null) {
+			this.prettifier.used--
+		}
+	}
+
+	private settings(): Record<string, unknown> {
+		const { provider, model, has_key: hasKey, monthly_limit: limit } = this.prettifier
+		return {
+			provider,
+			providers: [
+				{ id: 'gemini', name: 'Google Gemini API', default_model: 'gemini-model', needs_key: true },
+				{ id: 'fake', name: 'Fake', default_model: 'fake-1', needs_key: false },
+			],
+			model,
+			has_key: hasKey,
+			monthly_limit: limit,
+			available: provider !== null && (provider === 'fake' || hasKey) && limit > 0,
+		}
+	}
+
+	private pretty(method: string, [first, second, third]: Array<string | undefined>, query: Query, body: Record<string, unknown> | undefined): Answer {
+		const missing = { status: 404, data: { code: 'not_found', message: 'Not found.' } }
+		const { monthly_limit: limit, used } = this.prettifier
+		const available = this.settings().available === true
+		if (first === 'prettifier') {
+			return { status: 200, data: { available, monthly_limit: limit, used, left: Math.max(0, limit - used) } }
+		}
+		if (first === 'admin') {
+			if (!this.admin) {
+				return { status: 403, data: { code: 'forbidden', message: 'Only an administrator may do this.' } }
+			}
+			if (method === 'PUT' && body !== undefined) {
+				const { key, ...rest } = body
+				Object.assign(this.prettifier, rest, typeof key === 'string' ? { has_key: key !== '' } : {})
+			}
+			return { status: 200, data: this.settings() }
+		}
+		if (second === undefined) {
+			const items = this.attempts.filter((attempt) => attempt.photo === query.photo).reverse()
+			return { status: 200, data: { items: items.map((attempt) => this.attempt(attempt)), next_cursor: null } }
+		}
+		const index = this.attempts.findIndex((attempt) => attempt.id === second)
+		const existing = this.attempts[index]
+		if (method === 'PUT' && existing === undefined) {
+			const photo = this.rows.photos.find((candidate) => candidate.id === body?.photo)
+			if (photo === undefined) {
+				return missing
+			}
+			if (!available) {
+				return { status: 409, data: { code: 'prettifier_not_configured', message: 'The prettifier is not set up on this server.' } }
+			}
+			if (photo.has_mask !== true) {
+				return { status: 409, data: { code: 'no_cutout', message: 'The photo has no cut-out.' } }
+			}
+			if (used >= limit) {
+				return { status: 429, data: { code: 'prettifier_limit_reached', message: 'Used up.', limit, used } }
+			}
+			this.prettifier.used++
+			const row = { id: second, wardrobe: photo.wardrobe, photo: photo.id, status: 'pending', hint: body?.hint ?? null, error: null, stale: false, requested_by: 'alice', created_at: this.now(), finished_at: null, etag: '', updated_at: '' }
+			this.attempts.push(row)
+			return { status: 201, data: this.attempt(row) }
+		}
+		if (existing === undefined) {
+			return missing
+		}
+		if (method === 'DELETE') {
+			this.attempts.splice(index, 1)
+			return { status: 204, data: null }
+		}
+		if (third === 'accept') {
+			const photo = this.rows.photos.find((candidate) => candidate.id === existing.photo)
+			if (existing.status !== 'done' || photo === undefined) {
+				return { status: 409, data: { code: 'attempt_not_done', message: 'The attempt has no image.' } }
+			}
+			Object.assign(photo, { has_pretty: true, pretty_stale: existing.stale, pretty_attempt: existing.id, displayed: 'pretty', version: Number(photo.version) + 1, etag: this.etag() })
+			return { status: 200, data: this.present('photos', photo) }
+		}
+		return { status: 200, data: this.attempt(existing) }
+	}
+
+	private attempt(row: Row): Record<string, unknown> {
+		const photo = this.rows.photos.find((candidate) => candidate.id === row.photo)
+		const rest: Record<string, unknown> = { ...row }
+		delete rest.etag
+		delete rest.updated_at
+		return { ...rest, accepted: photo?.has_pretty === true && photo.pretty_attempt === row.id }
+	}
+
 	private present(collection: Collection, row: Row): Row {
 		if (collection === 'combos') {
 			const flat = this.flat(row)
@@ -314,7 +434,7 @@ export class FakeServer implements Transport {
 			.sort((a, b) => Number(a.position) - Number(b.position))[0]
 		return {
 			...row,
-			photo: photo === undefined ? null : { id: photo.id, version: photo.version },
+			photo: photo === undefined ? null : { id: photo.id, version: photo.version, has_mask: photo.has_mask },
 			open_conditions: this.rows.conditions.filter((condition) => condition.item === row.id && condition.resolved_at === null).length,
 		}
 	}

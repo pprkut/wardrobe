@@ -12,6 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<NcAppNavigationItem :name="t('wardrobe', 'Categories')" :to="{ name: 'categories' }" />
 				<NcAppNavigationItem :name="t('wardrobe', 'Storage places')" :to="{ name: 'storage-places' }" />
 				<NcAppNavigationItem :name="t('wardrobe', 'Kinds of care')" :to="{ name: 'care-kinds' }" />
+				<NcAppNavigationItem v-if="admin" :name="t('wardrobe', 'Pretty images (administration)')" :to="{ name: 'admin-prettifier' }" />
 			</template>
 		</NcAppNavigation>
 		<NcAppContent>
@@ -32,6 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 </template>
 
 <script setup lang="ts">
+import { loadState } from '@nextcloud/initial-state'
 import { onMounted, ref } from 'vue'
 import { RouterView } from 'vue-router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
@@ -47,6 +49,8 @@ import { describe } from './task.ts'
 
 const store = useStore()
 const failed = ref('')
+/** Only for what is shown: the server asks again with every request. */
+const admin = loadState('wardrobe', 'admin', false)
 
 onMounted(async () => {
 	try {

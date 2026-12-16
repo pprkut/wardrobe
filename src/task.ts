@@ -14,6 +14,8 @@ export function useTask() {
 	const busy = ref(false)
 	const error = ref('')
 	const fields = ref<Record<string, string>>({})
+	/** The status of the answer that failed, or 0. */
+	const status = ref(0)
 
 	/**
 	 * Runs a request; false if it failed.
@@ -24,6 +26,7 @@ export function useTask() {
 		busy.value = true
 		error.value = ''
 		fields.value = {}
+		status.value = 0
 		try {
 			await work()
 			return true
@@ -32,6 +35,7 @@ export function useTask() {
 				throw thrown
 			}
 			fields.value = thrown.fields
+			status.value = thrown.status
 			error.value = describe(thrown)
 			return false
 		} finally {
@@ -39,7 +43,7 @@ export function useTask() {
 		}
 	}
 
-	return { busy, error, fields, run }
+	return { busy, error, fields, status, run }
 }
 
 /**
@@ -61,6 +65,14 @@ export function describe(error: ApiError): string {
 			return t('wardrobe', 'This doesn\'t exist, or is not shared with you.')
 		case 'forbidden':
 			return t('wardrobe', 'You may look at this wardrobe, but not change it.')
+		case 'prettifier_not_configured':
+			return t('wardrobe', 'Pretty images are not set up on this server. An administrator can do that.')
+		case 'no_cutout':
+			return t('wardrobe', 'The photo has no cut-out yet. Cut it out first.')
+		case 'prettifier_limit_reached':
+			return t('wardrobe', 'This month\'s {limit} attempts are used up.', { limit: error.limit ?? 0 })
+		case 'attempt_not_done':
+			return t('wardrobe', 'This attempt has no image.')
 		default:
 			return error.message !== '' ? error.message : t('wardrobe', 'The server answered with an error ({status}).', { status: error.status })
 	}

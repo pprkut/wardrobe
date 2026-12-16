@@ -12,6 +12,8 @@ import MaskEdit from './views/MaskEdit.vue'
 import OutfitEdit from './views/OutfitEdit.vue'
 import OutfitsView from './views/OutfitsView.vue'
 import OutfitView from './views/OutfitView.vue'
+import PrettifierSettings from './views/PrettifierSettings.vue'
+import PrettyView from './views/PrettyView.vue'
 import SimpleListView from './views/SimpleListView.vue'
 import WearOutfit from './views/WearOutfit.vue'
 
@@ -22,6 +24,7 @@ export const routes: RouteRecordRaw[] = [
 	{ path: '/items/:wardrobe/:id', name: 'item', component: ItemView, props: true },
 	{ path: '/items/:wardrobe/:id/edit', name: 'item-edit', component: ItemEdit, props: true },
 	{ path: '/photos/:wardrobe/:id/mask', name: 'photo-mask', component: MaskEdit, props: true },
+	{ path: '/photos/:wardrobe/:id/pretty', name: 'photo-pretty', component: PrettyView, props: true },
 	{ path: '/outfits', name: 'outfits', component: OutfitsView },
 	{ path: '/outfits/new', name: 'outfit-new', component: OutfitEdit },
 	{ path: '/outfits/:wardrobe/:id', name: 'outfit', component: OutfitView, props: true },
@@ -30,6 +33,7 @@ export const routes: RouteRecordRaw[] = [
 	{ path: '/categories', name: 'categories', component: CategoriesView },
 	{ path: '/storage-places', name: 'storage-places', component: SimpleListView, props: { kind: 'storage-places' } },
 	{ path: '/care-kinds', name: 'care-kinds', component: SimpleListView, props: { kind: 'care-kinds' } },
+	{ path: '/admin/prettifier', name: 'admin-prettifier', component: PrettifierSettings },
 ]
 
 /**

@@ -91,7 +91,7 @@ const drawn = computed((): Drawn[] => layout(members.value).flatMap((placed): Dr
 		...placed,
 		key,
 		leaf,
-		src: photo === null || leaf.item === null ? null : store.api.image({ ...photo, wardrobe: leaf.item.wardrobe }, props.size),
+		src: photo === null || leaf.item === null ? null : store.api.image({ ...photo, wardrobe: leaf.item.wardrobe }, props.size, photo.has_mask ? 'cutout' : 'displayed'),
 		style: {
 			left: `${(placed.x - placed.width / 2) * 100}%`,
 			top: `${(placed.y - placed.height / 2) * 100}%`,

@@ -117,7 +117,7 @@ export interface ItemFields {
 export interface Item extends Entity, ItemFields {
 	state_since: string
 	open_conditions: number
-	photo: { id: string, version: number } | null
+	photo: { id: string, version: number, has_mask: boolean } | null
 	wear_count: number
 	last_worn: string | null
 	wears_since_care: number
@@ -154,9 +154,41 @@ export interface Photo extends Entity {
 	height: number | null
 	has_original: boolean
 	has_mask: boolean
+	has_pretty: boolean
+	pretty_stale: boolean
 	missing: boolean
 	displayed: 'original' | 'cutout' | 'pretty' | null
 	version: number
+}
+
+export interface Prettifier {
+	available: boolean
+	monthly_limit: number
+	used: number
+	left: number
+}
+
+export interface PrettyAttempt {
+	id: string
+	wardrobe: string
+	photo: string
+	status: 'pending' | 'done' | 'failed'
+	hint: string | null
+	error: string | null
+	stale: boolean
+	accepted: boolean
+	requested_by: string
+	created_at: string
+	finished_at: string | null
+}
+
+export interface PrettifierSettings {
+	provider: string | null
+	providers: Array<{ id: string, name: string, default_model: string, needs_key: boolean }>
+	model: string | null
+	has_key: boolean
+	monthly_limit: number
+	available: boolean
 }
 
 export interface Placement {
