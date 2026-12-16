@@ -10,16 +10,20 @@ the work. A new session starts here.
 
 ## State
 
-Milestones 0 to 10 are done: the scaffold with its checks, wardrobes and
-grants with the access service and the harness of the wall tests, the
-user-defined lists with the seed, items with their conditions and
-photos, combos, wear and care events with what is counted from them,
-the change feed with export and import, the web UI for items, the
-lists, outfits and the mask of a photo, and the prettifier with its
-fake, one real provider that was not tried with a key, and its views,
-and the calendar, packing lists and statistics.
+All milestones, 0 to 11, are done: the scaffold with its checks,
+wardrobes and grants with the access service and the harness of the
+wall tests, the user-defined lists with the seed, items with their
+conditions and photos, combos, wear and care events with what is
+counted from them, the change feed with export and import, the web UI
+for items, the lists, outfits and the mask of a photo, the prettifier
+with its fake, one real provider that was not tried with a key, and its
+views, the calendar, packing lists and statistics, and sharing,
+settings, export and import in the web UI, German, the app store's
+metadata and the package of a release.
 
-Next: milestone 11, `m11-sharing-release`.
+Next: the maintainer's review of the twelve stacked pull requests, and
+what is listed below. Nothing was tried on a real instance or looked at
+by a person; `just serve` and `just web-smoke` are how.
 
 ## Needs the maintainer
 
@@ -66,6 +70,36 @@ Things only the maintainer can do or give. Work goes on without them.
 - A decision on packing lists across wardrobes: a list holds items and
   combos of its own wardrobe only (decision 0011). If a list should
   hold things of several wardrobes, it needs the rules of combos.
+- A look at sharing and at the app in German: `just serve` prints a
+  second user whose language is German; share the first user's wardrobe
+  with them and log in as them in a private window.
+  `just web-smoke` does the same walk and leaves
+  `build/screenshots/sharing.png`, `shared-items-de.png`,
+  `sharing-received-de.png` and `settings-import-de.png`. To look for:
+  whether the mark ("Shared by …") is clear enough in the grid and the
+  lists, whether one choice in the navigation is the right place for
+  leaving shared things out, and the German itself, which nobody read
+  but its author: 535 texts in `l10n/de.json`, informal.
+- Formal German (`de_DE`): users with that language get English, since
+  the server doesn't fall back to `de` for an app (decision 0012). If
+  wanted, it is a second file, `l10n/de_DE.json`.
+- Publishing. `just release` builds and checks
+  `build/release/wardrobe-0.1.0.tar.gz`. Before it: the date in
+  `CHANGELOG.md` (now "Unreleased"). After it, with the app's
+  certificate from the app store: the signatures and the upload, as
+  `README.md` says under "Releasing". The app store's own validation on
+  upload was not run; what was run is its schema for `info.xml` as the
+  server ships it.
+- The screenshots named in `appinfo/info.xml` are files of this
+  repository (`docs/pictures/`), addressed on its default branch at
+  `raw.githubusercontent.com`. They load only once the repository is
+  public and the branches are merged; until then the app store would
+  show none. They are pictures of the walk of `just web-smoke`, with
+  drawn shapes for garments: real photos of invented things would look
+  better in a store, and are the maintainer's to make.
+- The README's part for administrators states requirements (GD, Zip,
+  cron) and where data lives from reading the code, not from an
+  installation on a real server with a web server and cron.
 
 ## Milestones
 
@@ -891,3 +925,109 @@ Open:
   gets "someone else changed this" and has to reload (decision 0011).
 - The calendar shows a week beginning on the day Nextcloud says for
   the user's locale; that was only tried with the default (Sunday).
+
+### 11. Sharing and finishing — `m11-sharing-release`
+
+Built:
+
+- The sharing view: the grants made on the own wardrobe (share with a
+  user or a group, to look or to look and change; change that; stop
+  sharing) and the grants received, with who they came through and the
+  switch "Among my own" (`merged`). Users and groups are looked up
+  through Nextcloud's own search.
+- Shared things marked and filtered everywhere: a mark with the owner's
+  name in the grid and list of items, an item's page, the outfits and
+  an outfit's page, the calendar, the packing lists and a list's page,
+  and the statistics; the owner in the name where things are picked
+  from a list; "Everything I can see" or "Only my own" in the
+  navigation, for every list; nothing of either for a merged wardrobe.
+- `mine` on `GET /packing-lists` and `GET /statistics` (the contract
+  and its changelog say so), as items, combos and wear events had it.
+- The settings view: the folder for photos, the export as a download,
+  the import with the choice for what is there already and a table of
+  what was read.
+- German: `l10n/de.json` and `de.js`, all 535 texts of the web UI and
+  the seed, and `scripts/l10n.mjs` (`just l10n`, in the static checks)
+  that fails on a text without a translation.
+- For the app store: name, summary and description in English and
+  German, documentation links, six screenshots (`docs/pictures/`, from
+  the walk's invented data), `CHANGELOG.md`.
+- `README.md` for users and for administrators, and how to release.
+- `just release`: `scripts/check-appinfo.php` (also `just appinfo`),
+  then `build/release/wardrobe-<version>.tar.gz` with
+  `THIRD-PARTY-NOTICES.txt`, then a check of what is in it. CI builds it
+  in the tests' job, in place of the bare build of the web UI.
+- `just web-smoke` and `just serve` make a second user whose language
+  is German. The walk shares the first user's wardrobe with them,
+  exports it, and as the second user sees it marked in German in every
+  list, leaves it out, merges it and takes that back, and reads the
+  export into their own, empty wardrobe.
+
+Fixed on the way, from earlier milestones:
+
+- The web UI took a wardrobe's `owner` for a string; the contract has
+  had an object with `display_name` since milestone 1. Only the
+  statistics view (milestone 10) showed it, and would have shown it
+  wrongly on a real server. The type and the fake are corrected.
+- A stray, empty JSDoc block in `scripts/web-smoke.cjs` (milestone 10).
+
+Decided: [decision 0012](decisions/0012-sharing-view-and-release.md).
+
+Left out, and why:
+
+- Grants on a category or an item: not in the first version (§13); the
+  sharing view shares a whole wardrobe and shows a received grant's
+  scope as that.
+- Deleting the own wardrobe from the settings (`DELETE /wardrobe`
+  exists): not asked for by the milestone, and not something to offer
+  next to "Import" without thought.
+- The categories and the other lists of a shared wardrobe as views of
+  their own: the list views show the user's own; an item's form uses
+  the lists of the item's wardrobe.
+- Formal German, and translators' tooling (see decision 0012).
+- Signing and publishing: the maintainer's.
+
+Measured:
+
+- 175 API tests (174 before) in 6 min 0 s: one more in `SeedTest`, for
+  a user whose language is German (the starting set, and the page
+  loading `l10n/de.js`); `PackingTest` and `StatisticsTest` ask with
+  `mine` before and after a wardrobe is merged; the wall's survey has
+  `/packing-lists?mine=true` and `/statistics?…&mine=true`.
+- 98 tests of the web UI (92 before): the sharing view (two), the
+  settings view (three), and one in `App.test.ts` that walks eight views
+  as a user with a shared wardrobe: marked in each, left out of each
+  list with "Only my own", unmarked in each once merged.
+- 535 texts, all translated; `just l10n` fails on one that is not
+  (tried by changing a text: the run named it as not translated).
+- `just release`: `wardrobe-0.1.0.tar.gz`, 507 kB, 107 files, the same
+  checksum from two runs on one commit. `info.xml` is valid against the
+  schema of stable35's server; with `nonsense` as its category the check
+  fails and names the line.
+- The package instead of the checkout linked into the test server:
+  `PageTest`, `SeedTest`, `GrantTest` and `TransferTest` (36 tests)
+  pass. So what is packed is enough to run.
+- `just web-smoke` with two users, without an error of the page or the
+  API: the search finds the second user by a part of the name; the
+  second user's page is in German; the export of nine items with their
+  photos is read into the second user's wardrobe, who then sees each
+  item twice, once marked, and only their own with "Only my own".
+- The web UI's script is 553 kB (172 kB compressed), its style sheet
+  47 kB.
+
+The first user's sharing view, and the second user's items, in German,
+after the walk of `just web-smoke`:
+
+| | |
+|---|---|
+| ![The sharing view with one grant and the form to share](pictures/sharing.png) | ![The items of another user, each marked "Geteilt von", in a German page](pictures/shared-items-de.png) |
+
+Open:
+
+- The export in the browser is held in memory before it is saved
+  (decision 0012); how large a wardrobe that carries was not measured.
+- The choice of what is shown is per browser, not per user: a second
+  device starts with everything.
+- A grant to a group the user is in and a grant to the user on the same
+  wardrobe are two rows in "Shared with you", each with its own switch;
+  the wardrobe counts as merged if one of them is.
