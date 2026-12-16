@@ -25,3 +25,8 @@ indent_size = 4
 indent_style = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset
+
+# Nextcloud's format for translations; the .js files are written by scripts/l10n.mjs.
+[l10n/*.js]
+indent_style = space
+indent_size = 4

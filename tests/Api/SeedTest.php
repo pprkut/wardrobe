@@ -110,4 +110,25 @@ final class SeedTest extends ApiTestCase {
 		self::assertSameSize($before, $after);
 		self::assertSame([], array_intersect($before, $after));
 	}
+
+	public function testTheStartingSetAndThePageAreInTheUsersLanguage(): void {
+		// The wardrobe is made with the first request, in the language
+		// the user has then.
+		self::server()->ensureUser('alice');
+		self::server()->occ(['user:setting', 'alice', 'core', 'lang', 'de']);
+		try {
+			$alice = self::as('alice');
+			$names = array_column(self::all($alice, '/categories'), 'name');
+			self::assertContains('Kleidung', $names);
+			self::assertNotContains('Clothing', $names);
+			self::assertContains('Gewaschen', array_column(self::all($alice, '/care-kinds'), 'name'));
+
+			// The page brings the translation of the web UI with it.
+			$page = $alice->page('/');
+			self::assertSame(200, $page->status);
+			self::assertMatchesRegularExpression('#<script[^>]+/apps/wardrobe/l10n/de\.js#', $page->body);
+		} finally {
+			self::server()->occ(['user:setting', 'alice', 'core', 'lang', '--delete']);
+		}
+	}
 }

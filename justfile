@@ -26,7 +26,7 @@ check:
     WARDROBE_STRICT=1 just static php-unit web-unit web-build dependencies api-test
 
 # What needs neither a build nor a server.
-static: reuse typos editorconfig shellcheck zizmor php-format php-lint php-analyse contract web-lint web-types
+static: reuse typos editorconfig shellcheck zizmor php-format php-lint php-analyse contract web-lint web-types l10n
 
 # Every file says whose it is and under which licence.
 reuse:
@@ -75,6 +75,15 @@ web-types:
 
 web-unit:
     npx vitest run
+
+# The translations in l10n/: every text of the code is translated, with
+# its placeholders, and nothing is left over.
+l10n:
+    node scripts/l10n.mjs check
+
+# After a change to l10n/<language>.json: writes the .js file Nextcloud loads.
+l10n-write:
+    node scripts/l10n.mjs write
 
 web-build:
     npx vite build

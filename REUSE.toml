@@ -28,3 +28,9 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 path = ["docs/pictures/**"]
 SPDX-FileCopyrightText = "Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Translations, in Nextcloud's format: JSON, and the same as a script.
+[[annotations]]
+path = ["l10n/**"]
+SPDX-FileCopyrightText = "Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
