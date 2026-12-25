@@ -59,13 +59,21 @@ class ComboMembers {
 
 	/**
 	 * The combos an item is in are shown with whether it can be worn:
-	 * they change when its state does.
+	 * they change when its state does. Nothing is written to them: the
+	 * state is in their etag for those who see the item, and the others
+	 * must not be able to tell.
 	 */
 	public function itemChanged(int $itemId): void {
-		$this->touch(array_map(
+		$comboIds = array_map(
 			static fn (array $member): int => (int)$member['combo_id'],
 			$this->db->select(Tables::COMBO_MEMBERS, ['item_id' => $itemId]),
-		));
+		);
+		foreach (array_unique($comboIds) as $comboId) {
+			$combo = $this->db->selectOne(Tables::COMBOS, ['id' => $comboId]);
+			if ($combo !== null) {
+				$this->changes->changed((int)$combo['wardrobe_id'], 'combo', (string)$combo['uuid']);
+			}
+		}
 	}
 
 	/**

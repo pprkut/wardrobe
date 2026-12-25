@@ -62,11 +62,11 @@ final class ComboTest extends ApiTestCase {
 		$combo = $made->json();
 		self::assertSame(['Office', 'For warm days.', ['work', 'summer'], true, 0], [$combo['name'], $combo['note'], $combo['tags'], $combo['listed'], $combo['unavailable_items']]);
 		self::assertSame([
-			['id' => $members[0]['id'], 'type' => 'item', 'item' => $shirt, 'item_wardrobe' => $wardrobe, 'combo' => null, 'combo_wardrobe' => null,
+			['id' => $members[0]['id'], 'type' => 'item', 'missing' => false, 'item' => $shirt, 'item_wardrobe' => $wardrobe, 'combo' => null, 'combo_wardrobe' => null,
 				'category' => null, 'layer' => $layer, 'keep_layers' => true, 'placement' => $placement],
-			['id' => $members[1]['id'], 'type' => 'combo', 'item' => null, 'item_wardrobe' => null, 'combo' => $basics, 'combo_wardrobe' => $wardrobe,
+			['id' => $members[1]['id'], 'type' => 'combo', 'missing' => false, 'item' => null, 'item_wardrobe' => null, 'combo' => $basics, 'combo_wardrobe' => $wardrobe,
 				'category' => null, 'layer' => null, 'keep_layers' => false, 'placement' => null],
-			['id' => $members[2]['id'], 'type' => 'slot', 'item' => null, 'item_wardrobe' => null, 'combo' => null, 'combo_wardrobe' => null,
+			['id' => $members[2]['id'], 'type' => 'slot', 'missing' => false, 'item' => null, 'item_wardrobe' => null, 'combo' => null, 'combo_wardrobe' => null,
 				'category' => $category, 'layer' => null, 'keep_layers' => true, 'placement' => null],
 		], $combo['members']);
 		self::assertSame($combo, $alice->get("/combos/$id")->json());
@@ -256,7 +256,8 @@ final class ComboTest extends ApiTestCase {
 		self::assertSame(1, $retired['unavailable_items']);
 		self::assertCount(2, $retired['members']);
 		self::assertSame(['retired', 'active'], array_column($alice->get("/combos/$outfit/items")->json()['items'], 'state'));
-		// The combo that holds it changed for those who keep a copy.
+		// The combos that hold it changed for those who keep a copy.
+		self::assertNotSame($retired['etag'], $before['etag']);
 		self::assertNotSame($alice->get("/combos/$basics")->json()['etag'], $before['etag']);
 		self::assertSame(200, $alice->put("/items/$socks", ['state' => 'active'] + $item)->status);
 		self::assertSame(0, $alice->get("/combos/$outfit")->json()['unavailable_items']);
@@ -291,7 +292,7 @@ final class ComboTest extends ApiTestCase {
 		self::assertSame(204, $alice->delete("/categories/$category")->status);
 	}
 
-	public function testAComboMayHoldItemsOfOtherWardrobesAndExistsOnlyForThoseWhoSeeThemAll(): void {
+	public function testAComboMayHoldItemsOfOtherWardrobesAndExistsForOthersOnlyIfTheySeeThemAll(): void {
 		$alice = self::as('alice');
 		$bob = self::as('bob');
 		$own = self::item();
@@ -334,11 +335,10 @@ final class ComboTest extends ApiTestCase {
 		self::assertSame(204, self::as('carol')->delete("/grants/$carolToBob")->status);
 		self::assertSame([$plain], self::ids(self::all($bob, '/combos')));
 
-		// The rule holds for the author as well: without the item, no
-		// combo, until the item can be seen again.
+		// alice, whose combos they are, keeps them without the item.
 		self::assertSame(204, self::as('carol')->delete("/grants/$carolToAlice")->status);
-		self::assertSame([$plain], self::ids(self::all($alice, '/combos')));
-		self::assertError(404, 'not_found', $alice->get("/combos/$mixed"));
+		self::assertCount(4, self::all($alice, '/combos'));
+		self::assertSame([$plain], self::ids(self::all($bob, '/combos')));
 		self::grant('carol', 'user', 'alice', 'view');
 		self::assertCount(4, self::all($alice, '/combos'));
 
@@ -347,6 +347,119 @@ final class ComboTest extends ApiTestCase {
 		self::assertSame(204, self::as('carol')->delete("/items/$carols")->status);
 		self::assertSame([$own], array_column($alice->get("/combos/$mixed/items")->json()['items'], 'item'));
 		self::assertCount(4, self::all($bob, '/combos'));
+	}
+
+	public function testWhatTheOwnerOfAComboCanNoLongerSeeIsAGapInIt(): void {
+		$alice = self::as('alice');
+		$carol = self::as('carol');
+		$own = self::item();
+		$hat = self::item(['name' => 'A borrowed hat'], 'carol');
+		$carolsCombo = self::combo([self::itemMember($hat)], 'carol', ['name' => 'Of the hat']);
+		$grant = self::grant('carol', 'user', 'alice', 'view');
+		$layer = self::all($alice, '/layers')[0]['id'];
+		$outfit = self::combo([
+			self::itemMember($own),
+			self::itemMember($hat, ['layer' => $layer, 'placement' => ['x' => 0.25, 'y' => 0.1, 'scale' => 1, 'rotation' => 0, 'z' => 1]]),
+			self::comboMember($carolsCombo),
+		], 'alice', ['listed' => true]);
+		$outer = self::combo([self::comboMember($outfit)]);
+		$before = $alice->get("/combos/$outfit")->json();
+		self::assertSame([false, false, false], array_column($before['members'], 'missing'));
+		self::assertSame([], $alice->get("/combos/$outfit/items")->json()['missing']);
+
+		self::assertSame(204, $carol->delete("/grants/$grant")->status);
+		$shown = $alice->get("/combos/$outfit");
+		$gaps = $shown->json();
+		self::assertSame([false, true, true], array_column($gaps['members'], 'missing'));
+		// The place in the outfit is alice's, and stays.
+		$expected = ['missing' => true, 'item' => null, 'item_wardrobe' => null] + $before['members'][1];
+		self::assertEquals($expected, $gaps['members'][1]);
+		self::assertNull($gaps['members'][2]['combo']);
+		self::assertNull($gaps['members'][2]['combo_wardrobe']);
+		self::assertSame(2, $gaps['unavailable_items']);
+		self::assertSame(2, $alice->get("/combos/$outer")->json()['unavailable_items']);
+		self::assertNotSame($before['etag'], $gaps['etag']);
+		$flat = $alice->get("/combos/$outer/items");
+		self::assertSame([$own], array_column($flat->json()['items'], 'item'));
+		self::assertSame([$layer, null], array_map(static fn (array $gap): ?string => $gap['layer']['id'] ?? null, $flat->json()['missing']));
+		// Nothing of what is carol's is in any answer.
+		$list = $alice->get('/combos');
+		foreach ([$hat, $carolsCombo, self::wardrobeId('carol'), 'hat'] as $carols) {
+			foreach ([$shown, $flat, $list] as $answer) {
+				self::assertStringNotContainsString($carols, $answer->body);
+			}
+		}
+		self::assertSame([], self::all($alice, '/combos', ['item' => $hat]));
+
+		// What carol does with the hat can't be told from the outfit.
+		$item = $carol->get("/items/$hat")->json();
+		self::assertSame(200, $carol->put("/items/$hat", ['state' => 'retired', 'name' => 'Old'] + $item)->status);
+		self::assertSame($shown->body, $alice->get("/combos/$outfit")->body);
+		self::assertSame($list->body, $alice->get('/combos')->body);
+		self::assertSame(200, $carol->put("/items/$hat", $item)->status);
+
+		// The outfit can be changed around the gaps, which stay.
+		self::assertError(412, 'etag_mismatch', $alice->put("/combos/$outfit", $gaps, ['If-Match' => '"' . $before['etag'] . '"']));
+		$renamed = $alice->put("/combos/$outfit", ['name' => 'Renamed'] + $gaps, ['If-Match' => '"' . $gaps['etag'] . '"']);
+		self::assertSame(200, $renamed->status, $renamed->body);
+		self::assertSame($gaps['members'], $renamed->json()['members']);
+
+		// A gap is kept where it is, and can't be put anywhere else; the
+		// id of the hat is no more than any other id.
+		foreach (['/combos/' . self::uuid(), "/combos/$outer"] as $elsewhere) {
+			$refused = $alice->put($elsewhere, ['name' => 'Copy', 'members' => $gaps['members']]);
+			self::assertSame(422, $refused->status, $refused->body);
+			self::assertSame(['members.1.item', 'members.2.combo'], array_keys($refused->json()['fields']));
+		}
+		$real = $alice->put("/combos/$outfit", ['name' => 'Renamed', 'members' => [['item' => $hat] + $gaps['members'][1]]]);
+		$imagined = $alice->put("/combos/$outfit", ['name' => 'Renamed', 'members' => [['item' => self::uuid()] + $gaps['members'][1]]]);
+		self::assertSame(422, $real->status, $real->body);
+		self::assertSame($imagined->body, $real->body);
+
+		// With the grant everything is there again, as it was.
+		$again = self::grant('carol', 'user', 'alice', 'view');
+		self::assertSame($before['members'], $alice->get("/combos/$outfit")->json()['members']);
+		self::assertSame(204, $carol->delete("/grants/$again")->status);
+
+		// A gap can be filled or removed, and goes with the item.
+		$filled = $alice->put("/combos/$outfit", ['name' => 'Filled', 'members' => [
+			$gaps['members'][1], ['item' => $own, 'type' => 'item', 'combo' => null] + $gaps['members'][2],
+		]]);
+		self::assertSame(200, $filled->status, $filled->body);
+		self::assertSame([true, false], array_column($filled->json()['members'], 'missing'));
+		self::assertSame(204, $carol->delete("/items/$hat")->status);
+		self::assertSame([$own], array_column($alice->get("/combos/$outfit")->json()['members'], 'item'));
+		self::assertSame(204, $alice->delete("/combos/$outfit")->status);
+	}
+
+	public function testAGapOfOnesOwnComboHidesTheCombosOfOthersThatHoldIt(): void {
+		$alice = self::as('alice');
+		$bob = self::as('bob');
+		$hat = self::item([], 'carol');
+		$carolToAlice = self::grant('carol', 'user', 'alice', 'view');
+		$carolToBob = self::grant('carol', 'user', 'bob', 'view');
+		$bobToAlice = self::grant('bob', 'user', 'alice', 'view');
+		self::grant('alice', 'user', 'bob', 'edit');
+		$bobs = self::combo([self::itemMember($hat)], 'bob');
+		$around = self::combo([self::comboMember($bobs)]);
+		self::assertSame(200, $bob->get("/combos/$around")->status);
+
+		self::assertSame(204, self::as('carol')->delete("/grants/$carolToBob")->status);
+		// His own combo has a gap, and alice's that holds it is not his.
+		self::assertSame([$bobs], self::ids(self::all($bob, '/combos')));
+		self::assertError(404, 'not_found', $bob->get("/combos/$around"));
+		self::assertError(404, 'not_found', $bob->get("/combos/$around/items"));
+		// alice sees both.
+		self::assertEqualsCanonicalizing([$bobs, $around], self::ids(self::all($alice, '/combos')));
+
+		// Without carol's grant bob's combo doesn't exist for alice: hers
+		// has one gap, whatever is in his.
+		self::assertSame(204, self::as('carol')->delete("/grants/$carolToAlice")->status);
+		self::assertSame([$around], self::ids(self::all($alice, '/combos')));
+		$gap = $alice->get("/combos/$around")->json();
+		self::assertSame([[true, null]], array_map(static fn (array $member): array => [$member['missing'], $member['combo']], $gap['members']));
+		self::assertSame(204, self::as('bob')->delete("/grants/$bobToAlice")->status);
+		self::assertSame($gap, $alice->get("/combos/$around")->json());
 	}
 
 	public function testAGranteeMakesCombosOnlyWithThePermission(): void {
@@ -369,8 +482,10 @@ final class ComboTest extends ApiTestCase {
 		self::assertSame([$combo], self::ids(self::all(self::as('alice'), '/combos')));
 
 		self::assertSame(204, self::as('alice')->delete("/grants/$grant")->status);
-		// Without the grant his own combo is hidden from him too.
-		self::assertSame([], self::all($bob, '/combos'));
+		// Without the grant his own combo is left, with a gap.
+		$left = self::all($bob, '/combos');
+		self::assertSame([$own->json()['id']], self::ids($left));
+		self::assertSame([null, $mine], array_column($left[0]['members'], 'item'));
 		self::grant('alice', 'user', 'bob', 'edit');
 		self::assertCount(2, self::all($bob, '/combos'));
 		self::assertSame('Renamed', $bob->put("/combos/$combo", ['name' => 'Renamed'])->json()['name']);

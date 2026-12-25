@@ -1453,7 +1453,7 @@ paths:
       operationId: listCombos
       summary: The combos this user may see
       description: >
-        Of every wardrobe the user may see, in one list. A combo exists for a user only if they may see its wardrobe and every item in it, at any depth.
+        Of every wardrobe the user may see, in one list. A combo of another user's wardrobe exists for a user only if they may see every item in it, at any depth. The combos of their own wardrobe are always there; what they may not see (any more) in one is a member that is `missing`.
       parameters:
         - $ref: "#/components/parameters/WardrobeFilter"
         - name: listed
@@ -1623,8 +1623,8 @@ paths:
       summary: A combo flattened
       description: >
         The items of the combo and of the combos in it, at any depth, each
-        once and with the layer it is worn in, and the slots that are
-        still open.
+        once and with the layer it is worn in, the slots that are still
+        open, and what is missing.
       parameters:
         - $ref: "#/components/parameters/WardrobeOfId"
       responses:
@@ -1634,7 +1634,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, slots]
+                required: [items, slots, missing]
                 properties:
                   items:
                     type: array
@@ -1666,6 +1666,21 @@ paths:
                           $ref: "#/components/schemas/Uuid"
                         wardrobe:
                           $ref: "#/components/schemas/Uuid"
+                        layer:
+                          $ref: "#/components/schemas/LayerRef"
+                        path:
+                          type: array
+                          items:
+                            $ref: "#/components/schemas/Uuid"
+                  missing:
+                    description: >
+                      The items and combos in it that the user may not see (any
+                      more). The layer is null unless the combo names one.
+                    type: array
+                    items:
+                      type: object
+                      required: [layer, path]
+                      properties:
                         layer:
                           $ref: "#/components/schemas/LayerRef"
                         path:
@@ -3218,7 +3233,7 @@ components:
           maxItems: 200
           items:
             type: object
-            required: [id, type, item, item_wardrobe, combo, combo_wardrobe, category, layer, keep_layers, placement]
+            required: [id, type, missing, item, item_wardrobe, combo, combo_wardrobe, category, layer, keep_layers, placement]
             properties:
               id:
                 $ref: "#/components/schemas/Uuid"
@@ -3226,6 +3241,12 @@ components:
                 type: string
                 enum: [item, combo, slot]
                 description: An item, another combo, or an open slot for any item of a category.
+              missing:
+                type: boolean
+                description: >
+                  The item or the combo is one the user may not see (any more).
+                  It is null here, and there again when they may. Only in
+                  combos of the user's own wardrobe.
               item:
                 description: For the type `item`.
                 oneOf:
@@ -3272,7 +3293,7 @@ components:
         unavailable_items:
           type: integer
           minimum: 0
-          description: How many of its items, at any depth, are retired.
+          description: How many of its items, at any depth, are retired or `missing`.
         created_at:
           $ref: "#/components/schemas/Timestamp"
         updated_at:
@@ -3310,7 +3331,10 @@ components:
         members:
           type: array
           maxItems: 200
-          description: In their order. They replace the members there are.
+          description: >
+            In their order. They replace the members there are. A member that is
+            `missing` stays as it is when it is sent back with its `id` and
+            `type` and without an item or a combo; left out, it is removed.
           items:
             type: object
             required: [type]

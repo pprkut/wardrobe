@@ -362,6 +362,10 @@ grantee's choice alone, is off by default, and the owner can't see it.
 - **A combo is visible to someone only if they may see the combo's
   wardrobe and every item in it,** at any depth. Otherwise it doesn't
   exist for them: not in lists, not by id, not in counts.
+- **The owner of the combo's wardrobe always sees the combo.** An item in
+  it that they can no longer see is a gap: that something is missing, and
+  where, but nothing of the item. The gap can be kept, removed or
+  replaced, and is the item again when they can see it again.
 - **A wear event is shown per item.** Someone who may see an item sees
   that it was worn, when, and by whom. They see the outfit only if that
   outfit is visible to them, and the other items of the event only as far

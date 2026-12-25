@@ -47,9 +47,9 @@ class ComboService extends EntityService {
 	private array $combos = [];
 	/** @var array<int, list<array<string, mixed>>> combo id => its members in order */
 	private array $members = [];
-	/** @var array<int, list<int>> combo id => the items in it at any depth */
-	private array $itemIds = [];
-	/** @var array<int, int> combo id => how many items and slots it holds */
+	/** @var array<string, array<int, array{items: array<int, true>, gaps: array<string, true>}>> user id => combo id => what is in it at any depth */
+	private array $contents = [];
+	/** @var array<string, array<int, int>> user id => combo id => how many items and slots it holds */
 	private array $sizes = [];
 	/** @var array<int, array<string, mixed>> item id => row */
 	private array $itemRows = [];
@@ -94,9 +94,15 @@ class ComboService extends EntityService {
 	}
 
 	/**
-	 * Which combos exist for a viewer: those of the wardrobes they may
-	 * see whose items they may all see, whose slots name a category they
-	 * may see, and whose nested combos exist for them too.
+	 * Which combos exist for a viewer: all of their own wardrobe, and
+	 * those of the other wardrobes they may see that are complete for
+	 * them: whose items they may all see, at any depth, and whose slots
+	 * name a category they may see.
+	 *
+	 * In a combo of their own, what they may not see is a gap(). To
+	 * anyone else a gap would tell that there is something they may not
+	 * see, so the combo doesn't exist for them; also if it is the
+	 * viewer's own combo with a gap that is nested in someone else's.
 	 *
 	 * @return array<int, bool> combo id => visible
 	 */
@@ -128,11 +134,11 @@ class ComboService extends EntityService {
 		$this->load(Tables::ITEMS, array_keys($itemIds), $this->itemRows);
 		$this->load(Tables::CATEGORIES, array_keys($categoryIds), $this->categoryRows);
 
-		$visible = [];
+		$complete = [];
 		$visiting = [];
-		$decide = function (int $id) use (&$decide, &$visible, &$visiting, $candidates, $viewer): bool {
-			if (isset($visible[$id])) {
-				return $visible[$id];
+		$decide = function (int $id) use (&$decide, &$complete, &$visiting, $candidates, $viewer): bool {
+			if (isset($complete[$id])) {
+				return $complete[$id];
 			}
 			if (!isset($candidates[$id]) || isset($visiting[$id])) {
 				return false;
@@ -156,12 +162,44 @@ class ComboService extends EntityService {
 				}
 			}
 			unset($visiting[$id]);
-			return $visible[$id] = $result;
+			return $complete[$id] = $result;
 		};
-		foreach (array_keys($candidates) as $id) {
-			$decide($id);
+		$visible = [];
+		foreach ($candidates as $id => $combo) {
+			$visible[$id] = (int)$combo['wardrobe_id'] === $viewer->own()->id || $decide($id);
 		}
 		return $this->visible[$viewer->userId] = $visible;
+	}
+
+	/**
+	 * Whether a member of a combo that exists for the viewer is a gap to
+	 * them: an item or a combo they may not see (any more). Nothing of it
+	 * is shown but that it is there, not even its id.
+	 *
+	 * @param array<string, mixed> $member
+	 */
+	private function gap(Viewer $viewer, array $member): bool {
+		if ($member['kind'] === 'item') {
+			$item = $this->itemRows[(int)$member['item_id']] ?? null;
+			return $item === null || $viewer->item($item) === null;
+		}
+		return $member['kind'] === 'combo' && !($this->visibility($viewer)[(int)$member['child_combo_id']] ?? false);
+	}
+
+	/**
+	 * What a member refers to if the body leaves it out because it is a
+	 * gap: the member stays as it is, whatever it is.
+	 *
+	 * @param array<string, mixed>|null $existing the combo's row
+	 * @param 'item_id'|'child_combo_id' $column
+	 */
+	private function kept(Viewer $viewer, ?array $existing, string $uuid, string $kind, string $column): ?int {
+		foreach ($existing === null ? [] : ($this->members[(int)$existing['id']] ?? []) as $member) {
+			if ($member['uuid'] === $uuid && $member['kind'] === $kind && $this->gap($viewer, $member)) {
+				return (int)$member[$column];
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -181,7 +219,7 @@ class ComboService extends EntityService {
 		$this->visible = [];
 		$this->combos = [];
 		$this->members = [];
-		$this->itemIds = [];
+		$this->contents = [];
 		$this->sizes = [];
 		$this->itemRows = [];
 	}
@@ -228,7 +266,7 @@ class ComboService extends EntityService {
 		}
 		$size = 0;
 		foreach ($members as $member) {
-			$size += $member['child_combo_id'] === null ? 1 : $this->size((int)$member['child_combo_id']);
+			$size += $member['child_combo_id'] === null ? 1 : $this->size($viewer, (int)$member['child_combo_id']);
 		}
 		if ($size > self::MAX_ENTRIES) {
 			$input->error('members', 'Must hold at most ' . self::MAX_ENTRIES . ' things, counted through the combos in it.');
@@ -258,7 +296,8 @@ class ComboService extends EntityService {
 		$categoryId = null;
 
 		if ($kind === 'item') {
-			$item = $member->uuid('item', true);
+			$itemId = $member->has('item') ? null : $this->kept($viewer, $existing, $uuid, 'item', 'item_id');
+			$item = $itemId === null ? $member->uuid('item', true) : null;
 			if ($item !== null) {
 				// Any item the author may see, from any wardrobe: in the
 				// combo's own unless the member says where.
@@ -272,7 +311,8 @@ class ComboService extends EntityService {
 				}
 			}
 		} elseif ($kind === 'combo') {
-			$combo = $member->uuid('combo', true);
+			$comboId = $member->has('combo') ? null : $this->kept($viewer, $existing, $uuid, 'combo', 'child_combo_id');
+			$combo = $comboId === null ? $member->uuid('combo', true) : null;
 			if ($combo !== null) {
 				$found = $member->has('combo_wardrobe')
 					? $this->find($viewer, $combo, $member->raw('combo_wardrobe'))
@@ -381,11 +421,13 @@ class ComboService extends EntityService {
 		$this->visibility($viewer);
 		$members = [];
 		foreach ($this->members[(int)$row['id']] ?? [] as $member) {
-			$item = $member['item_id'] === null ? null : ($this->itemRows[(int)$member['item_id']] ?? null);
-			$combo = $member['child_combo_id'] === null ? null : ($this->combos[(int)$member['child_combo_id']] ?? null);
+			$gap = $this->gap($viewer, $member);
+			$item = $gap || $member['item_id'] === null ? null : ($this->itemRows[(int)$member['item_id']] ?? null);
+			$combo = $gap || $member['child_combo_id'] === null ? null : ($this->combos[(int)$member['child_combo_id']] ?? null);
 			$members[] = [
 				'id' => (string)$member['uuid'],
 				'type' => (string)$member['kind'],
+				'missing' => $gap,
 				'item' => $item === null ? null : (string)$item['uuid'],
 				'item_wardrobe' => $item === null ? null : $viewer->wardrobe((int)$item['wardrobe_id'])?->uuid,
 				'combo' => $combo === null ? null : (string)$combo['uuid'],
@@ -396,61 +438,95 @@ class ComboService extends EntityService {
 				'placement' => $member['placement'] === null ? null : json_decode((string)$member['placement'], true),
 			];
 		}
-		$unavailable = 0;
-		foreach ($this->itemIds((int)$row['id']) as $itemId) {
-			if (($this->itemRows[$itemId]['state'] ?? null) === 'retired') {
-				$unavailable++;
-			}
-		}
 		return [
 			'name' => (string)$row['name'],
 			'note' => $row['note'] === null ? null : (string)$row['note'],
 			'tags' => array_values(ItemService::decode($row['tags'])),
 			'listed' => (bool)$row['listed'],
 			'members' => $members,
-			'unavailable_items' => $unavailable,
+			'unavailable_items' => count($this->unavailable($viewer, (int)$row['id'])),
 		];
 	}
 
 	/**
-	 * The items of a combo at any depth, each once, as database ids. Each
-	 * combo is looked into once, however often it is nested.
-	 *
-	 * @return list<int>
+	 * Two viewers may see a combo differently, and it shows the state of
+	 * what is in it: its etag has both in it. So nothing is written to the
+	 * combo when an item is retired, which would tell its owner about an
+	 * item they may not see any more.
 	 */
-	private function itemIds(int $comboId): array {
-		if (isset($this->itemIds[$comboId])) {
-			return $this->itemIds[$comboId];
-		}
-		// Against cycles: a combo on the way adds nothing to itself.
-		$this->itemIds[$comboId] = [];
-		$ids = [];
-		foreach ($this->members[$comboId] ?? [] as $member) {
-			if ($member['kind'] === 'item' && $member['item_id'] !== null) {
-				$ids[(int)$member['item_id']] = true;
-			} elseif ($member['kind'] === 'combo') {
-				foreach ($this->itemIds((int)$member['child_combo_id']) as $id) {
-					$ids[$id] = true;
-				}
+	#[\Override]
+	protected function etag(array $row): string {
+		$viewer = $this->access->viewer();
+		$this->visibility($viewer);
+		$unavailable = $this->unavailable($viewer, (int)$row['id']);
+		return $unavailable === [] ? (string)$row['etag'] : md5($row['etag'] . ' ' . implode(' ', $unavailable));
+	}
+
+	/**
+	 * What is in a combo, at any depth, and can't be worn: the retired
+	 * items and the gaps, each once.
+	 *
+	 * @return list<string>
+	 */
+	private function unavailable(Viewer $viewer, int $comboId): array {
+		$contents = $this->contents($viewer, $comboId);
+		$unavailable = array_keys($contents['gaps']);
+		foreach (array_keys($contents['items']) as $itemId) {
+			if (($this->itemRows[$itemId]['state'] ?? null) === 'retired') {
+				$unavailable[] = 'item ' . $itemId;
 			}
 		}
-		return $this->itemIds[$comboId] = array_keys($ids);
+		sort($unavailable);
+		return $unavailable;
+	}
+
+	/**
+	 * The items of a combo at any depth, each once, as database ids, and
+	 * the gaps in it, as the members they are. Each combo is looked into
+	 * once, however often it is nested.
+	 *
+	 * @return array{items: array<int, true>, gaps: array<string, true>}
+	 */
+	private function contents(Viewer $viewer, int $comboId): array {
+		if (isset($this->contents[$viewer->userId][$comboId])) {
+			return $this->contents[$viewer->userId][$comboId];
+		}
+		// Against cycles: a combo on the way adds nothing to itself.
+		$this->contents[$viewer->userId][$comboId] = ['items' => [], 'gaps' => []];
+		$items = [];
+		$gaps = [];
+		foreach ($this->members[$comboId] ?? [] as $member) {
+			if ($this->gap($viewer, $member)) {
+				$gaps['gap ' . $comboId . ' ' . $member['uuid']] = true;
+			} elseif ($member['kind'] === 'item') {
+				$items[(int)$member['item_id']] = true;
+			} elseif ($member['kind'] === 'combo') {
+				$nested = $this->contents($viewer, (int)$member['child_combo_id']);
+				$items += $nested['items'];
+				$gaps += $nested['gaps'];
+			}
+		}
+		return $this->contents[$viewer->userId][$comboId] = ['items' => $items, 'gaps' => $gaps];
 	}
 
 	/**
 	 * How many items and slots a combo holds, a combo that is nested
-	 * twice counted twice. Counting stops a little above the limit.
+	 * twice counted twice, and a gap as one thing. Counting stops a little
+	 * above the limit.
 	 */
-	private function size(int $comboId): int {
-		if (isset($this->sizes[$comboId])) {
-			return $this->sizes[$comboId];
+	private function size(Viewer $viewer, int $comboId): int {
+		if (!($this->visibility($viewer)[$comboId] ?? false)) {
+			return 1;
 		}
-		$this->sizes[$comboId] = 0;
+		if (isset($this->sizes[$viewer->userId][$comboId])) {
+			return $this->sizes[$viewer->userId][$comboId];
+		}
+		$this->sizes[$viewer->userId][$comboId] = 0;
 		$size = 0;
 		foreach ($this->members[$comboId] ?? [] as $member) {
-			$size += $member['kind'] === 'combo' ? $this->size((int)$member['child_combo_id']) : 1;
+			$size += $member['kind'] === 'combo' ? $this->size($viewer, (int)$member['child_combo_id']) : 1;
 		}
-		return $this->sizes[$comboId] = min($size, self::MAX_ENTRIES + 1);
+		return $this->sizes[$viewer->userId][$comboId] = min($size, self::MAX_ENTRIES + 1);
 	}
 
 	/**
@@ -479,7 +555,7 @@ class ComboService extends EntityService {
 			$itemId = (int)$found[0]['id'];
 		}
 
-		$rows = array_values(array_filter($rows, function (array $row) use ($wardrobes, $listed, $mine, $owner, $tag, $words, $itemId): bool {
+		$rows = array_values(array_filter($rows, function (array $row) use ($viewer, $wardrobes, $listed, $mine, $owner, $tag, $words, $itemId): bool {
 			$wardrobe = $wardrobes[(int)$row['wardrobe_id']];
 			if ($listed !== null && (bool)$row['listed'] !== $listed) {
 				return false;
@@ -494,7 +570,7 @@ class ComboService extends EntityService {
 			if ($tag !== null && !in_array($tag, $tags, true)) {
 				return false;
 			}
-			if ($itemId !== null && !in_array($itemId, $this->itemIds((int)$row['id']), true)) {
+			if ($itemId !== null && !isset($this->contents($viewer, (int)$row['id'])['items'][$itemId])) {
 				return false;
 			}
 			$text = mb_strtolower($row['name'] . ' ' . $row['note'] . ' ' . implode(' ', $tags));
@@ -524,21 +600,22 @@ class ComboService extends EntityService {
 
 	/**
 	 * A combo flattened: its items at any depth with the layer each is
-	 * worn in, each item once, and the slots that are still open.
+	 * worn in, each item once, the slots that are still open, and the gaps.
 	 *
-	 * @return array{items: list<array<string, mixed>>, slots: list<array<string, mixed>>}
+	 * @return array{items: list<array<string, mixed>>, slots: list<array<string, mixed>>, missing: list<array<string, mixed>>}
 	 */
 	public function flatten(Viewer $viewer, string $uuid, mixed $wardrobeUuid): array {
 		[$row] = $this->find($viewer, $uuid, $wardrobeUuid) ?? throw ApiException::notFound();
-		if ($this->size((int)$row['id']) > self::MAX_ENTRIES) {
+		if ($this->size($viewer, (int)$row['id']) > self::MAX_ENTRIES) {
 			// It was within the limit when it was written, and a combo in
 			// it has grown since.
 			throw new ApiException(Http::STATUS_CONFLICT, 'combo_too_large', 'The combo holds more than ' . self::MAX_ENTRIES . ' things, counted through the combos in it.');
 		}
-		$entries = $this->walk((int)$row['id'], null, [], []);
+		$entries = $this->walk($viewer, (int)$row['id'], null, [], []);
 
 		$items = [];
 		$slots = [];
+		$missing = [];
 		foreach ($entries as $entry) {
 			$layer = $entry['layer'] === null ? null : ($this->layerRows[$entry['layer']] ?? null);
 			$shown = $layer === null ? null : [
@@ -564,21 +641,23 @@ class ComboService extends EntityService {
 					'layer' => $shown,
 					'path' => $entry['path'],
 				];
+			} else {
+				$missing[] = ['layer' => $shown, 'path' => $entry['path']];
 			}
 		}
-		return ['items' => array_values($items), 'slots' => $slots];
+		return ['items' => array_values($items), 'slots' => $slots, 'missing' => $missing];
 	}
 
 	/**
-	 * The items and slots of a combo in order, with the database id of
-	 * the layer each is in.
+	 * The items, slots and gaps of a combo in order, with the database id
+	 * of the layer each is in. A gap has neither an item nor a category.
 	 *
 	 * @param ?int $into the layer a combo further up puts everything in
 	 * @param list<string> $path the ids of the members that lead here
 	 * @param array<int, true> $seen
 	 * @return list<array{item: ?int, category: ?int, layer: ?int, path: list<string>}>
 	 */
-	private function walk(int $comboId, ?int $into, array $path, array $seen): array {
+	private function walk(Viewer $viewer, int $comboId, ?int $into, array $path, array $seen): array {
 		if (isset($seen[$comboId])) {
 			return [];
 		}
@@ -587,15 +666,25 @@ class ComboService extends EntityService {
 		foreach ($this->members[$comboId] ?? [] as $member) {
 			$here = [...$path, (string)$member['uuid']];
 			$own = $member['layer_id'] === null ? null : (int)$member['layer_id'];
+			if ($this->gap($viewer, $member)) {
+				// Only a layer the combo itself names: the usual one of the
+				// item's category would tell something of the item.
+				$layer = $into ?? $own;
+				if ($layer !== null) {
+					$this->load(Tables::LAYERS, [$layer], $this->layerRows);
+				}
+				$entries[] = ['item' => null, 'category' => null, 'layer' => $layer, 'path' => $here];
+				continue;
+			}
 			if ($member['kind'] === 'combo') {
 				$childId = (int)$member['child_combo_id'];
 				$target = $into;
 				if ($target === null && !(bool)$member['keep_layers']) {
 					// As a block: in the layer that was chosen, or else
 					// in the one most of its items are in.
-					$target = $own ?? $this->commonLayer($this->walk($childId, null, [], $seen));
+					$target = $own ?? $this->commonLayer($this->walk($viewer, $childId, null, [], $seen));
 				}
-				array_push($entries, ...$this->walk($childId, $target, $here, $seen));
+				array_push($entries, ...$this->walk($viewer, $childId, $target, $here, $seen));
 				continue;
 			}
 			if ($member['kind'] === 'item') {

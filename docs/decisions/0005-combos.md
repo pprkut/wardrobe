@@ -31,18 +31,51 @@ are unique within a wardrobe only (decision 0002).
 ### What exists for whom
 
 `ComboService::visibility()` computes, once per request, which combos
-exist for the viewer: those in a wardrobe they may see whose items they
-may all see (`Viewer::item()`), whose slots name a category they may see
-and whose nested combos exist for them too. The list, the lookup by id,
-the flattened list, the filter by item, and the check of a member that
-names a combo all go through it.
+exist for the viewer: all those of their own wardrobe, and those of
+another wardrobe they may see whose items they may all see
+(`Viewer::item()`), at any depth, and whose slots name a category they
+may see. The list, the lookup by id, the flattened list, the filter by
+item, and the check of a member that names a combo all go through it.
 
-The rule has no exception for the author or the owner. If alice builds
-an outfit with an item of carol's and carol removes her grant, the
-outfit doesn't exist for alice until she can see the item again. Showing
-it with a gap would tell her that the item is still there; showing it
-without the item would change what the outfit is. The outfit is not
-deleted, and comes back with the item.
+### A gap for the owner
+
+If alice builds an outfit with an item of carol's and carol removes her
+grant, alice keeps the outfit, and the item is a gap in it: a member that
+is `missing`. This was different at first: the outfit didn't exist for
+alice either until she could see the item again. The maintainer decided
+in the review that an outfit must not go because one item in it did.
+
+Considered:
+
+- *Showing the item as a retired one.* Name and photos would stay visible
+  after the grant is gone, and removing a grant takes effect at once and
+  completely.
+- *Removing the item from the outfit.* It wouldn't come back when a grant
+  is given again, and an outfit would lose items by a mistake of someone
+  else.
+- *The gap.* It tells alice that carol's item is still there, which is
+  less than she knew when she put it in, and that it was deleted, when the
+  gap goes. That is accepted.
+
+What a gap shows is its member: the id, the type, the layer and the
+placement that alice's combo gives it. It doesn't show the item's id, its
+wardrobe or its state, nor its usual layer, which would be one of carol's
+wardrobe: without a layer of its own a gap has none.
+
+- A `PUT` that sends the member back with its id and type and without an
+  item keeps it. Only a gap that is there can be kept, so nobody can put
+  an item they can't see into another combo.
+- Gaps count in `unavailable_items`.
+- The `etag` a viewer gets depends on the gaps and on which items are
+  retired. Retiring an item writes nothing to the combos it is in:
+  their `updated_at` would tell alice what carol does with an item she
+  may no longer see.
+- Only the owner of the combo's wardrobe sees gaps. To someone else a gap
+  would tell that there is something they may not see. A combo of bob's
+  with a gap, nested in one of alice's, hides alice's combo from bob; in
+  alice's own combo a nested combo that doesn't exist for her is a gap.
+
+### What stays visible
 
 One thing can't be hidden: an id is taken once per wardrobe. Someone who
 may edit a wardrobe and uses the id of a combo there that is hidden from
@@ -90,7 +123,7 @@ knows nothing of. It stays in the lists, and its flattened list answers
 - **Retired:** the item stays. The combo says how many of its items are
   retired (`unavailable_items`), the flattened list gives each item's
   state, and the combo's `etag` changes when the state of an item in it
-  does. The user decides what to do with the outfit.
+  does, at any depth, for those who see the item. The user decides what to do with the outfit.
 - A combo that is deleted leaves the combos it is nested in.
 
 ### Placements
@@ -104,5 +137,5 @@ is specified with the web UI (milestone 8, `docs/outfit-layout.md`).
 - Visibility of combos is computed from all combos and members of the
   visible wardrobes on each request that touches combos. Milestone 10
   measures that with a large wardrobe.
-- A client must be ready for an outfit to vanish and come back when
-  grants change; the change feed answers `reset` for that (milestone 6).
+- A client must be ready for an outfit of someone else to vanish and come
+  back when grants change, and for gaps in the user's own; the change feed answers `reset` for that (milestone 6).

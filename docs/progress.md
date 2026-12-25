@@ -295,12 +295,13 @@ Built:
   open slots.
 - Across wardrobes: a member may be an item or a combo of any wardrobe
   the author sees. `ComboService::visibility()` decides which combos
-  exist for a viewer: those whose wardrobe, items, slots and nested
-  combos they may all see. Every path asks it.
+  exist for a viewer: their own, and those of others whose items, slots
+  and nested combos they may all see. Every path asks it. In the
+  viewer's own combos, what they may not see is a gap (`missing`).
 - `ComboMembers`: an item that is deleted leaves the combos it is in, a
   combo that is deleted the combos it is nested in, a wardrobe that is
   deleted the combos of other wardrobes. A retired item stays and is
-  counted in `unavailable_items`; the combos change (`etag`) with it.
+  counted in `unavailable_items`; the combos' `etag` changes with it.
 - The wall tests: combos in the survey and by id, and a test in which
   the owner's grantees are outsiders to combos that hold a third
   user's item, directly and two levels down.
@@ -312,8 +313,10 @@ Decided (where the specification was silent), see
 - A retired item stays in its combos.
 - A slot's category and a member's layer are of the combo's own
   wardrobe.
-- The rule of §9 holds for the author too: a combo with an item that
-  its author can no longer see is hidden from them until they can.
+- An item that the owner of a combo can no longer see is a gap in it,
+  without anything of the item, and comes back with the grant. For
+  everyone else the combo doesn't exist (decided in the review; at first
+  it was hidden from its owner too).
 - The default layer of an item is that of its category; a nested combo
   keeps its layers unless `keep_layers` is false.
 - Members are part of the combo and replaced with it.
@@ -336,3 +339,6 @@ Open:
   wardrobe can't be used by them for a new combo: the answer is 403,
   which tells that the id is taken. It needs the id, which only someone
   who saw the combo earlier has. See decision 0005.
+- For milestone 6: the change feed must not tell the owner of a combo
+  that the state of an item changed that is a gap to them.
+- For milestone 8: the views have to show gaps, and send them back.

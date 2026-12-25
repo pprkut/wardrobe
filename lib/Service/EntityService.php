@@ -207,7 +207,7 @@ abstract class EntityService {
 				throw new ApiException(Http::STATUS_FORBIDDEN, 'forbidden', 'You may not change this.');
 			}
 			$preconditions->check(
-				$existing === null ? null : (string)$existing['etag'],
+				$existing === null ? null : $this->etag($existing),
 				fn (): ?array => $existing === null ? null : $this->present($existing, $wardrobe),
 			);
 			$input = new Input($body);
@@ -249,7 +249,7 @@ abstract class EntityService {
 		[$row, $wardrobe] = $this->find($viewer, $uuid, $wardrobeUuid) ?? throw ApiException::notFound();
 		AccessService::need($wardrobe, Permission::Edit);
 		$this->db->transaction(function () use ($row, $wardrobe, $preconditions): void {
-			$preconditions->check((string)$row['etag'], fn (): array => $this->present($row, $wardrobe));
+			$preconditions->check($this->etag($row), fn (): array => $this->present($row, $wardrobe));
 			$count = $this->usedBy((int)$row['id']);
 			if ($count > 0) {
 				throw new ApiException(
@@ -302,8 +302,19 @@ abstract class EntityService {
 			+ [
 				'created_at' => Time::format((int)$row['created_at']),
 				'updated_at' => Time::format((int)$row['updated_at']),
-				'etag' => (string)$row['etag'],
+				'etag' => $this->etag($row),
 			];
+	}
+
+	/**
+	 * The etag of the entity as the viewer sees it. Of an entity that
+	 * isn't the same for everyone, or that shows something of another,
+	 * it is more than what the row has.
+	 *
+	 * @param array<string, mixed> $row
+	 */
+	protected function etag(array $row): string {
+		return (string)$row['etag'];
 	}
 
 	/**
