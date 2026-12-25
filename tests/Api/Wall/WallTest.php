@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Wardrobe\Tests\Api\Wall;
 
 use OCA\Wardrobe\Tests\Support\Wall;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The wall (docs/spec.md §9): a user without access gets exactly what they
@@ -52,13 +53,24 @@ final class WallTest extends WallTestCase {
 		}
 	}
 
-	public function testByIdEverythingAnswersAnOutsiderAsIfItDidNotExist(): void {
-		foreach (self::OUTSIDERS as $outsider) {
-			foreach ($this->things as $kind => $ids) {
-				foreach ($ids as $id) {
-					Wall::assertAsIfUnknown(self::as($outsider), $kind, $id, ['wardrobe' => $this->wardrobe]);
-				}
-			}
+	/**
+	 * @return iterable<string, array{string, int}>
+	 */
+	public static function outsiders(): iterable {
+		return self::inParts(self::OUTSIDERS);
+	}
+
+	/**
+	 * @return iterable<string, array{string, int}>
+	 */
+	public static function grantees(): iterable {
+		return self::inParts([self::VIEWER, self::EDITOR]);
+	}
+
+	#[DataProvider('outsiders')]
+	public function testByIdEverythingAnswersAnOutsiderAsIfItDidNotExist(string $asking, int $part): void {
+		foreach ($this->thingsOfPart($part) as [$kind, $id]) {
+			Wall::assertAsIfUnknown(self::as($asking), $kind, $id, ['wardrobe' => $this->wardrobe]);
 		}
 		// Asking changed nothing.
 		self::assertCount(2, self::all(self::as(self::OWNER), '/grants'));
@@ -278,19 +290,16 @@ final class WallTest extends WallTestCase {
 		self::assertCount(2, self::all(self::as(self::OWNER), '/grants'));
 	}
 
-	public function testRemovingTheGrantsPutsTheGranteesOutside(): void {
+	#[DataProvider('grantees')]
+	public function testRemovingTheGrantsPutsTheGranteesOutside(string $former, int $part): void {
 		foreach (self::all(self::as(self::OWNER), '/grants') as $grant) {
 			self::assertSame(204, self::as(self::OWNER)->delete('/grants/' . $grant['id'])->status);
 		}
-		foreach ([self::VIEWER, self::EDITOR] as $former) {
-			foreach ($this->things as $kind => $ids) {
-				foreach ($ids as $id) {
-					Wall::assertAsIfUnknown(self::as($former), $kind, $id, ['wardrobe' => $this->wardrobe]);
-				}
-			}
-			self::assertSame([self::wardrobeId($former)], self::ids(self::all(self::as($former), '/wardrobes')));
-			self::assertSame([], self::all(self::as($former), '/received-grants'));
+		foreach ($this->thingsOfPart($part) as [$kind, $id]) {
+			Wall::assertAsIfUnknown(self::as($former), $kind, $id, ['wardrobe' => $this->wardrobe]);
 		}
+		self::assertSame([self::wardrobeId($former)], self::ids(self::all(self::as($former), '/wardrobes')));
+		self::assertSame([], self::all(self::as($former), '/received-grants'));
 	}
 
 	public function testErrorsDoNotTellAnOutsiderAnything(): void {

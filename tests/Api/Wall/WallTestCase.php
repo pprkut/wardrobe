@@ -75,6 +75,38 @@ abstract class WallTestCase extends ApiTestCase {
 		$this->build();
 	}
 
+	/** Into how many tests the questions about every single thing are split. */
+	private const PARTS = 4;
+
+	/**
+	 * @param list<string> $users
+	 * @return iterable<string, array{string, int}>
+	 */
+	protected static function inParts(array $users): iterable {
+		foreach ($users as $user) {
+			for ($part = 0; $part < self::PARTS; $part++) {
+				yield $user . ', part ' . ($part + 1) => [$user, $part];
+			}
+		}
+	}
+
+	/**
+	 * A part of all the things there are. Together the parts are
+	 * everything, whatever kinds there are, and can be asked about side by
+	 * side.
+	 *
+	 * @return list<array{string, string}> kind and id
+	 */
+	protected function thingsOfPart(int $part): array {
+		$all = [];
+		foreach ($this->things as $kind => $ids) {
+			foreach ($ids as $id) {
+				$all[] = [$kind, $id];
+			}
+		}
+		return array_values(array_filter($all, static fn (int $i): bool => $i % self::PARTS === $part, ARRAY_FILTER_USE_KEY));
+	}
+
 	/**
 	 * Makes one of everything a later milestone added, in the owner's
 	 * wardrobe, and records it in $things.
