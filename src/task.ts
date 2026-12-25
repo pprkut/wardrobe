@@ -49,6 +49,8 @@ export function useTask() {
  */
 export function describe(error: ApiError): string {
 	switch (error.code) {
+		case 'unreachable':
+			return t('wardrobe', 'The server can\'t be reached. Check the connection and try again.')
 		case 'etag_mismatch':
 			return t('wardrobe', 'Someone else changed this in the meantime. Reload and try again.')
 		case 'in_use':

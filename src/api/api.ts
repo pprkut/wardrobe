@@ -6,6 +6,7 @@ import type { Page } from './types.ts'
 export type Query = Record<string, string | number | boolean | null | undefined>
 
 export interface Answer {
+	/** The HTTP status, or 0 if there was no answer. */
 	status: number
 	data: unknown
 }
@@ -54,6 +55,9 @@ export class Api {
 		// A filter without a value is no filter.
 		const query = Object.fromEntries(Object.entries(options.query ?? {}).filter(([, value]) => value !== null && value !== undefined && value !== ''))
 		const answer = await this.transport.request(method, path, { ...options, query })
+		if (answer.status === 0) {
+			throw new ApiError(0, 'unreachable', '')
+		}
 		if (answer.status >= 400) {
 			const body = (answer.data ?? {}) as ErrorBody
 			throw new ApiError(answer.status, body.code ?? 'unknown', body.message ?? '', body.fields ?? {}, body.count ?? null)

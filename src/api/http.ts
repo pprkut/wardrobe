@@ -29,7 +29,7 @@ export class HttpTransport implements Transport {
 	private readonly base = generateUrl('/apps/wardrobe/api/v1')
 
 	async request(method: string, path: string, options: { query?: Query, body?: unknown, headers?: Record<string, string> } = {}): Promise<Answer> {
-		const response = await axios.request({
+		const answer = axios.request({
 			method,
 			url: this.base + path,
 			params: clean(options.query),
@@ -38,6 +38,13 @@ export class HttpTransport implements Transport {
 			// An error of the API is an answer, not an exception.
 			validateStatus: () => true,
 		})
+		let response
+		try {
+			response = await answer
+		} catch {
+			// What is still thrown is that no answer came.
+			return { status: 0, data: null }
+		}
 		return { status: response.status, data: response.data }
 	}
 

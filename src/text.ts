@@ -61,10 +61,12 @@ export function day(date: string | null): string {
 }
 
 /**
- * Today, as the server writes a date.
+ * Today where the user is, as the server writes a date. The server can't
+ * know that day: for hours around midnight it is another one there.
  */
 export function today(): string {
-	return new Date().toISOString().slice(0, 10)
+	const now = new Date()
+	return [String(now.getFullYear()).padStart(4, '0'), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
 }
 
 /**

@@ -186,7 +186,7 @@ export class FakeServer implements Transport {
 			photos: { condition: null, role: 'main', position: this.rows.photos.length, width: null, height: null, has_original: false, has_mask: false, missing: false, displayed: null, version: 1 },
 			combos: { listed: true },
 			'wear-events': { time: null, status: 'worn', occasion: null, note: null, logged_by: 'alice', partial: false },
-			'care-events': { note: null, items: [] },
+			'care-events': { note: null, items: [], logged_by: 'alice' },
 		}[collection] as Record<string, unknown>
 		const row = {
 			wardrobe: OWN,

@@ -176,6 +176,7 @@ export interface CareEvent extends Entity {
 	kind: string
 	date: string
 	note: string | null
+	logged_by: string
 	items: string[]
 }
 
