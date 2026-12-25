@@ -113,7 +113,7 @@ interface Row extends Entity {
 
 const props = defineProps<{
 	/** Which of the user's lists: its path in the API. */
-	kind: 'layers' | 'storage-places' | 'care-kinds'
+	kind: 'storage-places' | 'care-kinds'
 }>()
 
 const store = useStore()
@@ -122,9 +122,8 @@ const rows = ref<Row[]>([])
 const fresh = ref('')
 const done = ref('')
 
-const titles = { layers: t('wardrobe', 'Layers'), 'storage-places': t('wardrobe', 'Storage places'), 'care-kinds': t('wardrobe', 'Kinds of care') }
+const titles = { 'storage-places': t('wardrobe', 'Storage places'), 'care-kinds': t('wardrobe', 'Kinds of care') }
 const hints = {
-	layers: t('wardrobe', 'What is worn over what, from the skin outwards. An outfit shows its items by layer.'),
 	'storage-places': t('wardrobe', 'Where things are kept. A place can be inside another one.'),
 	'care-kinds': t('wardrobe', 'What can be done to care for an item.'),
 }

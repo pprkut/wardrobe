@@ -584,6 +584,9 @@ Fixed in the maintainer's review:
 - An item can say itself after how many wears it wants care; the number of
   its category is for those that don't (decision 0006). The Android app
   works out `care_due` by itself and has to follow.
+- Layers are no longer listed and named, and a category's usual layer is
+  not shown (decision 0008). The editor of outfits, in milestone 8, shows
+  them without names and adds them on demand.
 
 Open:
 

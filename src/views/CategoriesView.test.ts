@@ -33,7 +33,6 @@ test('the categories are a tree, and each can be changed', async () => {
 
 	await field(wrapper, 'Name').setValue('Shirts')
 	await field(wrapper, 'Below').setValue(w.shoes.id)
-	await field(wrapper, 'Usual layer').setValue(w.outer.id)
 	await field(wrapper, 'Where it is worn').setValue('whole')
 	await field(wrapper, 'Wears before care is due').setValue('')
 	await field(wrapper, 'Icon (its name)').setValue('')
@@ -42,7 +41,7 @@ test('the categories are a tree, and each can be changed', async () => {
 	expect(w.server.rows.categories.find((category) => category.id === w.tops.id)).toMatchObject({
 		name: 'Shirts',
 		parent: w.shoes.id,
-		default_layer: w.outer.id,
+		default_layer: null,
 		body_zone: 'whole',
 		wears_before_care: null,
 		icon: null,
@@ -59,10 +58,11 @@ test('a category is made, and deleted unless it is in use', async () => {
 	// Attributes belong to a category that exists.
 	expect(wrapper.find('section[aria-label="Attributes"]').exists()).toBe(false)
 	await field(wrapper, 'Name').setValue('Bags')
+	await field(wrapper, 'Below').setValue(w.clothing.id)
 	await wrapper.find('form').trigger('submit')
 	await flushPromises()
 	const bags = w.server.rows.categories.find((category) => category.name === 'Bags')!
-	expect(bags).toMatchObject({ parent: null, wardrobe: w.tops.wardrobe })
+	expect(bags).toMatchObject({ parent: w.clothing.id, wardrobe: w.tops.wardrobe, default_layer: w.main.id })
 	expect(w.server.writes).toEqual([`PUT /categories/${bags.id}`])
 	// It is the one in the form now, ready for its attributes.
 	expect(wrapper.find('h3').text()).toBe('Bags')

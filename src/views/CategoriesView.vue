@@ -90,17 +90,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						</div>
 						<div class="wdr-row">
 							<div class="wdr-field">
-								<label for="wdr-category-layer">{{ t('wardrobe', 'Usual layer') }}</label>
-								<select id="wdr-category-layer" v-model="form.default_layer">
-									<option :value="null">
-										{{ t('wardrobe', 'None') }}
-									</option>
-									<option v-for="layer in layers" :key="layer.id" :value="layer.id">
-										{{ layer.name }}
-									</option>
-								</select>
-							</div>
-							<div class="wdr-field">
 								<label for="wdr-category-zone">{{ t('wardrobe', 'Where it is worn') }}</label>
 								<select id="wdr-category-zone" v-model="form.body_zone">
 									<option :value="null">
@@ -228,7 +217,6 @@ const fresh = ref(blank())
 const wardrobe = computed(() => store.own?.id ?? '')
 const editable = computed(() => store.canEdit(wardrobe.value))
 const entries = computed(() => tree(store.categories.filter((category) => category.wardrobe === wardrobe.value), (a, b) => a.position - b.position))
-const layers = computed(() => store.layers.filter((layer) => layer.wardrobe === wardrobe.value).sort((a, b) => a.position - b.position))
 const existing = computed(() => store.category(wardrobe.value, chosen.value))
 const inherited = computed(() => store.attributesFor(wardrobe.value, chosen.value).filter((attribute) => attribute.category !== chosen.value))
 /** What was last sent: '' for the category, 'new' or the id of an attribute. */
@@ -317,7 +305,9 @@ async function save(): Promise<void> {
 		wardrobe: wardrobe.value,
 		name: form.name,
 		parent: form.parent,
-		default_layer: form.default_layer,
+		// Not shown: which layer an outfit starts with for its items. A new
+		// category takes that of the one above it.
+		default_layer: chosen.value === '' ? store.category(wardrobe.value, form.parent)?.default_layer ?? null : form.default_layer,
 		body_zone: form.body_zone,
 		wears_before_care: form.wears_before_care === '' ? null : Number(form.wears_before_care),
 		icon: form.icon === '' ? null : form.icon,

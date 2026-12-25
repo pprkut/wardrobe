@@ -18,14 +18,13 @@ test('the app has a way to every view, and starts with the items', async () => {
 	expect(links).toEqual([
 		['Items', '/items'],
 		['Categories', '/categories'],
-		['Layers', '/layers'],
 		['Storage places', '/storage-places'],
 		['Kinds of care', '/care-kinds'],
 	])
 	expect(router.currentRoute.value.name).toBe('items')
 	expect(wrapper.text()).toContain('A coat')
 
-	for (const [path, heading] of [['/categories', 'Categories'], ['/layers', 'Layers'], ['/storage-places', 'Storage places'], ['/care-kinds', 'Kinds of care'], ['/items/new', 'New item']] as const) {
+	for (const [path, heading] of [['/categories', 'Categories'], ['/storage-places', 'Storage places'], ['/care-kinds', 'Kinds of care'], ['/items/new', 'New item']] as const) {
 		await router.push(path)
 		await flushPromises()
 		expect(wrapper.find('h2').text()).toBe(heading)

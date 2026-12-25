@@ -17,7 +17,6 @@ export const routes: RouteRecordRaw[] = [
 	{ path: '/items/:wardrobe/:id', name: 'item', component: ItemView, props: true },
 	{ path: '/items/:wardrobe/:id/edit', name: 'item-edit', component: ItemEdit, props: true },
 	{ path: '/categories', name: 'categories', component: CategoriesView },
-	{ path: '/layers', name: 'layers', component: SimpleListView, props: { kind: 'layers' } },
 	{ path: '/storage-places', name: 'storage-places', component: SimpleListView, props: { kind: 'storage-places' } },
 	{ path: '/care-kinds', name: 'care-kinds', component: SimpleListView, props: { kind: 'care-kinds' } },
 ]

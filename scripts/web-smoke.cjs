@@ -133,7 +133,7 @@ async function main() {
 	await page.waitForSelector('table.wdr-table')
 	await shot('items-list')
 
-	for (const path of ['categories', 'layers', 'storage-places', 'care-kinds']) {
+	for (const path of ['categories', 'storage-places', 'care-kinds']) {
 		await page.goto(`${base}/index.php/apps/wardrobe/#/${path}`)
 		await page.waitForSelector('h2')
 		if (path === 'categories') {

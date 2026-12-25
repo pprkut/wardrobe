@@ -102,8 +102,13 @@ that the item lost by moving to another category, is kept and returned as
 
 ### Layers
 
-An ordered list per wardrobe: `name`, `position`. Deleting a layer in use
-is refused.
+An ordered list per wardrobe, from the body outwards: `name`, `position`.
+Deleting a layer in use is refused.
+
+A user doesn't manage layers. The editor of an outfit shows them in their
+order and without names, and adds one when it is needed (§8); the
+`default_layer` of a category only says where its items start. The names
+are for clients that show them.
 
 ### Storage places
 
@@ -146,12 +151,12 @@ Fixed fields, the same for every category:
 | `tags` | free text labels |
 | `notes` | free text |
 | `storage_place` | optional |
+| `wears_before_care` | optional; after how many wears it wants care, if not as its category says |
 | `purchase` | date, price, currency, shop, `second_hand` (all optional) |
 | `state` | see below |
 | `attributes` | values for the category's attribute definitions |
 
 ### State
-| `wears_before_care` | optional; after how many wears it wants care, if not as its category says |
 
 One of:
 
@@ -458,10 +463,10 @@ rest of Nextcloud, in light and dark, and with a keyboard.
   attempts side by side with the original.
 - **Outfits:** the list as pictures; the outfit view with its layers
   switched on and off; the editor, where members are added, put into
-  layers and dragged; "wear this", with slots and swaps.
+  layers, which are added on demand, and dragged; "wear this", with slots and swaps.
 - **Calendar:** worn and planned, by month and week.
-- **Categories and the other lists:** the tree with its attributes, the
-  layers, storage places and kinds of care.
+- **Categories and the other lists:** the tree with its attributes,
+  storage places and kinds of care.
 - **Packing lists** and **statistics.**
 - **Sharing:** the grants made and received, the `merged` switch.
 - **Settings:** the folder for photos, export and import; for the

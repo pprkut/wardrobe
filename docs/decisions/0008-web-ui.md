@@ -58,6 +58,18 @@ so one move can write several categories. The tree shows the move at once
 and the writes follow one after the other; waiting for them took seconds
 on a slow server. If one fails, the tree goes back to what was written.
 
+### Layers are not something to manage
+
+The first version had a list of layers to name and order, and a field for
+the usual layer of a category. The maintainer found neither useful: when
+an outfit is put together it is enough to see what goes over what, and to
+add a layer when there is one more. So the web UI has no list of layers
+and no such field. The server keeps both: the arrangement of the outfit's
+picture, the flattened list and the Android app use them, and a coat
+starts further out than a shirt because of them. A category made here
+takes the layer of the one above it. The editor of outfits follows in
+milestone 8.
+
 ### One store for the lists, no state library
 
 The wardrobes and the user-defined lists are needed by every view and

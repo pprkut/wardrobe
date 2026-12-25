@@ -8,38 +8,39 @@ import { button, cleanup, show, unnamed, world } from '../testing/mount.ts'
 
 afterEach(cleanup)
 
-test('layers are added, renamed, ordered and deleted', async () => {
+test('kinds of care are added, renamed, ordered and deleted', async () => {
 	const w = world()
-	const { wrapper, store } = await show(SimpleListView, w.server, { kind: 'layers' })
-	expect(wrapper.find('h2').text()).toBe('Layers')
+	w.server.seed('care-kinds', { name: 'Aired' })
+	const { wrapper, store } = await show(SimpleListView, w.server, { kind: 'care-kinds' })
+	expect(wrapper.find('h2').text()).toBe('Kinds of care')
 	const forms = () => wrapper.findAll('ul form')
-	expect(forms().map((form) => form.attributes('aria-label'))).toEqual(['Main', 'Outerwear'])
+	expect(forms().map((form) => form.attributes('aria-label'))).toEqual(['Washed', 'Aired'])
 	expect(unnamed(wrapper)).toEqual([])
 
-	await wrapper.find('#wdr-layers-new').setValue('Rain')
+	await wrapper.find('#wdr-care-kinds-new').setValue('Dry')
 	await wrapper.find('form[aria-label="Add"]').trigger('submit')
 	await flushPromises()
-	expect(w.server.rows.layers.map((layer) => layer.name)).toEqual(['Main', 'Outerwear', 'Rain'])
+	expect(w.server.rows['care-kinds'].map((kind) => kind.name)).toEqual(['Washed', 'Aired', 'Dry'])
 	expect(wrapper.find('[role="status"]').text()).toBe('Added.')
-	expect((wrapper.find('#wdr-layers-new').element as HTMLInputElement).value).toBe('')
+	expect((wrapper.find('#wdr-care-kinds-new').element as HTMLInputElement).value).toBe('')
 	// The other views have it at once.
-	expect(store.layers.map((layer) => layer.name)).toContain('Rain')
+	expect(store.careKinds.map((kind) => kind.name)).toContain('Dry')
 
-	await forms()[2]!.find('input[type="text"]').setValue('Rainwear')
+	await forms()[2]!.find('input[type="text"]').setValue('Dried')
 	await forms()[2]!.find('input[type="number"]').setValue('0')
 	await forms()[2]!.trigger('submit')
 	await flushPromises()
-	expect(w.server.rows.layers.find((layer) => layer.name === 'Rainwear')).toMatchObject({ position: 0 })
+	expect(w.server.rows['care-kinds'].find((kind) => kind.name === 'Dried')).toMatchObject({ position: 0 })
 
-	w.server.fail('DELETE', /^\/layers\//, 409, { code: 'in_use', message: '', count: 2 })
-	await button(wrapper, 'Delete Outerwear').trigger('click')
+	w.server.fail('DELETE', /^\/care-kinds\//, 409, { code: 'in_use', message: '', count: 2 })
+	await button(wrapper, 'Delete Aired').trigger('click')
 	await button(wrapper, 'Delete for good').trigger('click')
 	await flushPromises()
 	expect(wrapper.find('[role="status"]').text()).toBe('This is still in use (2 times) and can\'t be deleted.')
-	await button(wrapper, 'Delete Outerwear').trigger('click')
+	await button(wrapper, 'Delete Aired').trigger('click')
 	await button(wrapper, 'Delete for good').trigger('click')
 	await flushPromises()
-	expect(w.server.rows.layers.map((layer) => layer.name)).toEqual(['Main', 'Rainwear'])
+	expect(w.server.rows['care-kinds'].map((kind) => kind.name)).toEqual(['Washed', 'Dried'])
 	expect(wrapper.find('[role="status"]').text()).toBe('Deleted.')
 })
 
@@ -78,18 +79,18 @@ test('a kind of care says whether it starts the count of wears anew', async () =
 test('who may only look sees the lists without a way to change them', async () => {
 	const w = world()
 	w.server.wardrobes[0]!.permission = 'view'
-	const { wrapper } = await show(SimpleListView, w.server, { kind: 'layers' })
+	const { wrapper } = await show(SimpleListView, w.server, { kind: 'care-kinds' })
 	expect(wrapper.findAll('button')).toEqual([])
 	expect(wrapper.findAll('input').every((input) => input.attributes('disabled') !== undefined)).toBe(true)
 })
 
 test('what the server refuses is said, and what was typed stays', async () => {
 	const w = world()
-	const { wrapper } = await show(SimpleListView, w.server, { kind: 'layers' })
+	const { wrapper } = await show(SimpleListView, w.server, { kind: 'care-kinds' })
 	const row = wrapper.findAll('ul form')[0]!
 	const name = row.find('input[type="text"]')
 	await name.setValue('A name that is too long')
-	w.server.fail('PUT', /^\/layers\//, 422, { code: 'validation_failed', message: '', fields: { name: 'At most 10 characters.' } })
+	w.server.fail('PUT', /^\/care-kinds\//, 422, { code: 'validation_failed', message: '', fields: { name: 'At most 10 characters.' } })
 	await row.trigger('submit')
 	await flushPromises()
 	expect(wrapper.find('[role="status"]').text()).toBe('Some values are not valid. At most 10 characters.')
