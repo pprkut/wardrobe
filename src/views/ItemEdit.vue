@@ -87,7 +87,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						{{ t('wardrobe', 'Remove') }}
 					</NcButton>
 				</div>
-				<span v-if="errors.colours" class="wdr-error">{{ errors.colours }}</span>
+				<span v-if="wrong('colours')" class="wdr-error">{{ wrong('colours') }}</span>
 				<NcButton type="button" @click="form.colours.push({ name: '', rgb: null })">
 					{{ t('wardrobe', 'Add a colour') }}
 				</NcButton>
@@ -118,7 +118,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						{{ t('wardrobe', 'Remove') }}
 					</NcButton>
 				</div>
-				<span v-if="errors.materials" class="wdr-error">{{ errors.materials }}</span>
+				<span v-if="wrong('materials')" class="wdr-error">{{ wrong('materials') }}</span>
 				<NcButton type="button" @click="form.materials.push({ material: '', percentage: null })">
 					{{ t('wardrobe', 'Add a material') }}
 				</NcButton>
@@ -130,11 +130,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 					id="wdr-item-tags"
 					v-model="form.tags"
 					type="text"
-					:aria-invalid="errors.tags !== undefined">
+					:aria-invalid="wrong('tags') !== ''">
 				<span v-if="suggestions.tag.length > 0" class="wdr-hint">
 					{{ t('wardrobe', 'Used before: {tags}', { tags: suggestions.tag.map((tag) => tag.value).join(', ') }) }}
 				</span>
-				<span v-if="errors.tags" class="wdr-error">{{ errors.tags }}</span>
+				<span v-if="wrong('tags')" class="wdr-error">{{ wrong('tags') }}</span>
 			</div>
 			<div class="wdr-field">
 				<label for="wdr-item-place">{{ t('wardrobe', 'Storage place') }}</label>
@@ -146,6 +146,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						{{ entry.path.join(' › ') }}
 					</option>
 				</select>
+				<span v-if="wrong('storage_place')" class="wdr-error">{{ wrong('storage_place') }}</span>
 			</div>
 
 			<fieldset class="wdr-group">
@@ -153,7 +154,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<div class="wdr-row">
 					<div class="wdr-field">
 						<label for="wdr-item-state">{{ t('wardrobe', 'State') }}</label>
-						<select id="wdr-item-state" v-model="form.state">
+						<select id="wdr-item-state" v-model="form.state" @change="otherState(($event.target as HTMLSelectElement).value as ItemStateName)">
 							<option v-for="state in ITEM_STATES" :key="state" :value="state">
 								{{ names.state[state] }}
 							</option>
@@ -181,6 +182,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<div class="wdr-field">
 					<label for="wdr-item-state-note">{{ form.state === 'lent' ? t('wardrobe', 'Lent to') : t('wardrobe', 'Note on the state') }}</label>
 					<input id="wdr-item-state-note" v-model.trim="form.state_note" type="text">
+					<span v-if="wrong('state_note')" class="wdr-error">{{ wrong('state_note') }}</span>
 				</div>
 			</fieldset>
 
@@ -216,7 +218,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 							:aria-invalid="errors['purchase.currency'] !== undefined">
 					</div>
 				</div>
-				<span v-for="key in ['purchase.date', 'purchase.price', 'purchase.currency', 'purchase.shop']" :key="key" class="wdr-error">{{ errors[key] }}</span>
+				<span v-if="wrong('purchase')" class="wdr-error">{{ wrong('purchase') }}</span>
 				<div class="wdr-field">
 					<label for="wdr-item-shop">{{ t('wardrobe', 'Shop') }}</label>
 					<input
@@ -249,6 +251,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<div class="wdr-field">
 				<label for="wdr-item-notes">{{ t('wardrobe', 'Notes') }}</label>
 				<textarea id="wdr-item-notes" v-model="form.notes" />
+				<span v-if="wrong('notes')" class="wdr-error">{{ wrong('notes') }}</span>
 			</div>
 
 			<p role="alert" class="wdr-error">
@@ -277,7 +280,8 @@ import AttributeFields from '../components/AttributeFields.vue'
 import { ITEM_STATES, RETIRED_REASONS } from '../api/types.ts'
 import { tree, useStore } from '../store.ts'
 import { useTask } from '../task.ts'
-import { labels, minorDigits } from '../text.ts'
+import { labels, minorDigits, today } from '../text.ts'
+import { newId } from '../uuid.ts'
 
 const props = defineProps<{
 	/** The wardrobe of the item to edit; a new one goes into the user's own. */
@@ -325,6 +329,34 @@ const attributes = computed(() => store.attributesFor(target.value, form.categor
 const errors = computed(() => task.fields.value)
 
 /**
+ * What the server says is wrong with a field, or with any entry of a list.
+ *
+ * @param name the field
+ */
+function wrong(name: string): string {
+	return Object.entries(errors.value)
+		.filter(([key]) => key === name || key.startsWith(`${name}.`))
+		.map(([key, message]) => {
+			const index = /^\w+\.(\d+)/.exec(key)?.[1]
+			return index === undefined ? message : `${Number(index) + 1}: ${message}`
+		})
+		.join(' ')
+}
+
+/**
+ * Another state begins today, and what was noted about the last one, like
+ * whom the item was lent to, isn't true of it. Back at the state the item
+ * has, it is as it was.
+ *
+ * @param state the state that was chosen
+ */
+function otherState(state: ItemStateName): void {
+	const same = existing.value?.state === state
+	form.state_since = same ? existing.value!.state_since : today()
+	form.state_note = same ? existing.value!.state_note ?? '' : ''
+}
+
+/**
  * Moves an entry of a list one place up.
  *
  * @param list the list
@@ -370,7 +402,7 @@ function body() {
 		state: form.state,
 		state_note: orNull(form.state_note),
 		retired_reason: form.state === 'retired' ? form.retired_reason : null,
-		state_since: orNull(form.state_since),
+		state_since: orNull(form.state_since) ?? (existing.value?.state === form.state ? null : today()),
 		purchase: {
 			date: orNull(form.purchase.date),
 			price,
@@ -389,7 +421,7 @@ function body() {
  * Writes the item and shows it.
  */
 async function save(): Promise<void> {
-	const id = props.id ?? crypto.randomUUID()
+	const id = props.id ?? newId()
 	const saved = await task.run(async () => {
 		await store.api.put<Item>(`/items/${id}`, body(), existing.value?.etag ?? null)
 	})

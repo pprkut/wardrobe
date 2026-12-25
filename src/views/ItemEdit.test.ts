@@ -5,6 +5,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import ItemEdit from './ItemEdit.vue'
 import { button, cleanup, field, show, unnamed, world } from '../testing/mount.ts'
+import { today } from '../text.ts'
 
 afterEach(cleanup)
 
@@ -200,4 +201,34 @@ test('a value for another category is not sent when the category changes', async
 	await flushPromises()
 	// The server keeps what the item had, as orphaned; the form doesn't decide that.
 	expect(w.server.rows.items[0]).toMatchObject({ category: w.shoes.id, attributes: {} })
+})
+
+test('another state begins today and without the note of the last one', async () => {
+	const w = world()
+	const item = w.server.seed('items', { category: w.shoes.id, state: 'lent', state_note: 'A friend', state_since: '2025-05-17' })
+	const { wrapper } = await show(ItemEdit, w.server, { wardrobe: item.wardrobe, id: item.id })
+	await field(wrapper, 'State').setValue('stored')
+	expect(field(wrapper, 'Since').element.value).toBe(today())
+	expect(field(wrapper, 'Note on the state').element.value).toBe('')
+	// Chosen by mistake: nothing was lost.
+	await field(wrapper, 'State').setValue('lent')
+	expect(field(wrapper, 'Since').element.value).toBe('2025-05-17')
+	expect(field(wrapper, 'Lent to').element.value).toBe('A friend')
+	await field(wrapper, 'State').setValue('stored')
+	await wrapper.find('form').trigger('submit')
+	await flushPromises()
+	expect(w.server.rows.items[0]).toMatchObject({ state: 'stored', state_note: null, state_since: today() })
+})
+
+test('what is wrong with an entry of a list, or a note, is said there', async () => {
+	const w = world()
+	const { wrapper } = await show(ItemEdit, w.server)
+	w.server.fail('PUT', /^\/items\//, 422, {
+		code: 'validation_failed',
+		message: '',
+		fields: { 'materials.1.percentage': 'At most 100.', 'tags.0': 'Too long.', notes: 'Far too long.' },
+	})
+	await wrapper.find('form').trigger('submit')
+	await flushPromises()
+	expect(wrapper.findAll('.wdr-error').map((error) => error.text()).filter((text) => text !== '')).toEqual(['2: At most 100.', '1: Too long.', 'Far too long.', 'Some values are not valid.'])
 })
