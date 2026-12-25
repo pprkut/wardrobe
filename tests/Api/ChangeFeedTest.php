@@ -9,14 +9,16 @@ declare(strict_types=1);
 
 namespace OCA\Wardrobe\Tests\Api;
 
+use OCA\Wardrobe\Tests\Support\ApiTestCase;
 /**
  * Combos and outfits (docs/spec.md §8): members, layers, nesting, the
  * flattened list, and what happens across wardrobes (§9).
  */
-use OCA\Wardrobe\Tests\Support\ApiTestCase;
 use OCA\Wardrobe\Tests\Support\Client;
 use OCA\Wardrobe\Tests\Support\Pictures;
 use OCA\Wardrobe\Tests\Support\SyncClient;
+use OCA\Wardrobe\Tests\Support\Wall;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The change feed (docs/spec.md §10): replaying it gives what fetching
@@ -37,10 +39,22 @@ final class ChangeFeedTest extends ApiTestCase {
 		}
 	}
 
-	public function testReplayingTheFeedGivesWhatFetchingEverythingGives(): void {
-		$seed = (int)(getenv('WARDROBE_FEED_SEED') ?: random_int(1, 1_000_000));
+	/**
+	 * Several shorter histories, which can run side by side.
+	 *
+	 * @return iterable<string, array{int}>
+	 */
+	public static function histories(): iterable {
+		for ($i = 0; $i < 4; $i++) {
+			yield 'history ' . ($i + 1) => [$i];
+		}
+	}
+
+	#[DataProvider('histories')]
+	public function testReplayingTheFeedGivesWhatFetchingEverythingGives(int $history): void {
+		$seed = (int)(getenv('WARDROBE_FEED_SEED') ?: random_int(1, 1_000_000)) + $history;
 		mt_srand($seed);
-		$message = "With WARDROBE_FEED_SEED=$seed.";
+		$message = 'With WARDROBE_FEED_SEED=' . ($seed - $history) . ", history $history.";
 		$actors = ['alice', 'bob', 'frank'];
 		$wardrobes = [];
 		foreach ($actors as $actor) {
@@ -48,6 +62,9 @@ final class ChangeFeedTest extends ApiTestCase {
 		}
 		// alice and bob follow the feed from the start; frank only acts.
 		$following = ['alice' => new SyncClient(self::as('alice')), 'bob' => new SyncClient(self::as('bob'), 50)];
+		foreach ($following as $follower) {
+			$follower->sync();
+		}
 		$grants = [];
 		$log = [];
 		$pick = static fn (array $from): mixed => $from === [] ? null : $from[mt_rand(0, count($from) - 1)];
@@ -60,7 +77,7 @@ final class ChangeFeedTest extends ApiTestCase {
 			return array_values($chosen);
 		};
 
-		for ($step = 0; $step < 260; $step++) {
+		for ($step = 0; $step < 80; $step++) {
 			$actor = (string)$pick(['alice', 'alice', 'bob', 'bob', 'frank']);
 			$client = self::as($actor);
 			// Something the actor can see, of any wardrobe, or of a wardrobe they may write to.
@@ -68,6 +85,12 @@ final class ChangeFeedTest extends ApiTestCase {
 			$target = (string)$pick([$actor, $actor, 'alice']);
 			$in = ['wardrobe' => $wardrobes[$target]];
 			$op = mt_rand(0, 99);
+			// In every history something is shared, and frank's things
+			// are lent and taken back: that leaves gaps in combos.
+			$planned = [10 => ['alice', 'bob', 'edit'], 15 => ['bob', 'alice', 'view'], 20 => ['frank', 'alice', 'edit'], 55 => ['frank', 'alice', null]][$step] ?? null;
+			if ($planned !== null) {
+				$op = 99;
+			}
 			$response = null;
 			$name = '';
 			if ($op < 14) {
@@ -178,10 +201,11 @@ final class ChangeFeedTest extends ApiTestCase {
 				// Who may see what changes: between alice and bob, both
 				// ways, and whether alice sees frank's wardrobe.
 				[$owner, $grantee] = $pick([['alice', 'bob'], ['alice', 'bob'], ['bob', 'alice'], ['frank', 'alice'], ['frank', 'bob']]);
+				$permission = $pick(['view', 'edit', 'edit', null]);
+				[$owner, $grantee, $permission] = $planned ?? [$owner, $grantee, $permission];
 				$name = "grant $owner $grantee";
 				$key = "$owner $grantee";
 				$owned = self::as($owner);
-				$permission = $pick(['view', 'edit', 'edit', null]);
 				if ($permission === null) {
 					$response = isset($grants[$key]) ? $owned->delete('/grants/' . $grants[$key]) : null;
 					unset($grants[$key]);
@@ -197,7 +221,7 @@ final class ChangeFeedTest extends ApiTestCase {
 			if ($step % 6 === 5) {
 				$following[(string)$pick(array_keys($following))]->sync();
 			}
-			if ($step % 65 === 64) {
+			if ($step % 40 === 39) {
 				foreach ($following as $user => $follower) {
 					$follower->sync();
 					self::assertSameState(SyncClient::fetchAll(self::as($user)), $follower->state, "$message After step $step, for $user.");
@@ -209,7 +233,7 @@ final class ChangeFeedTest extends ApiTestCase {
 			$follower->sync();
 			self::assertSameState(SyncClient::fetchAll(self::as($user)), $follower->state, "$message At the end, for $user.");
 			// The run was worth its name.
-			self::assertGreaterThan(100, $follower->changes, $message);
+			self::assertGreaterThan(30, $follower->changes, $message);
 			self::assertGreaterThan(0, $follower->resets, $message);
 			self::assertGreaterThan(20, count($follower->state), $message);
 		}
@@ -219,6 +243,79 @@ final class ChangeFeedTest extends ApiTestCase {
 			$late->sync();
 			self::assertSameState(SyncClient::fetchAll(self::as($user)), $late->state, "$message From the start, for $user.");
 			self::assertSame(0, $late->resets);
+		}
+	}
+
+	public function testWhatIsHiddenDoesNotShowInTheFeedOfWhoKeepsAGap(): void {
+		$alice = self::as('alice');
+		$carol = self::as('carol');
+		$carols = self::wardrobeId('carol');
+		$hat = self::item(['name' => 'A hat'], 'carol');
+		$basics = self::make('/combos', ['name' => 'Basics', 'members' => [['type' => 'item', 'item' => $hat]]], 'carol');
+		$grant = self::grant('carol', 'user', 'alice', 'view');
+		$outfit = self::make('/combos', ['name' => 'Outfit', 'members' => [['type' => 'item', 'item' => $hat], ['type' => 'combo', 'combo' => $basics]]]);
+		$outer = self::make('/combos', ['name' => 'Outer', 'members' => [['type' => 'combo', 'combo' => $outfit]]]);
+		self::make('/wear-events', ['date' => '2026-03-01', 'status' => 'planned', 'outfit' => $outer]);
+		$follower = new SyncClient($alice, 500);
+		$follower->sync();
+		$state = static fn (string $state): array => ['state' => $state] + $carol->get("/items/$hat")->json();
+
+		// While alice sees the hat, she is told what it does to her combos.
+		self::assertSame(200, $carol->put("/items/$hat", $state('retired'))->status);
+		$follower->sync();
+		self::assertSameState(SyncClient::fetchAll($alice), $follower->state, 'With the grant.');
+		self::assertSame(1, $follower->state['combo ' . self::wardrobeId('alice') . " $outer"]['unavailable_items']);
+
+		// Then she doesn't, and nothing carol does with it is told.
+		self::assertSame(204, $carol->delete("/grants/$grant")->status);
+		$follower->sync();
+		$changes = $follower->changes;
+		$survey = Wall::survey($alice);
+		self::assertSame(200, $carol->put("/items/$hat", $state('active'))->status);
+		self::assertSame(200, $carol->put("/combos/$basics", ['name' => 'Basics', 'members' => []])->status);
+		self::assertSame(200, $carol->put("/combos/$basics", ['name' => 'Basics', 'members' => [['type' => 'item', 'item' => $hat]]])->status);
+		Wall::assertSurveyUnchanged($survey, $alice, 'What carol did with what is hidden.');
+		$follower->sync();
+		self::assertSame($changes, $follower->changes);
+
+		// But that it is gone, when she deletes it.
+		self::assertSame(204, $carol->delete("/items/$hat")->status);
+		$follower->sync();
+		self::assertSameState(SyncClient::fetchAll($alice), $follower->state, 'Without the hat.');
+		self::assertStringNotContainsString($carols, $alice->get('/changes', ['limit' => 500])->body);
+	}
+
+	public function testAPlanIsToldToTheOwnerOfTheItemAndToNobodyElse(): void {
+		$bob = self::as('bob');
+		$shirt = self::item();
+		self::grant('alice', 'user', 'bob', 'view');
+		self::grant('alice', 'user', 'carol', 'edit');
+		$alice = new SyncClient(self::as('alice'), 500);
+		$carol = new SyncClient(self::as('carol'), 500);
+		$alice->sync();
+		$carol->sync();
+		$told = $carol->changes;
+		$bobs = self::wardrobeId('bob');
+
+		$plan = self::make('/wear-events', ['date' => '2026-07-01', 'status' => 'planned', 'items' => [['item' => $shirt]]], 'bob');
+		$other = self::make('/wear-events', ['date' => '2026-07-02', 'status' => 'planned', 'items' => [['item' => $shirt]]], 'bob');
+		self::assertSame(204, $bob->delete("/wear-events/$other")->status);
+		$alice->sync();
+		$carol->sync();
+		self::assertSame('planned', $alice->state["wear_event $bobs $plan"]['status']);
+		self::assertArrayNotHasKey("wear_event $bobs $other", $alice->state);
+		self::assertSame($told, $carol->changes);
+		self::assertStringNotContainsString($bobs, self::as('carol')->get('/changes', ['limit' => 500])->body);
+
+		// Worn, it is told to both; planned again, carol learns that it is gone.
+		$event = $bob->get("/wear-events/$plan")->json();
+		foreach (['worn' => true, 'planned' => false] as $status => $seen) {
+			self::assertSame(200, $bob->put("/wear-events/$plan", ['status' => $status] + $event)->status);
+			$alice->sync();
+			$carol->sync();
+			self::assertSame($status, $alice->state["wear_event $bobs $plan"]['status']);
+			self::assertSame($seen, isset($carol->state["wear_event $bobs $plan"]));
+			self::assertSameState(SyncClient::fetchAll(self::as('carol')), $carol->state, "When it is $status.");
 		}
 	}
 

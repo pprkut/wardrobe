@@ -283,8 +283,10 @@ class ItemEvents {
 			$audience[(int)$entry['item_wardrobe_id']] = true;
 		}
 		unset($audience[(int)$wear['wardrobe_id']]);
+		// Of a plan only the owner of an item knows.
+		$gone = $wear['status'] === 'worn' ? ChangeLog::GONE_ALL : ChangeLog::GONE_OWNER;
 		foreach (array_keys($audience) as $wardrobeId) {
-			$this->changes->told($wardrobeId, 'wear_event', (string)$wear['uuid'], (string)$home['uuid'], $deleted);
+			$this->changes->told($wardrobeId, 'wear_event', (string)$wear['uuid'], (string)$home['uuid'], $deleted, $gone);
 		}
 	}
 

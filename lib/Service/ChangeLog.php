@@ -22,6 +22,13 @@ use OCA\Wardrobe\Util\Time;
  * tombstone.
  */
 class ChangeLog {
+	/** Who is told that a wear event of another wardrobe is gone for them: nobody, */
+	public const GONE_NOBODY = 0;
+	/** the owner of the wardrobe the row is for, */
+	public const GONE_OWNER = 1;
+	/** or everyone who sees that wardrobe. */
+	public const GONE_ALL = 2;
+
 	public function __construct(
 		private readonly Db $db,
 		private readonly Time $time,
@@ -30,23 +37,26 @@ class ChangeLog {
 	}
 
 	public function changed(int $wardrobeId, string $kind, string $uuid): void {
-		$this->record($wardrobeId, $kind, $uuid, false, null);
+		$this->record($wardrobeId, $kind, $uuid, false, null, self::GONE_ALL);
 	}
 
 	public function deleted(int $wardrobeId, string $kind, string $uuid): void {
-		$this->record($wardrobeId, $kind, $uuid, true, null);
+		$this->record($wardrobeId, $kind, $uuid, true, null, self::GONE_ALL);
 	}
 
 	/**
 	 * Tells those who see another wardrobe about an entity: a wear event
-	 * that holds, or held, an item of that wardrobe (docs/spec.md §9).
-	 * Whether they get the entity or learn that it is gone for them is
-	 * decided when they read the feed.
+	 * that holds, or held, an item of that wardrobe (docs/spec.md §9), or
+	 * something that shows what is in that wardrobe. Whether they get the
+	 * entity, or learn that it is gone for them, is decided when they read
+	 * the feed.
 	 *
 	 * @param string $home the id of the wardrobe the entity is in
+	 * @param self::GONE_* $gone who may have seen a wear event before, and
+	 *                           is told when they don't any more
 	 */
-	public function told(int $audienceWardrobeId, string $kind, string $uuid, string $home, bool $deleted): void {
-		$this->record($audienceWardrobeId, $kind, $uuid, $deleted, $home);
+	public function told(int $audienceWardrobeId, string $kind, string $uuid, string $home, bool $deleted, int $gone = self::GONE_NOBODY): void {
+		$this->record($audienceWardrobeId, $kind, $uuid, $deleted, $home, $gone);
 	}
 
 	/**
@@ -57,10 +67,17 @@ class ChangeLog {
 		return $row === null ? 0 : (int)$row['value'];
 	}
 
-	private function record(int $wardrobeId, string $kind, string $uuid, bool $deleted, ?string $home): void {
-		$this->db->transaction(function () use ($wardrobeId, $kind, $uuid, $deleted, $home): void {
+	private function record(int $wardrobeId, string $kind, string $uuid, bool $deleted, ?string $home, int $gone): void {
+		$this->db->transaction(function () use ($wardrobeId, $kind, $uuid, $deleted, $home, $gone): void {
 			$where = ['wardrobe_id' => $wardrobeId, 'kind' => $kind, 'uuid' => $uuid, 'home' => $home];
-			$needs = $kind === 'combo' && $home === null ? $this->needs($this->db->selectOne(Tables::CHANGES, $where), $wardrobeId, $uuid, $deleted) : null;
+			$before = $this->db->selectOne(Tables::CHANGES, $where);
+			$needs = null;
+			if ($kind === 'combo') {
+				$needs = $this->needs($before, $wardrobeId, $uuid, $deleted, $home);
+			} elseif ($home !== null) {
+				// Who may have seen it once may have it still.
+				$needs = (string)max($gone, $before === null ? self::GONE_NOBODY : self::gone($before));
+			}
 			$this->db->delete(Tables::CHANGES, $where);
 			$this->db->insert(Tables::CHANGES, [
 				'needs' => $needs,
@@ -76,26 +93,48 @@ class ChangeLog {
 	}
 
 	/**
-	 * A combo exists only for those who see everything in it, so not
-	 * everybody who sees its wardrobe has ever seen it, and who hasn't
-	 * must not learn of it, not even that it is gone. The row keeps every
-	 * set of other wardrobes that was ever enough to see the combo: who
-	 * sees none of them whole is told nothing.
+	 * Who may have seen a wear event of another wardrobe that a row tells
+	 * of.
+	 *
+	 * @param array<string, mixed> $row
+	 */
+	public static function gone(array $row): int {
+		return $row['needs'] === null ? self::GONE_ALL : (int)$row['needs'];
+	}
+
+	/**
+	 * A combo exists for others than its owner only if they see everything
+	 * in it, so not everybody who sees its wardrobe has ever seen it, and
+	 * who hasn't must not learn of it, not even that it is gone. The row
+	 * keeps every set of other wardrobes that was ever enough to see the
+	 * combo: who sees none of them whole is told nothing.
+	 *
+	 * The row of the combo's own wardrobe has the sets of all its rows, as
+	 * that is the one that tells when the combo is deleted.
 	 *
 	 * @param array<string, mixed>|null $before the row so far
+	 * @param ?string $home the id of the combo's wardrobe if it isn't the row's
 	 * @return string JSON: a list of lists of wardrobe ids
 	 */
-	private function needs(?array $before, int $wardrobeId, string $uuid, bool $deleted): string {
+	private function needs(?array $before, int $wardrobeId, string $uuid, bool $deleted, ?string $home): string {
 		// Before the feed kept this, a combo was told to everybody.
 		$sets = $before === null ? [] : self::sets($before);
+		$main = null;
+		if ($home !== null) {
+			$wardrobe = $this->db->selectOne(Tables::WARDROBES, ['uuid' => $home]);
+			$wardrobeId = $wardrobe === null ? 0 : (int)$wardrobe['id'];
+			$main = $this->db->selectOne(Tables::CHANGES, ['wardrobe_id' => $wardrobeId, 'kind' => 'combo', 'uuid' => $uuid, 'home' => null]);
+			$sets = [...$sets, ...($main === null ? [] : self::sets($main))];
+		}
 		$combo = $deleted ? null : $this->db->selectOne(Tables::COMBOS, ['wardrobe_id' => $wardrobeId, 'uuid' => $uuid]);
 		if ($combo !== null) {
-			$now = $this->comboNeeds->of((int)$combo['id'], $wardrobeId);
-			if (!in_array($now, $sets, true)) {
-				$sets[] = $now;
-			}
+			$sets[] = $this->comboNeeds->of((int)$combo['id'], $wardrobeId);
 		}
-		return json_encode($sets, JSON_THROW_ON_ERROR);
+		$needs = json_encode(array_values(array_unique($sets, SORT_REGULAR)), JSON_THROW_ON_ERROR);
+		if ($main !== null && $main['needs'] !== null) {
+			$this->db->update(Tables::CHANGES, ['needs' => $needs], ['wardrobe_id' => $wardrobeId, 'kind' => 'combo', 'uuid' => $uuid, 'home' => null]);
+		}
+		return $needs;
 	}
 
 	/**

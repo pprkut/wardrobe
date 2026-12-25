@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Wardrobe\Service;
 
 use OCA\Wardrobe\Access\Viewer;
+use OCA\Wardrobe\Access\WardrobeAccess;
 use OCA\Wardrobe\Db\Db;
 use OCA\Wardrobe\Db\Tables;
 use OCA\Wardrobe\Http\ApiException;
@@ -205,19 +206,12 @@ class ChangeFeed {
 		$entity = null;
 		$home = $wardrobe->uuid;
 		if ($row['home'] !== null) {
-			// About a wear event of another wardrobe, in which an item of
-			// this one was worn. Who sees that wardrobe too is told by its
-			// own row.
+			// About something in another wardrobe that shows what is in
+			// this one.
 			$home = (string)$row['home'];
-			if ($kind !== 'wear_event' || $viewer->wardrobeByUuid($home) !== null) {
+			$entity = $this->elsewhere($viewer, $row);
+			if ($entity === null && !$this->toldGone($viewer, $row, $wardrobe)) {
 				return null;
-			}
-			if (!(bool)$row['deleted']) {
-				try {
-					$entity = $this->wears->get($viewer, $uuid, $home);
-				} catch (ApiException) {
-					$entity = null;
-				}
 			}
 		} elseif ($kind === GrantService::KIND) {
 			// The grants of a wardrobe are its owner's alone.
@@ -240,7 +234,7 @@ class ChangeFeed {
 				$found = $service->find($viewer, $uuid, $wardrobe->uuid);
 				$entity = $found === null ? null : $service->present($found[0], $found[1]);
 			}
-			if ($entity === null && !$this->mayHaveSeen($viewer, $row)) {
+			if ($entity === null && !$wardrobe->isOwn() && !$this->mayHaveSeen($viewer, $row)) {
 				return null;
 			}
 		}
@@ -251,6 +245,49 @@ class ChangeFeed {
 			'deleted' => $entity === null,
 			'entity' => $entity,
 		];
+	}
+
+	/**
+	 * The entity a row of the log is about that is in another wardrobe
+	 * than the row, as the viewer may see it.
+	 *
+	 * @param array<string, mixed> $row
+	 * @return array<string, mixed>|null
+	 */
+	private function elsewhere(Viewer $viewer, array $row): ?array {
+		$service = match ((string)$row['kind']) {
+			'combo' => $this->combos,
+			'wear_event' => $this->wears,
+			default => null,
+		};
+		if ($service === null || (bool)$row['deleted']) {
+			return null;
+		}
+		try {
+			return $service->get($viewer, (string)$row['uuid'], (string)$row['home']);
+		} catch (ApiException) {
+			return null;
+		}
+	}
+
+	/**
+	 * Whether a viewer is told that what is in another wardrobe is gone
+	 * for them. Who sees that wardrobe is told by its own row, but for a
+	 * combo, which may be hidden from them by what changed here.
+	 *
+	 * @param array<string, mixed> $row
+	 * @param WardrobeAccess $wardrobe the row's wardrobe
+	 */
+	private function toldGone(Viewer $viewer, array $row, WardrobeAccess $wardrobe): bool {
+		$home = $viewer->wardrobeByUuid((string)$row['home']);
+		if ($row['kind'] === 'combo') {
+			return $home !== null && ($home->isOwn() || $this->mayHaveSeen($viewer, $row));
+		}
+		return $home === null && match (ChangeLog::gone($row)) {
+			ChangeLog::GONE_ALL => true,
+			ChangeLog::GONE_OWNER => $wardrobe->isOwn(),
+			default => false,
+		};
 	}
 
 	/**

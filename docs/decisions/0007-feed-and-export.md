@@ -67,14 +67,33 @@ one that doesn't ignores it. That is only right for someone who may have
 seen it. A combo exists for those who see everything in it, so a row of
 a combo keeps every set of other wardrobes that was ever enough to see
 it (`needs`), and who never had one of those sets is told nothing: not
-the id, and not that anything happened. `ComboNeeds` states the rule of
+the id, and not that anything happened. The owner of the combo's
+wardrobe always sees it, so they are always told. `ComboNeeds` states the rule of
 `ComboService::visibility()` without a viewer; the wall's survey reads
 the whole feed and the export, so the two can't drift apart unnoticed.
 
 A wear event is told to the viewers of its own wardrobe by its row, and
 to those who see only an item of it by a row in that item's wardrobe
 that names the event's wardrobe (`home`); they get the partial event or
-that it is gone for them.
+that it is gone for them. Of a planned event only the owner of the item
+is told (decision 0006), so that row also keeps who may have seen the
+event: the others learn that it is gone only if it was worn once.
+
+### What changes in a combo because of something hidden
+
+A combo is shown with the state of the items in it, at any depth, and its
+owner may have a gap where an item was (decision 0005). When such an item
+changes, the row of the combo is not touched: its owner would be told
+that something happened to a thing they can't see. The change is told by
+a row in the wardrobe where it happened, with the combo's wardrobe as
+`home`, and that is read only by who sees both. The same goes for a
+combo that is nested in one of another wardrobe. Nothing is written to
+the combos above either; their `etag` is derived for each viewer from
+what they see.
+
+Deleting an item takes it out of every combo, also where it is a gap,
+and that is told to the owner of the combo: their combo is another one
+then.
 
 ### The archive is of one wardrobe and stands alone
 

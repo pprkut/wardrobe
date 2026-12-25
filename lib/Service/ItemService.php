@@ -769,7 +769,7 @@ class ItemService extends EntityService {
 					$this->changes->changed($target->id, 'photo', (string)$photo['uuid']);
 				}
 				$this->events->moveItem($itemId, $own->id, $target->id);
-				$this->comboMembers->itemChanged($itemId);
+				$this->comboMembers->itemMoved($itemId, $own->id, $target->id);
 				$this->changes->deleted($own->id, 'item', (string)$row['uuid']);
 				$this->changes->changed($target->id, 'item', (string)$row['uuid']);
 			});

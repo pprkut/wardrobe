@@ -341,8 +341,6 @@ Open:
   wardrobe can't be used by them for a new combo: the answer is 403,
   which tells that the id is taken. It needs the id, which only someone
   who saw the combo earlier has. See decision 0005.
-- For milestone 6: the change feed must not tell the owner of a combo
-  that the state of an item changed that is a gap to them.
 - For milestone 8: the views have to show gaps, and send them back.
 
 ### 5. Wearing and care — `m05-wear-care`
@@ -452,10 +450,10 @@ Left out, and why:
 
 Measured:
 
-- A client that follows the feed through 260 random changes by three
-  users, with grants made and removed in between, has what a client
-  has that fetches everything: with the fixed seed in CI and seven
-  other seeds (`WARDROBE_FEED_SEED`).
+- A client that follows the feed through four histories of 80 random
+  changes by three users, with grants made and removed in between, has
+  what a client has that fetches everything. The seed is another one in
+  each run, and is printed when it fails (`WARDROBE_FEED_SEED`).
 - An export imported into an empty wardrobe and exported again is the
   same apart from `exported_at` and `updated_at`.
 - The wall found two leaks in the first version of the feed, both

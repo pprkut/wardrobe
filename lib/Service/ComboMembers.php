@@ -24,7 +24,6 @@ class ComboMembers {
 		private readonly Db $db,
 		private readonly ChangeLog $changes,
 		private readonly Time $time,
-		private readonly ItemEvents $events,
 	) {
 	}
 
@@ -65,16 +64,18 @@ class ComboMembers {
 	 * must not be able to tell.
 	 */
 	public function itemChanged(int $itemId): void {
-		$comboIds = array_map(
-			static fn (array $member): int => (int)$member['combo_id'],
-			$this->db->select(Tables::COMBO_MEMBERS, ['item_id' => $itemId]),
-		);
-		foreach (array_unique($comboIds) as $comboId) {
-			$combo = $this->db->selectOne(Tables::COMBOS, ['id' => $comboId]);
-			if ($combo !== null) {
-				$this->changes->changed((int)$combo['wardrobe_id'], 'combo', (string)$combo['uuid']);
-			}
+		$item = $this->db->selectOne(Tables::ITEMS, ['id' => $itemId]);
+		if ($item !== null) {
+			$this->tell($this->with($this->holding($itemId)), [(int)$item['wardrobe_id']], false);
 		}
+	}
+
+	/**
+	 * An item that is in another wardrobe now: the combos it is in, at any
+	 * depth, may exist for other users than before.
+	 */
+	public function itemMoved(int $itemId, int $fromId, int $toId): void {
+		$this->tell($this->with($this->holding($itemId)), [$fromId, $toId], true);
 	}
 
 	/**
@@ -94,40 +95,88 @@ class ComboMembers {
 	 * depth, show other items now, and may exist for other users.
 	 */
 	public function comboChanged(int $comboId): void {
-		$this->tellWears($comboId);
-		$this->touchAbove([$comboId]);
+		$combo = $this->db->selectOne(Tables::COMBOS, ['id' => $comboId]);
+		if ($combo === null) {
+			return;
+		}
+		$causes = [(int)$combo['wardrobe_id']];
+		$this->tellWears($comboId, $causes);
+		$this->tell(array_values(array_diff($this->with([$comboId]), [$comboId])), $causes, true);
+	}
+
+	/**
+	 * Something these combos show changed in other wardrobes. That is told
+	 * to those who see one of these, and to nobody else: for someone who
+	 * sees none of them, nothing that they may see is different, and that
+	 * something happened to what is hidden from them is not theirs to know.
+	 *
+	 * @param list<int> $comboIds
+	 * @param list<int> $causes the wardrobes in which something changed
+	 * @param bool $visibility whether the combos may exist for others now
+	 */
+	private function tell(array $comboIds, array $causes, bool $visibility): void {
+		foreach ($comboIds as $comboId) {
+			$combo = $this->db->selectOne(Tables::COMBOS, ['id' => $comboId]);
+			if ($combo === null) {
+				continue;
+			}
+			$this->tellOf($combo, 'combo', $causes);
+			if ($visibility) {
+				$this->tellWears($comboId, $causes);
+			}
+		}
 	}
 
 	/**
 	 * A wear event names the outfit it started from only to those the
 	 * outfit exists for, and that may have changed with the outfit.
+	 *
+	 * @param list<int> $causes
 	 */
-	private function tellWears(int $comboId): void {
+	private function tellWears(int $comboId, array $causes): void {
 		foreach ($this->db->select(Tables::WEARS, ['combo_id' => $comboId]) as $wear) {
-			$this->changes->changed((int)$wear['wardrobe_id'], 'wear_event', (string)$wear['uuid']);
-			$this->events->tellWear($wear, false);
+			$this->tellOf($wear, 'wear_event', $causes);
 		}
 	}
 
 	/**
-	 * The combos that hold what changed are no longer what was sent;
-	 * those above them are only shown differently.
-	 *
-	 * @param list<int> $comboIds
+	 * @param array<string, mixed> $row of the combo or the wear event
+	 * @param list<int> $causes
 	 */
-	private function touch(array $comboIds): void {
-		$comboIds = array_values(array_unique($comboIds));
-		$this->mark($comboIds, true);
-		$this->touchAbove($comboIds);
+	private function tellOf(array $row, string $kind, array $causes): void {
+		$wardrobeId = (int)$row['wardrobe_id'];
+		if (in_array($wardrobeId, $causes, true)) {
+			$this->changes->changed($wardrobeId, $kind, (string)$row['uuid']);
+		}
+		$home = $this->db->selectOne(Tables::WARDROBES, ['id' => $wardrobeId]);
+		foreach ($causes as $cause) {
+			if ($cause !== $wardrobeId && $home !== null) {
+				$this->changes->told($cause, $kind, (string)$row['uuid'], (string)$home['uuid'], false);
+			}
+		}
 	}
 
 	/**
-	 * @param list<int> $comboIds
+	 * The combos an item is a member of.
+	 *
+	 * @return list<int>
 	 */
-	private function touchAbove(array $comboIds): void {
+	private function holding(int $itemId): array {
+		return array_map(
+			static fn (array $member): int => (int)$member['combo_id'],
+			$this->db->select(Tables::COMBO_MEMBERS, ['item_id' => $itemId]),
+		);
+	}
+
+	/**
+	 * Combos, and those they are nested in at any depth.
+	 *
+	 * @param list<int> $comboIds
+	 * @return list<int> each once
+	 */
+	private function with(array $comboIds): array {
 		$seen = array_fill_keys($comboIds, true);
-		$above = [];
-		$queue = $comboIds;
+		$queue = array_keys($seen);
 		while ($queue !== []) {
 			$next = [];
 			foreach (array_chunk($queue, 500) as $chunk) {
@@ -135,21 +184,22 @@ class ComboMembers {
 					$parent = (int)$member['combo_id'];
 					if (!isset($seen[$parent])) {
 						$seen[$parent] = true;
-						$above[] = $parent;
 						$next[] = $parent;
 					}
 				}
 			}
 			$queue = $next;
 		}
-		$this->mark($above, false);
+		return array_keys($seen);
 	}
 
 	/**
+	 * Combos that lost a member: they are no longer what was sent.
+	 *
 	 * @param list<int> $comboIds
 	 */
-	private function mark(array $comboIds, bool $membersChanged): void {
-		foreach ($comboIds as $comboId) {
+	private function touch(array $comboIds): void {
+		foreach (array_unique($comboIds) as $comboId) {
 			$combo = $this->db->selectOne(Tables::COMBOS, ['id' => $comboId]);
 			if ($combo === null) {
 				continue;
@@ -157,9 +207,10 @@ class ComboMembers {
 			$this->db->update(Tables::COMBOS, [
 				'etag' => bin2hex(random_bytes(16)),
 				'updated_at' => $this->time->nowMs(),
-			] + ($membersChanged ? ['members_hash' => null] : []), ['id' => $comboId]);
+				'members_hash' => null,
+			], ['id' => $comboId]);
 			$this->changes->changed((int)$combo['wardrobe_id'], 'combo', (string)$combo['uuid']);
-			$this->tellWears($comboId);
+			$this->comboChanged($comboId);
 		}
 	}
 }
