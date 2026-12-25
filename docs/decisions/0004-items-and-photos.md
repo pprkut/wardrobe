@@ -93,6 +93,14 @@ Everything derived is drawn anew from pixels, which is what removes the
 metadata; the test looks for a marker and for any Exif block in every
 derived file.
 
+Each image is scaled down right after it was decoded, before it is
+turned and before the next one is decoded, so that at most one is in
+memory in full.
+
+The orientation is read with PHP's `exif` extension. Without it photos
+would be stored sideways with nothing to say so, so the app requires it,
+as it does GD.
+
 Imagick would be faster and could read HEIC, but is not on every server.
 The loop over the pixels in PHP takes about half a second for a phone's
 photo (see `progress.md`), once per mask.

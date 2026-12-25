@@ -259,7 +259,7 @@ class PhotoService extends EntityService {
 			return $this->present($row, $wardrobe);
 		}
 		// Decoded once, so that what is stored can be shown.
-		Images::load($data);
+		Images::load($data, Images::CUTOUT_SIDE);
 		$item = $this->items->row((int)$row['item_id']) ?? throw ApiException::notFound();
 		$fileId = $this->files->write($wardrobe->owner, (string)$item['uuid'], $uuid . '.' . Images::TYPES[$probe['mime']], $data);
 		$row = $this->change($row, [

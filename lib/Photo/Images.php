@@ -80,9 +80,11 @@ final class Images {
 
 	/**
 	 * The image as it is looked at: decoded and turned as its metadata
-	 * says.
+	 * says. With a side, scaled down so that its longer side is at most
+	 * that, before anything else is done with it: a decoded image takes
+	 * four bytes a pixel, and turning it needs a second one.
 	 */
-	public static function load(string $data): \GdImage {
+	public static function load(string $data, ?int $side = null): \GdImage {
 		$probe = self::probe($data);
 		$image = @imagecreatefromstring($data);
 		if ($image === false) {
@@ -90,6 +92,9 @@ final class Images {
 		}
 		if (!imageistruecolor($image)) {
 			imagepalettetotruecolor($image);
+		}
+		if ($side !== null) {
+			$image = self::scaled($image, ...self::fit(imagesx($image), imagesy($image), $side));
 		}
 		$orientation = $probe['orientation'];
 		if (in_array($orientation, [2, 4, 5, 7], true)) {
@@ -138,14 +143,16 @@ final class Images {
 	 * original, grey is in between. Trimmed to what is kept, as a PNG.
 	 */
 	public static function cutout(string $original, string $mask): string {
-		$source = self::load($original);
-		$cover = self::load($mask);
-		if (imagesx($cover) !== imagesx($source) || imagesy($cover) !== imagesy($source)) {
+		$size = self::probe($original);
+		$maskSize = self::probe($mask);
+		if ($maskSize['width'] !== $size['width'] || $maskSize['height'] !== $size['height']) {
 			throw new ApiException(Http::STATUS_UNPROCESSABLE_ENTITY, 'mask_size_mismatch', 'The mask must have the size of the photo.');
 		}
-		[$width, $height] = self::fit(imagesx($source), imagesy($source), self::CUTOUT_SIDE);
-		$source = self::scaled($source, $width, $height);
-		$cover = self::scaled($cover, $width, $height);
+		// One after the other, so that only one is in memory in full.
+		$source = self::load($original, self::CUTOUT_SIDE);
+		$cover = self::load($mask, self::CUTOUT_SIDE);
+		$width = imagesx($source);
+		$height = imagesy($source);
 
 		$left = $width;
 		$top = $height;
@@ -196,9 +203,7 @@ final class Images {
 	 * @return array{data: string, mime: string}
 	 */
 	public static function thumbnail(string $data, int $side): array {
-		$image = self::load($data);
-		[$width, $height] = self::fit(imagesx($image), imagesy($image), $side);
-		$image = self::scaled($image, $width, $height);
+		$image = self::load($data, $side);
 		$mime = function_exists('imagewebp') ? 'image/webp' : 'image/png';
 		return ['data' => self::encode($image, $mime), 'mime' => $mime];
 	}
