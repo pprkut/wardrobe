@@ -43,6 +43,7 @@ final class MoveTest extends ApiTestCase {
 		$alone = self::make('/care-events', ['items' => [$coat], 'kind' => $kind, 'date' => '2026-09-02', 'note' => 'Outside.']);
 		$shared = self::make('/care-events', ['items' => [$coat, $scarf], 'kind' => $kind, 'date' => '2026-09-03']);
 		$combo = self::make('/combos', ['name' => 'Winter', 'members' => [['type' => 'item', 'item' => $coat]]]);
+		$comboBefore = $alice->get("/combos/$combo")->json();
 		$target = self::make('/categories', ['name' => 'Outdoor', 'wears_before_care' => 1], 'bob');
 		$place = self::make('/storage-places', ['name' => 'Hall'], 'bob');
 		$states = $alice->get("/items/$coat/states")->json()['items'];
@@ -107,6 +108,7 @@ final class MoveTest extends ApiTestCase {
 		// alice's combo still holds it, as an item of another wardrobe.
 		$members = $alice->get("/combos/$combo")->json()['members'];
 		self::assertSame([$coat, $to], [$members[0]['item'], $members[0]['item_wardrobe']]);
+		self::assertNotSame($comboBefore['etag'], $alice->get("/combos/$combo")->json()['etag']);
 
 		// Sent again, it is where it is.
 		$again = $alice->post("/items/$coat/move", ['wardrobe' => $to, 'category' => $target]);
@@ -120,7 +122,11 @@ final class MoveTest extends ApiTestCase {
 		self::assertError(404, 'not_found', $alice->get("/items/$coat"));
 		self::assertError(404, 'not_found', $alice->get("/photos/$photo/original"));
 		self::assertSame($original, $bob->get("/photos/$photo/original")->body);
-		self::assertError(404, 'not_found', $alice->get("/combos/$combo"));
+		// Her combo has a gap where it was.
+		self::assertSame([[true, null, null]], array_map(
+			static fn (array $one): array => [$one['missing'], $one['item'], $one['item_wardrobe']],
+			$alice->get("/combos/$combo")->json()['members'],
+		));
 		self::assertSame([[$scarf, $from]], array_map(
 			static fn (array $one): array => [$one['item'], $one['item_wardrobe']],
 			$alice->get("/wear-events/$wear")->json()['items'],

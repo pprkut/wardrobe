@@ -452,16 +452,23 @@ class ComboService extends EntityService {
 
 	/**
 	 * Two viewers may see a combo differently, and it shows the state of
-	 * what is in it: its etag has both in it. So nothing is written to the
-	 * combo when an item is retired, which would tell its owner about an
-	 * item they may not see any more.
+	 * what is in it and the wardrobe it is in: its etag has all of it. So nothing is written to the
+	 * combo when an item is retired or moved, which would tell its owner
+	 * about an item they may not see any more.
 	 */
 	#[\Override]
 	protected function etag(array $row): string {
 		$viewer = $this->access->viewer();
 		$this->visibility($viewer);
-		$unavailable = $this->unavailable($viewer, (int)$row['id']);
-		return $unavailable === [] ? (string)$row['etag'] : md5($row['etag'] . ' ' . implode(' ', $unavailable));
+		$shown = $this->unavailable($viewer, (int)$row['id']);
+		foreach (array_keys($this->contents($viewer, (int)$row['id'])['items']) as $itemId) {
+			$wardrobeId = (int)$this->itemRows[$itemId]['wardrobe_id'];
+			if ($wardrobeId !== (int)$row['wardrobe_id']) {
+				$shown[] = 'item ' . $itemId . ' in ' . $wardrobeId;
+			}
+		}
+		sort($shown);
+		return $shown === [] ? (string)$row['etag'] : md5($row['etag'] . ' ' . implode(' ', $shown));
 	}
 
 	/**
