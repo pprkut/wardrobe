@@ -52,12 +52,13 @@ function picture(width, height) {
  *
  */
 async function main() {
-	const browser = await chromium.launch()
+	const browser = await chromium.launch({ executablePath: process.env.WARDROBE_SMOKE_BROWSER || undefined })
 	const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
 	const problems = []
 	page.on('console', (message) => {
-		if (message.type() === 'error') {
-			problems.push(`console: ${message.text()}`)
+		// Nextcloud can't draw a favicon without PHP's imagick: not ours.
+		if (message.type() === 'error' && !message.location().url.includes('/apps/theming/favicon')) {
+			problems.push(`console: ${message.text()} ${message.location().url}`)
 		}
 	})
 	page.on('pageerror', (error) => problems.push(`page: ${error.message}`))
@@ -66,7 +67,17 @@ async function main() {
 			problems.push(`${response.status()} ${response.url()}`)
 		}
 	})
-	const shot = (name) => page.screenshot({ path: `${out}/${name}.png`, fullPage: true })
+	// The page scrolls within Nextcloud's frame, so a picture of all of it
+	// needs a window that is high enough.
+	const shot = async (name) => {
+		const height = await page.evaluate(() => {
+			const content = document.querySelector('.wdr-page')
+			return content === null ? 900 : Math.max(900, Math.min(6000, Math.ceil(content.scrollHeight) + 120))
+		})
+		await page.setViewportSize({ width: 1280, height })
+		await page.screenshot({ path: `${out}/${name}.png` })
+		await page.setViewportSize({ width: 1280, height: 900 })
+	}
 	const loaded = (selector) => page.waitForFunction((css) => {
 		const image = document.querySelector(css)
 		return image !== null && image.complete && image.naturalWidth > 0

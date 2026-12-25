@@ -13,6 +13,7 @@
 # Needs `just setup` and `just web-build` first, and for the walk
 # Playwright with a browser (not a dependency of the app: where it is
 # missing, the walk is skipped, or fails with WARDROBE_STRICT=1).
+# WARDROBE_SMOKE_BROWSER names a Chromium to use instead of Playwright's.
 
 set -eu
 
@@ -47,11 +48,13 @@ php "$NEXTCLOUD_DIR/occ" user:add --password-from-env "$user" >/dev/null
 php "$NEXTCLOUD_DIR/occ" app:enable wardrobe >/dev/null
 
 log=$(mktemp)
-PHP_CLI_SERVER_WORKERS=4 php -d memory_limit=512M -S "127.0.0.1:$port" -t "$NEXTCLOUD_DIR" >"$log" 2>&1 &
+# PHP's own folder for sessions may be the web server's, and closed to us.
+sessions=$(mktemp -d)
+PHP_CLI_SERVER_WORKERS=4 php -d memory_limit=512M -d session.save_path="$sessions" -S "127.0.0.1:$port" -t "$NEXTCLOUD_DIR" >"$log" 2>&1 &
 server=$!
 cleanup() {
     kill "$server" 2>/dev/null || true
-    rm -f "$log"
+    rm -rf "$log" "$sessions"
     php "$NEXTCLOUD_DIR/occ" user:delete "$user" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT INT TERM
