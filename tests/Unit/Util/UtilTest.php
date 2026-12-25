@@ -21,6 +21,7 @@ final class UtilTest extends TestCase {
 		self::assertTrue(Uuid::isValid('6f1c1f0e-3a55-4c39-9d0b-0f6f3f1f7a10'));
 		self::assertFalse(Uuid::isValid('6F1C1F0E-3A55-4C39-9D0B-0F6F3F1F7A10'));
 		self::assertFalse(Uuid::isValid('6f1c1f0e3a554c399d0b0f6f3f1f7a10'));
+		self::assertFalse(Uuid::isValid("6f1c1f0e-3a55-4c39-9d0b-0f6f3f1f7a10\n"));
 		self::assertFalse(Uuid::isValid(''));
 		self::assertFalse(Uuid::isValid(null));
 		self::assertFalse(Uuid::isValid(12));
@@ -43,6 +44,7 @@ final class UtilTest extends TestCase {
 		self::assertSame('2026-12-15T19:00:00.123Z', Time::format(1797361200123));
 		self::assertSame(1797361200123, Time::parse('2026-12-15T19:00:00.123Z'));
 		self::assertSame(1797361200000, Time::parse('2026-12-15T20:00:00+01:00'));
+		self::assertNull(Time::parse("2026-12-15T19:00:00Z\n"));
 		self::assertNull(Time::parse('2026-12-15'));
 		self::assertNull(Time::parse('yesterday'));
 		self::assertNull(Time::parse(1797361200));
@@ -51,6 +53,7 @@ final class UtilTest extends TestCase {
 	public function testCalendarDatesAreChecked(): void {
 		self::assertTrue(Time::isDate('2026-12-15'));
 		self::assertTrue(Time::isDate('2028-02-29'));
+		self::assertFalse(Time::isDate("2026-12-15\n"));
 		self::assertFalse(Time::isDate('2026-02-29'));
 		self::assertFalse(Time::isDate('2026-13-01'));
 		self::assertFalse(Time::isDate('15.12.2026'));

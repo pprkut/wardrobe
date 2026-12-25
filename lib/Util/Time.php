@@ -35,7 +35,7 @@ final class Time {
 	 * A timestamp as a client wrote it, or null if it isn't one.
 	 */
 	public static function parse(mixed $value): ?int {
-		if (!is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/', $value) !== 1) {
+		if (!is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/D', $value) !== 1) {
 			return null;
 		}
 		try {
@@ -50,7 +50,7 @@ final class Time {
 	 * Whether a value is a calendar date as the API writes it: 2026-12-15.
 	 */
 	public static function isDate(mixed $value): bool {
-		if (!is_string($value) || preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) !== 1) {
+		if (!is_string($value) || preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $m) !== 1) {
 			return false;
 		}
 		return checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
