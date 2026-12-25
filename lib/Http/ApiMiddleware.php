@@ -48,13 +48,36 @@ class ApiMiddleware extends Middleware {
 		if ($exception instanceof ApiException) {
 			return ApiResponse::json($exception->toBody(), $exception->getStatus());
 		}
-		// The exception's own message may quote data; the log gets the
-		// exception, the client a fixed text.
-		$this->logger->error('Wardrobe: unexpected error in ' . $methodName, ['exception' => $exception, 'app' => 'wardrobe']);
+		// The exception's own message may quote data (a database error quotes
+		// the values), and so may the arguments in its trace. Neither goes to
+		// the log, so the exception itself is not handed to the logger.
+		$this->logger->error('Wardrobe: unexpected error in ' . $methodName . ': ' . self::describe($exception), [
+			'app' => 'wardrobe',
+			'trace' => self::trace($exception),
+		]);
 		return ApiResponse::json(
 			['code' => 'internal_error', 'message' => 'An unexpected error happened.'],
 			Http::STATUS_INTERNAL_SERVER_ERROR,
 		);
+	}
+
+	/** The kind and the place of an exception and of those that caused it. */
+	private static function describe(\Throwable $exception): string {
+		$parts = [];
+		for ($e = $exception; $e !== null; $e = $e->getPrevious()) {
+			$parts[] = get_class($e) . ' (code ' . $e->getCode() . ') at ' . $e->getFile() . ':' . $e->getLine();
+		}
+		return implode(', caused by ', $parts);
+	}
+
+	/** The calls that led to an exception, without their arguments. */
+	private static function trace(\Throwable $exception): string {
+		$calls = [];
+		foreach ($exception->getTrace() as $frame) {
+			$calls[] = ($frame['class'] ?? '') . ($frame['type'] ?? '') . $frame['function']
+				. ' at ' . ($frame['file'] ?? '?') . ':' . ($frame['line'] ?? '?');
+		}
+		return implode("\n", $calls);
 	}
 
 	/**

@@ -40,11 +40,25 @@ final class ApiMiddlewareTest extends TestCase {
 	}
 
 	public function testAnUnexpectedExceptionIsLoggedAndItsMessageWithheld(): void {
+		$logged = null;
 		$logger = $this->createMock(LoggerInterface::class);
-		$logger->expects(self::once())->method('error');
+		$logger->expects(self::once())->method('error')->willReturnCallback(
+			function (string $message, array $context) use (&$logged): void {
+				$logged = [$message, $context];
+			},
+		);
 		$middleware = new ApiMiddleware($logger);
+		$cause = new \LogicException('the notes of an item', 23);
 
-		$response = $middleware->afterException($this->apiController(), 'get', new \RuntimeException('the name of an item'));
+		$response = $middleware->afterException($this->apiController(), 'get', new \RuntimeException('the name of an item', 0, $cause));
+
+		// The log says what happened and where, not what an item says.
+		self::assertIsArray($logged);
+		self::assertStringContainsString('RuntimeException (code 0) at ' . __FILE__, $logged[0]);
+		self::assertStringContainsString('caused by LogicException (code 23) at ' . __FILE__, $logged[0]);
+		self::assertStringContainsString(__FUNCTION__, $logged[1]['trace']);
+		self::assertArrayNotHasKey('exception', $logged[1]);
+		self::assertStringNotContainsString('of an item', print_r($logged, true));
 
 		self::assertInstanceOf(JSONResponse::class, $response);
 		self::assertSame(500, $response->getStatus());
