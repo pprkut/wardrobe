@@ -103,7 +103,8 @@ Built:
   the by-id comparison) and `tests/Api/Wall/WallTestCase.php` (the
   world: an owner, a viewer by a grant to a user, an editor by a grant
   to a group, an outsider, a former grantee).
-- Clean-up when a Nextcloud user or group is deleted.
+- Clean-up when a Nextcloud user or group is deleted, recorded in the log
+  of changes for the owners of the grants that go.
 
 Decided (where the specification was silent), see
 [decision 0002](decisions/0002-access-and-ids.md):
