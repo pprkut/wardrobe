@@ -172,12 +172,18 @@ class PhotoFiles {
 		try {
 			$result = $work();
 		} catch (\Throwable $e) {
-			$this->keeps = false;
-			foreach (array_reverse($this->made) as $made) {
-				self::takeAway($made['storage'], $made['path'], $made['folder']);
-			}
+			$this->undo();
 			throw $e;
 		}
+		$this->settle();
+		return $result;
+	}
+
+	/**
+	 * The work of keeping() is done: what it replaced goes, and what it
+	 * wrote gets its name.
+	 */
+	private function settle(): void {
 		$this->keeps = false;
 		foreach ($this->old as $file) {
 			try {
@@ -196,7 +202,16 @@ class PhotoFiles {
 				// A photo knows its files by id, whatever their names.
 			}
 		}
-		return $result;
+	}
+
+	/**
+	 * The work of keeping() failed: what it wrote is taken away.
+	 */
+	private function undo(): void {
+		$this->keeps = false;
+		foreach (array_reverse($this->made) as $made) {
+			self::takeAway($made['storage'], $made['path'], $made['folder']);
+		}
 	}
 
 	/**
