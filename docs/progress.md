@@ -137,3 +137,12 @@ Measured:
   change of a group's members goes through `occ`, about 0.3 s each).
 - The wall tests fail when the access check is broken on purpose
   (every grant applied to every user: 4 of 7 fail).
+
+Open:
+
+- **To be done before the app is installed on a real server:** grants
+  ignore the administrator's settings for sharing (sharing only with
+  members of one's own groups, sharing with groups switched off, users
+  who may not share at all). Anyone can grant their wardrobe to any user
+  or group. The maintainer decided to do it after the review of the
+  milestones.
