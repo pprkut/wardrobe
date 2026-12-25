@@ -121,7 +121,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<div class="wdr-row">
 				<div class="wdr-field">
 					<label for="wdr-bulk-action">{{ n('wardrobe', 'With %n selected item', 'With %n selected items', selected.length) }}</label>
-					<select id="wdr-bulk-action" v-model="bulk.action">
+					<select id="wdr-bulk-action" v-model="bulk.action" @change="confirming = false">
 						<option value="state">
 							{{ t('wardrobe', 'Set the state') }}
 						</option>
@@ -163,13 +163,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						type="text"
 						required>
 				</div>
-				<NcButton type="submit" variant="primary" :disabled="task.busy.value">
-					{{ bulk.action === 'delete' ? t('wardrobe', 'Delete for good') : t('wardrobe', 'Apply') }}
+				<NcButton type="submit" :variant="confirming ? 'error' : 'primary'" :disabled="task.busy.value">
+					{{ bulk.action !== 'delete' ? t('wardrobe', 'Apply') : (confirming ? t('wardrobe', 'Delete for good') : t('wardrobe', 'Delete')) }}
 				</NcButton>
 				<NcButton type="button" @click="selection = {}">
 					{{ t('wardrobe', 'Select none') }}
 				</NcButton>
 			</div>
+			<NcNoteCard v-if="confirming" type="warning">
+				{{ n('wardrobe', 'Delete %n item with its photos and its history? To keep it in the statistics, retire it instead.', 'Delete %n items with their photos and their history? To keep them in the statistics, retire them instead.', selected.length) }}
+			</NcNoteCard>
 		</form>
 
 		<NcEmptyContent
@@ -266,17 +269,20 @@ import type { Item, ItemStateName, Suggestion } from '../api/types.ts'
 
 import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { ITEM_STATES } from '../api/types.ts'
 import { tree, useStore } from '../store.ts'
 import { useTask } from '../task.ts'
-import { day, itemName, labels } from '../text.ts'
+import { day, itemName, labels, today } from '../text.ts'
 
 const SUGGESTED = ['tag', 'colour', 'brand'] as const
 
 const store = useStore()
+const route = useRoute()
+const router = useRouter()
 const task = useTask()
 const names = labels() as { state: Record<ItemStateName, string> }
 const suggestedLabels = { tag: t('wardrobe', 'Tag'), colour: t('wardrobe', 'Colour'), brand: t('wardrobe', 'Brand') }
@@ -291,8 +297,11 @@ const sorts = {
 	last_worn: t('wardrobe', 'Not worn for longest'),
 }
 
-const filters = reactive({ q: '', category: '', state: '', storage_place: '', tag: '', colour: '', brand: '', condition: '', care_due: false, sort: '-created_at' })
-const view = ref<'grid' | 'list'>('grid')
+// What is chosen is part of the address, so it is still there when the
+// user comes back from an item.
+const PLAIN = { q: '', category: '', state: '', storage_place: '', tag: '', colour: '', brand: '', condition: '', care_due: false, sort: '-created_at' }
+const filters = reactive(chosen())
+const view = ref<'grid' | 'list'>(route.query.view === 'list' ? 'list' : 'grid')
 const items = ref<Item[]>([])
 const cursor = ref<string | null>(null)
 const loaded = ref(false)
@@ -300,6 +309,8 @@ const selection = ref<Record<string, boolean>>({})
 const suggestions = reactive<Record<typeof SUGGESTED[number], Suggestion[]>>({ tag: [], colour: [], brand: [] })
 const bulk = reactive({ action: 'state' as 'state' | 'place' | 'tag' | 'delete', state: 'stored' as ItemStateName, place: '', tag: '' })
 const done = ref('')
+const confirming = ref(false)
+let asked = 0
 
 // The lists of the user's own wardrobe are what the filters offer.
 const categories = computed(() => tree(store.categories.filter((category) => category.wardrobe === store.own?.id), (a, b) => a.position - b.position))
@@ -314,6 +325,18 @@ const status = computed(() => {
 	}
 	return done.value !== '' ? done.value : n('wardrobe', '%n item', '%n items', items.value.length) + (cursor.value !== null ? ' ' + t('wardrobe', '(more to show)') : '')
 })
+
+/**
+ * The filters as the address has them.
+ */
+function chosen(): typeof PLAIN {
+	const text = (key: keyof typeof PLAIN) => (typeof route.query[key] === 'string' ? route.query[key] : null)
+	const read = { ...PLAIN, care_due: text('care_due') === 'true' }
+	for (const key of ['q', 'category', 'state', 'storage_place', 'tag', 'colour', 'brand', 'condition', 'sort'] as const) {
+		read[key] = text(key) ?? PLAIN[key]
+	}
+	return read
+}
 
 /**
  * What an item is called.
@@ -344,8 +367,14 @@ function badges(item: Item): string[] {
  * @param from the cursor of the page, or null for the first
  */
 async function read(from: string | null): Promise<void> {
+	asked += 1
+	const mine = asked
 	await task.run(async () => {
 		const page = await store.api.list<Item>('/items', { ...filters, care_due: filters.care_due ? true : null, limit: 60, cursor: from })
+		if (mine !== asked) {
+			// Something else was asked for in the meantime.
+			return
+		}
 		items.value = from === null ? page.items : [...items.value, ...page.items]
 		cursor.value = page.next_cursor
 		loaded.value = true
@@ -371,15 +400,24 @@ async function more(): Promise<void> {
  * Makes the chosen change to every selected item, one request each.
  */
 async function apply(): Promise<void> {
-	const chosen = selected.value
+	if (bulk.action === 'delete' && !confirming.value) {
+		confirming.value = true
+		return
+	}
+	confirming.value = false
+	const picked = selected.value
 	let changed = 0
 	const ok = await task.run(async () => {
-		for (const item of chosen) {
+		for (const item of picked) {
 			const path = `/items/${item.id}`
 			if (bulk.action === 'delete') {
 				await store.api.remove(path, item)
 			} else if (bulk.action === 'state') {
-				await store.api.put(path, { ...item, state: bulk.state, state_since: null, retired_reason: bulk.state === 'retired' ? 'other' : null }, item.etag)
+				if (item.state !== bulk.state) {
+					// A new state, from today, and without what was noted
+					// about the last one.
+					await store.api.put(path, { ...item, state: bulk.state, state_since: today(), state_note: null, retired_reason: bulk.state === 'retired' ? 'other' : null }, item.etag)
+				}
 			} else if (bulk.action === 'place') {
 				await store.api.put(path, { ...item, storage_place: bulk.place === '' ? null : bulk.place }, item.etag)
 			} else if (!item.tags.includes(bulk.tag)) {
@@ -394,19 +432,42 @@ async function apply(): Promise<void> {
 		done.value = n('wardrobe', '%n item changed.', '%n items changed.', changed)
 	} else {
 		// What was changed before the failure stays changed.
-		task.error.value = t('wardrobe', '{changed} of {all} changed, then: {failure}', { changed, all: chosen.length, failure })
+		task.error.value = t('wardrobe', '{changed} of {all} changed, then: {failure}', { changed, all: picked.length, failure })
 	}
 }
 
+watch(selected, () => {
+	confirming.value = false
+})
 watch(filters, () => {
 	done.value = ''
 	reload()
 })
+watch([filters, view], () => {
+	const query: Record<string, string> = view.value === 'list' ? { view: 'list' } : {}
+	for (const [key, value] of Object.entries(filters)) {
+		if (value !== PLAIN[key as keyof typeof PLAIN]) {
+			query[key] = String(value)
+		}
+	}
+	router.replace({ name: 'items', query })
+})
+watch(() => route.query, () => {
+	// The navigation leads to the list without filters.
+	if (route.name === 'items') {
+		Object.assign(filters, chosen())
+		view.value = route.query.view === 'list' ? 'list' : 'grid'
+	}
+})
 
 onMounted(async () => {
 	await reload()
-	for (const field of SUGGESTED) {
-		suggestions[field] = (await store.api.list<Suggestion>('/suggestions', { field })).items
+	if (loaded.value) {
+		await task.run(async () => {
+			for (const field of SUGGESTED) {
+				suggestions[field] = (await store.api.list<Suggestion>('/suggestions', { field })).items
+			}
+		})
 	}
 })
 </script>

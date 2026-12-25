@@ -5,6 +5,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import ItemsView from './ItemsView.vue'
 import { button, cleanup, field, show, unnamed, world } from '../testing/mount.ts'
+import { today } from '../text.ts'
 
 afterEach(cleanup)
 
@@ -140,6 +141,11 @@ test('several items are changed at once, each as the version that was shown', as
 
 	await field(wrapper, 'Select Harbour Shoes').setValue(true)
 	await wrapper.find('#wdr-bulk-action').setValue('delete')
+	await wrapper.find('form[aria-label="Change the selected items"]').trigger('submit')
+	await flushPromises()
+	// Only after it was said twice.
+	expect(w.server.rows.items.some((item) => item.id === w.boots.id)).toBe(true)
+	expect(wrapper.text()).toContain('Delete 1 item with its photos and its history?')
 	expect(button(wrapper, 'Delete for good').exists()).toBe(true)
 	await wrapper.find('form[aria-label="Change the selected items"]').trigger('submit')
 	await flushPromises()
@@ -172,4 +178,63 @@ test('what a user may only look at can\'t be selected', async () => {
 	expect(wrapper.text()).toContain('A hat of bob')
 	expect(wrapper.findAll('label').some((label) => label.text() === 'Select A hat of bob')).toBe(false)
 	expect(wrapper.findAll('label').some((label) => label.text() === 'Select Coat')).toBe(true)
+})
+
+test('a new state for several begins today, without the note of the last one', async () => {
+	const w = items()
+	Object.assign(w.coat, { state: 'lent', state_note: 'A friend', state_since: '2025-05-17' })
+	Object.assign(w.shirt, { state: 'stored', state_note: 'In the attic', state_since: '2025-05-17' })
+	const { wrapper } = await show(ItemsView, w.server)
+	await field(wrapper, 'Select Blue shirt').setValue(true)
+	await field(wrapper, 'Select Coat').setValue(true)
+	await wrapper.find('#wdr-bulk-state').setValue('stored')
+	await wrapper.find('form[aria-label="Change the selected items"]').trigger('submit')
+	await flushPromises()
+	const stored = (id: string) => w.server.rows.items.find((item) => item.id === id)
+	expect(stored(w.coat.id)).toMatchObject({ state: 'stored', state_note: null, state_since: today() })
+	// It was stored already, and stays as it is.
+	expect(stored(w.shirt.id)).toMatchObject({ state: 'stored', state_note: 'In the attic', state_since: '2025-05-17' })
+})
+
+test('the filters are part of the address, and the navigation leads back to all', async () => {
+	const w = items()
+	const first = await show(ItemsView, w.server)
+	await field(first.wrapper, 'Brand').setValue('Harbour')
+	await field(first.wrapper, 'List').setValue(true)
+	await flushPromises()
+	expect(first.router.currentRoute.value.fullPath).toBe('/items?view=list&brand=Harbour')
+	const names = () => first.wrapper.findAll('tbody th a').map((name) => name.text())
+	expect(names()).toEqual(['Harbour Shoes'])
+	await first.router.push({ name: 'items' })
+	await flushPromises()
+	expect(field(first.wrapper, 'Brand').element.value).toBe('')
+	expect(first.wrapper.findAll('.wdr-card__name')).toHaveLength(3)
+	first.router.back()
+	await flushPromises()
+	await new Promise((resolve) => setTimeout(resolve, 0))
+	await flushPromises()
+	expect(names()).toEqual(['Harbour Shoes'])
+})
+
+test('an answer that comes late doesn\'t replace a newer one', async () => {
+	const w = items()
+	const { wrapper } = await show(ItemsView, w.server)
+	const request = w.server.request.bind(w.server)
+	let late = () => {}
+	w.server.request = async (method, path, options) => {
+		const answer = await request(method, path, options)
+		if (path === '/items' && options?.query?.brand === 'Northwind') {
+			await new Promise<void>((resolve) => {
+				late = resolve
+			})
+		}
+		return answer
+	}
+	await field(wrapper, 'Brand').setValue('Northwind')
+	await flushPromises()
+	await field(wrapper, 'Brand').setValue('Harbour')
+	await flushPromises()
+	late()
+	await flushPromises()
+	expect(wrapper.findAll('.wdr-card__name').map((name) => name.text())).toEqual(['Harbour Shoes'])
 })
