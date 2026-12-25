@@ -93,6 +93,16 @@ abstract class EntityService {
 	}
 
 	/**
+	 * Refuses who may see the wardrobe but not make, replace or delete
+	 * this in it.
+	 *
+	 * @param array<string, mixed>|null $existing the row that is replaced or deleted
+	 */
+	protected function needWrite(Viewer $viewer, WardrobeAccess $wardrobe, ?array $existing): void {
+		AccessService::need($wardrobe, Permission::Edit);
+	}
+
+	/**
 	 * The wardrobe a new entity belongs in when the body doesn't name
 	 * one: null for the viewer's own.
 	 *
@@ -198,10 +208,10 @@ abstract class EntityService {
 		} else {
 			$wardrobe = ($this->find($viewer, $uuid)[1] ?? null) ?? $this->wardrobeFor($viewer, $body) ?? $viewer->own();
 		}
-		AccessService::need($wardrobe, Permission::Edit);
 
 		return $this->db->transaction(function () use ($viewer, $uuid, $body, $wardrobe, $preconditions): array {
 			$existing = $this->db->selectOne($this->table(), ['wardrobe_id' => $wardrobe->id, 'uuid' => $uuid]);
+			$this->needWrite($viewer, $wardrobe, $existing);
 			if ($existing !== null && !$this->sees($viewer, $existing, $wardrobe)) {
 				// The id is taken by something the viewer may not see.
 				throw new ApiException(Http::STATUS_FORBIDDEN, 'forbidden', 'You may not change this.');
@@ -247,7 +257,7 @@ abstract class EntityService {
 
 	public function delete(Viewer $viewer, string $uuid, mixed $wardrobeUuid, Preconditions $preconditions): void {
 		[$row, $wardrobe] = $this->find($viewer, $uuid, $wardrobeUuid) ?? throw ApiException::notFound();
-		AccessService::need($wardrobe, Permission::Edit);
+		$this->needWrite($viewer, $wardrobe, $row);
 		$this->db->transaction(function () use ($row, $wardrobe, $preconditions): void {
 			$preconditions->check($this->etag($row), fn (): array => $this->present($row, $wardrobe));
 			$count = $this->usedBy((int)$row['id']);

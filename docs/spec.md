@@ -370,6 +370,8 @@ grantee's choice alone, is off by default, and the owner can't see it.
   wardrobe, and counts for the item as every wear does: how often and when
   it was last worn, and whether care is due, is the same for everyone who
   sees the item, so that they know whether they can wear it themselves.
+  They may log care for it too, and change or delete the care they
+  logged, but not what others did.
 - **A wear event is shown per item.** Someone who may see an item, but not
   the wardrobe the event is in, sees that it was worn, when, and by whom.
   They see the outfit only if that outfit is visible to them, and the

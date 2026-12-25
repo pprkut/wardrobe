@@ -379,8 +379,9 @@ Decided (where the specification was silent), see
   visible items, date, time, status and `logged_by`, and a planned one
   is partial only for the owner of the item (decided in the review).
 - Items and an outfit the writer can't see stay in an event they edit.
-- Who may see an item may log wearing it (decided in the review; at
-  first it needed the permission to edit the item's wardrobe).
+- Who may see an item may log wearing it and caring for it, and change
+  what they logged (decided in the review; at first it needed the
+  permission to edit the item's wardrobe).
 - Layers of an event are of the event's wardrobe.
 - The client fills an outfit's slots and sends the items; the server
   never changes or makes an outfit.
@@ -404,6 +405,8 @@ Measured:
 
 Open:
 
+- For milestones 7 and 10: the views must offer wearing and care to who
+  may only see an item.
 - The `api-test` recipe passes its arguments unquoted, so a filter with
   `|` in it has to be run one name at a time. The attribute of `just`
   that would fix it needs a newer version than the one installed here

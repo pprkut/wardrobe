@@ -64,6 +64,18 @@ class CareService extends EntityService {
 	}
 
 	/**
+	 * Who may see an item may log care for it, as they may log wearing it
+	 * (docs/decisions/0006), and correct what they logged. What others
+	 * logged needs the permission to edit.
+	 */
+	#[\Override]
+	protected function needWrite(Viewer $viewer, WardrobeAccess $wardrobe, ?array $existing): void {
+		if ($existing !== null && $existing['logged_by'] !== $viewer->userId) {
+			parent::needWrite($viewer, $wardrobe, $existing);
+		}
+	}
+
+	/**
 	 * The event is logged where its items are.
 	 */
 	#[\Override]

@@ -1770,8 +1770,9 @@ paths:
       operationId: putCareEvent
       summary: Make or replace one of the care events
       description: >
-        Belongs to the wardrobe of its items. Needs the permission to
-        edit. To set an item that was `in_care` back to `active`, send the
+        Belongs to the wardrobe of its items. Who may see an item may log
+        care for it, and change or delete what they logged; for what
+        someone else logged it needs the permission to edit. To set an item that was `in_care` back to `active`, send the
         item with its new state.
       parameters:
         - $ref: "#/components/parameters/IfMatch"

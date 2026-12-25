@@ -59,8 +59,13 @@ wear it whether they can.
 At first this needed the permission to edit the item's wardrobe, because a
 wear changes what its owner sees of the item. The maintainer decided in the
 review that borrowing without that permission is an ordinary case. A viewer
-can so change the counters of an item, and nothing else of it; care is
-still logged by who may edit the item's wardrobe.
+can so change the counters of an item, and nothing else of it.
+
+The same goes for care: who borrows a shirt and washes it before giving it
+back logs that, or it would stay due for the next one. A care event is of
+the item's wardrobe, so this is the one thing someone makes in a wardrobe
+they may only see (`CareService::needWrite()`). They may change and delete
+what they logged themselves; for the rest it needs the permission to edit.
 
 ### Plans are shown to the owner of the item only
 
@@ -115,7 +120,7 @@ the state `wanted` can be planned, not worn.
 ### A care event is of one wardrobe
 
 Its items and its kind are of the wardrobe it is in, which is that of
-its items. Who may edit the wardrobe logs care there. Setting an item
+its items. Who may see the item logs care there. Setting an item
 back from `in_care` to `active` is an ordinary write of the item; the
 care event has no side effect.
 
