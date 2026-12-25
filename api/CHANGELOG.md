@@ -13,7 +13,7 @@ Within `v1`, changes only add.
 - Wear events: `/wear-events` and `/wear-events/{id}`, with the `items`
   that were worn and their layers, a `status` (`planned` or `worn`) and
   the `outfit` they started from. An event is shown per item: a user who
-  may see only an item of it gets it with `partial` set.
+  may see only an item of it gets it with `partial` set. Who may see an item may log wearing it.
 - Care events: `/care-events` and `/care-events/{id}`.
 - Items carry `wear_count`, `last_worn`, `wears_since_care`, `care_due`
   and `cost_per_wear`; the list takes `care_due` and sorts by

@@ -177,12 +177,11 @@ class WearService extends EntityService {
 			$entry->error('item', 'There is no such item.');
 			return null;
 		}
-		[$item, $itemWardrobe] = $found;
+		// Seeing it is enough: what is borrowed is worn too, and counts for
+		// the item (docs/decisions/0006).
+		[$item] = $found;
 		$known = isset($before[(int)$item['id']]);
-		if (!$known && !$itemWardrobe->canEdit()) {
-			// Wearing is written into the history of the item.
-			$entry->error('item', 'You may not change the wardrobe of this item, so you can\'t log wearing it.');
-		} elseif ($status === 'worn' && $item['state'] === 'wanted' && !($known && $wasWorn)) {
+		if ($status === 'worn' && $item['state'] === 'wanted' && !($known && $wasWorn)) {
 			$entry->error('item', 'An item that is wanted can\'t have been worn.');
 		}
 		if ($layer === null && (int)$item['wardrobe_id'] === $wardrobe->id) {
@@ -243,6 +242,7 @@ class WearService extends EntityService {
 	 * What a viewer sees of an event: all of it but the items and the
 	 * outfit they may not see if they see its wardrobe, and otherwise
 	 * only that the items they may see were worn, when and by whom.
+	 * That they are planned to be worn is told only of the viewer's own.
 	 *
 	 * @param array<string, mixed> $row
 	 * @param ?WardrobeAccess $wardrobe the event's wardrobe, if the viewer may see it
@@ -253,7 +253,7 @@ class WearService extends EntityService {
 		foreach ($this->itemsOf((int)$row['id']) as $entry) {
 			$item = $this->itemRow((int)$entry['item_id']);
 			$access = $item === null ? null : $viewer->item($item);
-			if ($item === null || $access === null) {
+			if ($item === null || $access === null || ($wardrobe === null && !self::showsThrough($entry, $access))) {
 				continue;
 			}
 			$items[] = [
@@ -276,6 +276,17 @@ class WearService extends EntityService {
 			'items' => $items,
 			'partial' => $wardrobe === null,
 		];
+	}
+
+	/**
+	 * Whether an item shows an event to someone who may see the item but
+	 * not the event's wardrobe: that it was worn to everyone, a plan only
+	 * to the item's owner.
+	 *
+	 * @param array<string, mixed> $entry the item in the event
+	 */
+	private static function showsThrough(array $entry, WardrobeAccess $access): bool {
+		return (bool)$entry['worn'] || $access->isOwn();
 	}
 
 	/**
@@ -329,7 +340,8 @@ class WearService extends EntityService {
 				continue;
 			}
 			$item = $this->itemRow((int)$entry['item_id']);
-			if ($item !== null && $viewer->item($item) !== null) {
+			$access = $item === null ? null : $viewer->item($item);
+			if ($access !== null && self::showsThrough($entry, $access)) {
 				$wearIds[(int)$entry['wear_id']] = true;
 			}
 		}
@@ -392,13 +404,12 @@ class WearService extends EntityService {
 		}
 		$this->preload(array_map(static fn (array $one): int => (int)$one[0]['id'], $found));
 
-		$itemId = null;
+		$item = null;
 		if (is_string($query['item'] ?? null) && $query['item'] !== '') {
 			$item = $this->items->find($viewer, $query['item'], $query['item_wardrobe'] ?? null);
 			if ($item === null) {
 				return Page::slice([], $query['limit'] ?? null, $query['cursor'] ?? null);
 			}
-			$itemId = (int)$item[0]['id'];
 		}
 		$outfit = is_string($query['outfit'] ?? null) && $query['outfit'] !== '' ? $query['outfit'] : null;
 		$from = ($query['from'] ?? '') === '' ? null : (string)$query['from'];
@@ -412,10 +423,11 @@ class WearService extends EntityService {
 			if (($from !== null && (string)$row['wear_date'] < $from) || ($to !== null && (string)$row['wear_date'] > $to)) {
 				continue;
 			}
-			if ($itemId !== null && !in_array($itemId, array_map(
-				static fn (array $entry): int => (int)$entry['item_id'],
+			if ($item !== null && array_filter(
 				$this->itemsOf((int)$row['id']),
-			), true)) {
+				static fn (array $entry): bool => (int)$entry['item_id'] === (int)$item[0]['id']
+					&& ($wardrobe instanceof WardrobeAccess || self::showsThrough($entry, $item[1])),
+			) === []) {
 				continue;
 			}
 			$entity = $wardrobe instanceof WardrobeAccess

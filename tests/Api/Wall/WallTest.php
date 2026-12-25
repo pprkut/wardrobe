@@ -358,10 +358,13 @@ final class WallTest extends WallTestCase {
 			// it last changed.
 			$before[$grantee] = Wall::survey(self::as($grantee));
 		}
+		$planned = self::make('/wear-events', ['date' => '2026-12-31', 'status' => 'planned', 'items' => [['item' => $jacket], ['item' => $hat]]], 'frank');
+		self::assertSame([$jacket, $hat], array_column($owner->get("/wear-events/$planned")->json()['items'], 'item'));
 		$only = self::make('/wear-events', ['date' => '2026-11-04', 'items' => [['item' => $hat]], 'occasion' => 'Concert'], 'frank');
 		$cared = self::make('/care-events', ['items' => [$hat], 'kind' => self::all($frank, '/care-kinds', ['wardrobe' => $franksWardrobe])[0]['id']], 'frank');
 		foreach ($grantees as $grantee) {
-			Wall::assertSurveyUnchanged($before[$grantee], self::as($grantee), 'An event of frank\'s with his hat alone.');
+			Wall::assertSurveyUnchanged($before[$grantee], self::as($grantee), 'An event of frank\'s with his hat alone, and a plan.');
+			Wall::assertAsIfUnknown(self::as($grantee), 'wear_event', $planned, ['wardrobe' => $franksWardrobe]);
 			Wall::assertAsIfUnknown(self::as($grantee), 'wear_event', $only, ['wardrobe' => $franksWardrobe]);
 			Wall::assertAsIfUnknown(self::as($grantee), 'care_event', $cared, ['wardrobe' => $franksWardrobe]);
 		}

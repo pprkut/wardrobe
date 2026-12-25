@@ -23,10 +23,6 @@ Next: milestone 6, `m06-sync-export`.
 Things only the maintainer can do or give. Work goes on without them.
 
 - A provider and a key for a trial of the prettifier (milestone 9).
-- A decision on who may log wearing an item of someone else: today
-  only who may edit the item's wardrobe, since it changes the item's
-  counts. If seeing the item should be enough, it is one condition
-  (decision 0006).
 
 ## Milestones
 
@@ -380,9 +376,11 @@ Decided (where the specification was silent), see
 [decision 0006](decisions/0006-wearing-and-care.md):
 
 - A wear event belongs to a wardrobe; a partial event carries only its
-  visible items, date, time, status and `logged_by`.
+  visible items, date, time, status and `logged_by`, and a planned one
+  is partial only for the owner of the item (decided in the review).
 - Items and an outfit the writer can't see stay in an event they edit.
-- Logging a wear needs the permission to edit the item's wardrobe.
+- Who may see an item may log wearing it (decided in the review; at
+  first it needed the permission to edit the item's wardrobe).
 - Layers of an event are of the event's wardrobe.
 - The client fills an outfit's slots and sends the items; the server
   never changes or makes an outfit.

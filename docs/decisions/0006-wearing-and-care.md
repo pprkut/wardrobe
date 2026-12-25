@@ -49,18 +49,27 @@ place, and so does an outfit that is hidden from the writer. Otherwise
 editing a note would silently take wears away from items of a third
 user.
 
-### Logging a wear needs the permission to edit the item's wardrobe
+### Who may see an item may log wearing it
 
-Wearing an item changes what its owner sees of it (`wear_count`,
-`care_due`). So an item can be added to an event only by someone who
-may edit the wardrobe of the item; seeing it is not enough. An item
-that is in the event already stays without a new check, so that a
-grant that was narrowed later doesn't make old events uneditable.
+A wear of something borrowed is the wearer's event, in their wardrobe, and
+counts for the item too: `wear_count` and `cost_per_wear` are about the
+item's life, and `last_worn` and `care_due` tell the next one who wants to
+wear it whether they can.
 
-The alternative, that seeing an item is enough to wear it, fits a
-household better in which things are borrowed without asking. It is one
-condition in `WearService::entry()`. The maintainer may want it the
-other way; nothing else depends on it.
+At first this needed the permission to edit the item's wardrobe, because a
+wear changes what its owner sees of the item. The maintainer decided in the
+review that borrowing without that permission is an ordinary case. A viewer
+can so change the counters of an item, and nothing else of it; care is
+still logged by who may edit the item's wardrobe.
+
+### Plans are shown to the owner of the item only
+
+That an item was worn, when and by whom is told to everyone who may see
+it: an owner who reads "last worn two weeks ago" wants to know by whom, if
+it wasn't them. A planned event is partial only for the owner of the item,
+who may want to know that something of theirs is planned to be worn, and
+by whom. To others who see the item it would tell what someone is going to
+do on a day, which §9 doesn't promise them.
 
 ### Layers of an event are of the event's wardrobe
 

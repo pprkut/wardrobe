@@ -3535,7 +3535,8 @@ components:
         event's wardrobe sees the event with those of its items they may
         see. A user who may see only an item of it gets it with `partial`
         set: the items they may see, the day, the time, the status and
-        who logged it, and everything else null.
+        who logged it, and everything else null. An event that is planned
+        is there for them only if the item is their own.
       required: [id, wardrobe, date, time, status, outfit, outfit_wardrobe, note, rating, occasion, logged_by, items, partial, created_at, updated_at, etag]
       properties:
         id:

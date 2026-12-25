@@ -366,10 +366,16 @@ grantee's choice alone, is off by default, and the owner can't see it.
   it that they can no longer see is a gap: that something is missing, and
   where, but nothing of the item. The gap can be kept, removed or
   replaced, and is the item again when they can see it again.
-- **A wear event is shown per item.** Someone who may see an item sees
-  that it was worn, when, and by whom. They see the outfit only if that
-  outfit is visible to them, and the other items of the event only as far
-  as each is visible to them.
+- **Who may see an item may wear it.** The event is in the wearer's
+  wardrobe, and counts for the item as every wear does: how often and when
+  it was last worn, and whether care is due, is the same for everyone who
+  sees the item, so that they know whether they can wear it themselves.
+- **A wear event is shown per item.** Someone who may see an item, but not
+  the wardrobe the event is in, sees that it was worn, when, and by whom.
+  They see the outfit only if that outfit is visible to them, and the
+  other items of the event only as far as each is visible to them. That an
+  item is planned to be worn is shown in the same way, but only to the
+  item's owner.
 - An item is moved to another wardrobe by its owner, to a wardrobe they
   can edit. Its photos move with it, into the new owner's files, and its
   history stays attached.

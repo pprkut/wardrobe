@@ -206,14 +206,8 @@ final class WearTest extends ApiTestCase {
 		$alicesWardrobe = self::wardrobeId('alice');
 		$jacket = self::item(['name' => 'A jacket']);
 		$trousers = self::item(['name' => 'Trousers'], 'bob');
-		$grant = self::grant('alice', 'user', 'bob', 'view');
-
-		// Wearing is written into the item's history: seeing is not enough.
-		$refused = $bob->put('/wear-events/' . self::uuid(), ['date' => '2026-06-01', 'items' => [['item' => $jacket], ['item' => $trousers]]]);
-		self::assertError(422, 'validation_failed', $refused);
-		self::assertSame(['items.0.item'], array_keys($refused->json()['fields']));
-		self::assertSame(204, $alice->delete("/grants/$grant")->status);
-		self::grant('alice', 'user', 'bob', 'edit');
+		// Seeing the jacket is enough to borrow it.
+		self::grant('alice', 'user', 'bob', 'view');
 		self::grant('bob', 'user', 'frank', 'edit');
 
 		$outfit = self::make('/combos', ['name' => 'Borrowed', 'listed' => true, 'members' => [
@@ -278,6 +272,68 @@ final class WearTest extends ApiTestCase {
 		self::assertSame(204, $bob->delete('/wardrobe')->status);
 		self::assertSame(0, self::itemAs('alice', $jacket)['wear_count']);
 		self::assertSame([], self::all($alice, '/wear-events'));
+	}
+
+	public function testWhatIsBorrowedCountsForEveryoneWhoSeesTheItem(): void {
+		$bob = self::as('bob');
+		$category = self::make('/categories', ['name' => 'Shirts', 'wears_before_care' => 2]);
+		$shirt = self::item(['category' => $category, 'purchase' => ['price' => 3000, 'currency' => 'EUR']]);
+		self::grant('alice', 'user', 'bob', 'view');
+		self::grant('alice', 'user', 'carol', 'view');
+		$before = self::itemAs('carol', $shirt);
+
+		self::wear([$shirt], '2026-06-01', 'bob');
+		$second = self::wear([$shirt], '2026-06-03', 'bob');
+		foreach (['alice', 'bob', 'carol'] as $user) {
+			$item = self::itemAs($user, $shirt);
+			self::assertSame([2, '2026-06-03', true, 1500], [$item['wear_count'], $item['last_worn'], $item['care_due'], $item['cost_per_wear']], $user);
+			self::assertNotSame($before['etag'], $item['etag']);
+		}
+		self::assertSame([$shirt], self::ids(self::all(self::as('carol'), '/items', ['care_due' => 'true'])));
+		// The others see when, and that it was bob.
+		foreach (['alice', 'carol'] as $user) {
+			$events = self::all(self::as($user), '/wear-events');
+			self::assertSame(['2026-06-03', '2026-06-01'], array_column($events, 'date'));
+			self::assertSame(['bob', 'bob'], array_column($events, 'logged_by'));
+		}
+		// Nothing else of the shirt is bob's to change.
+		self::assertError(403, 'forbidden', $bob->put("/items/$shirt", ['name' => 'Mine'] + self::itemAs('bob', $shirt)));
+		self::assertSame(204, $bob->delete("/wear-events/$second")->status);
+		self::assertSame([1, false], [self::itemAs('alice', $shirt)['wear_count'], self::itemAs('alice', $shirt)['care_due']]);
+	}
+
+	public function testAPlanIsShownToTheOwnerOfTheItemAndToNobodyElseWhoSeesIt(): void {
+		$bob = self::as('bob');
+		$shirt = self::item();
+		$carols = self::item([], 'carol');
+		self::grant('alice', 'user', 'bob', 'view');
+		self::grant('alice', 'user', 'carol', 'edit');
+		self::grant('carol', 'user', 'alice', 'view');
+		self::grant('carol', 'user', 'bob', 'view');
+		$plan = self::wear([$shirt, $carols], '2026-07-01', 'bob', ['status' => 'planned', 'note' => 'The wedding.']);
+		$alone = self::wear([$shirt], '2026-07-02', 'bob', ['status' => 'planned']);
+
+		// Each owner sees their own item in it, not that of the other.
+		foreach (['alice' => $shirt, 'carol' => $carols] as $user => $own) {
+			$seen = self::as($user)->get("/wear-events/$plan")->json();
+			self::assertSame([['planned', true, null, 'bob'], [$own]], [
+				[$seen['status'], $seen['partial'], $seen['note'], $seen['logged_by']], array_column($seen['items'], 'item'),
+			], $user);
+		}
+		self::assertSame([$plan], self::ids(self::all(self::as('carol'), '/wear-events')));
+		self::assertSame([$plan], self::ids(self::all(self::as('carol'), '/wear-events', ['status' => 'planned'])));
+		self::assertSame([], self::all(self::as('carol'), '/wear-events', ['item' => $shirt]));
+		self::assertError(404, 'not_found', self::as('carol')->get("/wear-events/$alone"));
+
+		// Once it was worn, whoever sees an item sees that.
+		self::assertSame(200, $bob->put("/wear-events/$plan", ['status' => 'worn'] + $bob->get("/wear-events/$plan")->json())->status);
+		foreach (['alice', 'carol'] as $user) {
+			self::assertEqualsCanonicalizing([$shirt, $carols], array_column(self::as($user)->get("/wear-events/$plan")->json()['items'], 'item'));
+		}
+		// Who sees bob's wardrobe sees his plans, with the items they may see.
+		self::grant('bob', 'user', 'dave', 'view');
+		$whole = self::as('dave')->get("/wear-events/$alone")->json();
+		self::assertSame([[], 'bob', false], [$whole['items'], $whole['logged_by'], $whole['partial']]);
 	}
 
 	public function testWhatAnEventRefersToMayGo(): void {
