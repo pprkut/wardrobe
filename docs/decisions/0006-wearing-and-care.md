@@ -107,8 +107,12 @@ items is the truth. An item twice in a body is refused.
   remembers when it became `worn`). A day has no order of its own, and
   both orders happen: worn and then washed in the evening, washed and
   then worn.
-- `care_due` uses the `wears_before_care` of the item's own category;
-  nothing is inherited, as the seed says.
+- `care_due` uses the item's own `wears_before_care`, and without one that
+  of its category; nothing is inherited from the categories above, as the
+  seed says. First only the category had one, but how often something is
+  cleaned depends on what it is made of, too: a jumper of wool is worn
+  longer than one of cotton. The materials themselves would be a poor
+  rule, as they are free text with percentages.
 - `cost_per_wear` is the price divided by `wear_count`, rounded to whole
   minor units, in the currency of the purchase.
 - An item's `etag` changes when one of these does, so that the change

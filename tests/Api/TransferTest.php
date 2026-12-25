@@ -109,7 +109,7 @@ final class TransferTest extends ApiTestCase {
 		$category = self::make('/categories', ['name' => 'Coats', 'parent' => $parent]);
 		self::make('/attributes', ['category' => $parent, 'key' => 'lining', 'label' => 'Lining', 'type' => 'choice', 'options' => [['value' => 'none', 'label' => 'None'], ['value' => 'warm', 'label' => 'Warm']]]);
 		$coat = self::item([
-			'category' => $category, 'name' => 'A coat', 'brand' => 'Northwind', 'size_label' => 'M', 'quantity' => 1, 'storage_place' => $shelf,
+			'category' => $category, 'name' => 'A coat', 'brand' => 'Northwind', 'size_label' => 'M', 'quantity' => 1, 'wears_before_care' => 7, 'storage_place' => $shelf,
 			'colours' => [['name' => 'Green', 'rgb' => '#205030']], 'materials' => [['material' => 'Wool', 'percentage' => 80]], 'tags' => ['winter'],
 			'notes' => 'Bought in autumn.', 'purchase' => ['date' => '2025-10-01', 'price' => 12000, 'currency' => 'EUR', 'shop' => 'Corner shop', 'second_hand' => true],
 			'state' => 'stored', 'state_since' => '2026-01-10', 'attributes' => ['lining' => 'warm'],

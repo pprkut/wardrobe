@@ -134,6 +134,11 @@ class ItemService extends EntityService {
 			'attr_values' => self::json($this->values($input, $categoryId, $existing), true),
 			'notes' => $input->string('notes', false, 10_000),
 			'storage_place_id' => $placeId,
+			// Later than the other fields: a client that doesn't know it
+			// leaves it out, and must not take it away.
+			'wears_before_care' => $input->given('wears_before_care') || $existing === null
+				? $input->int('wears_before_care', 1, 10_000)
+				: self::number($existing['wears_before_care']),
 		] + $purchaseValues + [
 			'state' => $state,
 			'state_note' => $note,
@@ -312,6 +317,7 @@ class ItemService extends EntityService {
 			'tags' => array_values(self::decode($row['tags'])),
 			'notes' => self::text($row['notes']),
 			'storage_place' => $this->refs->uuid(Tables::STORAGE_PLACES, $wardrobe->id, $row['storage_place_id']),
+			'wears_before_care' => self::number($row['wears_before_care']),
 			'purchase' => [
 				'date' => self::text($row['purchase_date']),
 				'price' => $row['purchase_price'] === null ? null : (int)$row['purchase_price'],
@@ -330,6 +336,10 @@ class ItemService extends EntityService {
 		] + $this->derived($row);
 	}
 
+	private static function number(mixed $value): ?int {
+		return $value === null ? null : (int)$value;
+	}
+
 	/**
 	 * What is computed for an item and never stored (docs/spec.md §5).
 	 * It is the same for everyone who may see the item: every wear counts,
@@ -341,7 +351,7 @@ class ItemService extends EntityService {
 	private function derived(array $row): array {
 		$index = $this->index((int)$row['wardrobe_id']);
 		$worn = $index['worn'][(int)$row['id']] ?? ['count' => 0, 'last' => null, 'since' => 0];
-		$after = $index['care_after'][(int)$row['category_id']] ?? null;
+		$after = self::number($row['wears_before_care']) ?? $index['care_after'][(int)$row['category_id']] ?? null;
 		return [
 			'wear_count' => $worn['count'],
 			'last_worn' => $worn['last'],

@@ -35,6 +35,13 @@ final class Input {
 		return isset($this->body[$key]);
 	}
 
+	/**
+	 * Whether a member is there, also if it is null.
+	 */
+	public function given(string $key): bool {
+		return array_key_exists($key, $this->body);
+	}
+
 	public function raw(string $key): mixed {
 		return $this->body[$key] ?? null;
 	}

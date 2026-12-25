@@ -71,7 +71,7 @@ test('the page of an item shows what is known about it, and nothing that is not'
 		'old_key (no longer defined)': 'kept',
 		Worn: '3 times',
 		'Last worn': 'Feb 3, 2026',
-		'Worn since the last care': '2 (due for care)',
+		'Worn since the last care': '2 of 2 (due for care)',
 		'Cost per wear': '€13.30',
 		Notes: 'Shrinks a little.',
 		Colours: 'Blue White',

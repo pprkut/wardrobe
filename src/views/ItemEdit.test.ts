@@ -58,6 +58,8 @@ test('every field of an item can be entered, and is sent as the API wants it', a
 	await field(wrapper, 'Lined').setValue('false')
 	await field(wrapper, 'No dryer').setValue(true)
 	await field(wrapper, 'Wash at 30').setValue(true)
+	expect(wrapper.text()).toContain('Empty: 2, as its category says.')
+	await field(wrapper, 'Wears before care is due').setValue('5')
 	await field(wrapper, 'Model').setValue('Oxford')
 	await field(wrapper, 'Made on').setValue('2025-01-31')
 	await field(wrapper, 'Pockets').setValue('1')
@@ -79,6 +81,7 @@ test('every field of an item can be entered, and is sent as the API wants it', a
 		brand: 'Northwind',
 		size_label: 'M',
 		quantity: 2,
+		wears_before_care: 5,
 		colours: [{ name: 'Blue', rgb: '#2040c0' }, { name: 'White', rgb: null }],
 		materials: [{ material: 'Cotton', percentage: 95 }, { material: 'Elastane', percentage: null }],
 		tags: ['work', 'summer'],

@@ -202,6 +202,7 @@ const details = computed((): Array<[string, string]> => {
 		}
 		return [attribute.label, shown]
 	})
+	const limit = it.wears_before_care ?? store.category(props.wardrobe, it.category)?.wears_before_care ?? null
 	const rows: Array<[string, string]> = [
 		[t('wardrobe', 'Category'), path(store.categories, it.category)],
 		[t('wardrobe', 'Quantity'), it.quantity === 1 ? '' : String(it.quantity)],
@@ -219,7 +220,7 @@ const details = computed((): Array<[string, string]> => {
 		...Object.entries(it.orphaned).map(([key, value]): [string, string] => [t('wardrobe', '{key} (no longer defined)', { key }), String(value)]),
 		[t('wardrobe', 'Worn'), t('wardrobe', '{count} times', { count: it.wear_count })],
 		[t('wardrobe', 'Last worn'), day(it.last_worn)],
-		[t('wardrobe', 'Worn since the last care'), String(it.wears_since_care) + (it.care_due ? ' ' + t('wardrobe', '(due for care)') : '')],
+		[t('wardrobe', 'Worn since the last care'), (limit === null ? String(it.wears_since_care) : t('wardrobe', '{count} of {limit}', { count: it.wears_since_care, limit })) + (it.care_due ? ' ' + t('wardrobe', '(due for care)') : '')],
 		[t('wardrobe', 'Cost per wear'), it.cost_per_wear === null ? '' : money(it.cost_per_wear, it.purchase.currency)],
 		[t('wardrobe', 'Notes'), it.notes ?? ''],
 	]

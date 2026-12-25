@@ -104,6 +104,39 @@ final class CareTest extends ApiTestCase {
 		self::assertSame(204, $alice->delete("/care-events/$mending")->status);
 	}
 
+	public function testAnItemsOwnNumberOfWearsGoesBeforeItsCategorys(): void {
+		$alice = self::as('alice');
+		$category = self::make('/categories', ['name' => 'Jumpers', 'wears_before_care' => 2]);
+		$cotton = self::item(['category' => $category]);
+		$wool = self::item(['category' => $category, 'wears_before_care' => 3]);
+		self::assertNull(self::itemAs('alice', $cotton)['wears_before_care']);
+		self::assertSame(3, self::itemAs('alice', $wool)['wears_before_care']);
+		foreach (['2026-02-01', '2026-02-02'] as $date) {
+			self::wear($cotton, $date);
+			self::wear($wool, $date);
+		}
+		self::assertSame([2, 2, true], self::counted($cotton));
+		self::assertSame([2, 2, false], self::counted($wool));
+		self::assertSame([$cotton], self::ids(self::all($alice, '/items', ['care_due' => 'true', 'category' => $category])));
+
+		// A client that doesn't know the field doesn't take it away.
+		$row = self::itemAs('alice', $wool);
+		unset($row['wears_before_care']);
+		self::assertSame(3, $alice->put("/items/$wool", ['name' => 'Thick'] + $row)->json()['wears_before_care']);
+		// Null does: the category's holds again.
+		$back = $alice->put("/items/$wool", ['wears_before_care' => null] + $row)->json();
+		self::assertNull($back['wears_before_care']);
+		self::assertTrue($back['care_due']);
+
+		$refused = $alice->put("/items/$wool", ['wears_before_care' => 0] + $row);
+		self::assertSame(422, $refused->status);
+		self::assertSame(['wears_before_care'], array_keys($refused->json()['fields']));
+		// It needs no category that says something.
+		$plain = self::item(['category' => self::make('/categories', ['name' => 'Belts']), 'wears_before_care' => 1]);
+		self::wear($plain, '2026-02-01');
+		self::assertSame([1, 1, true], self::counted($plain));
+	}
+
 	public function testACareEventHasItemsOfOneWardrobeAndAKind(): void {
 		$alice = self::as('alice');
 		$bob = self::as('bob');

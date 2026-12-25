@@ -96,6 +96,8 @@ export interface ItemFields {
 	name: string | null
 	category: string
 	quantity: number
+	/** After how many wears it wants care; null for what its category says. */
+	wears_before_care: number | null
 	brand: string | null
 	size_label: string | null
 	colours: Colour[]

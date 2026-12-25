@@ -72,7 +72,8 @@ down in `progress.md`.
 ### Categories
 
 A tree per wardrobe: `name`, `parent`, `position`, `default_layer`
-(optional), `wears_before_care` (optional, see §8), `icon` (optional, a
+(optional), `wears_before_care` (optional, for items without their own,
+see §5), `icon` (optional, a
 name from the icon set the UI ships).
 
 A category can't be deleted while items use it; the API says how many do.
@@ -150,6 +151,7 @@ Fixed fields, the same for every category:
 | `attributes` | values for the category's attribute definitions |
 
 ### State
+| `wears_before_care` | optional; after how many wears it wants care, if not as its category says |
 
 One of:
 
@@ -178,7 +180,8 @@ role `damage` can be attached to a condition.
 
 Computed by the server and returned with an item, never stored by a
 client: `wear_count`, `last_worn`, `wears_since_care`, `care_due` (when
-the category's `wears_before_care` is reached), `cost_per_wear`.
+the item's own `wears_before_care`, or without one its category's, is
+reached), `cost_per_wear`.
 
 ## 6. Photos
 

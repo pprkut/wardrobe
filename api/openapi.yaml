@@ -3253,7 +3253,7 @@ components:
       type: object
       description: >
         One thing, or a number of identical things.
-      required: [id, wardrobe, name, category, quantity, brand, size_label, colours, materials, tags, notes, storage_place, purchase, state, state_note, retired_reason, state_since, attributes, orphaned, open_conditions, photo, wear_count, last_worn, wears_since_care, care_due, cost_per_wear, created_at, updated_at, etag]
+      required: [id, wardrobe, name, category, quantity, wears_before_care, brand, size_label, colours, materials, tags, notes, storage_place, purchase, state, state_note, retired_reason, state_since, attributes, orphaned, open_conditions, photo, wear_count, last_worn, wears_since_care, care_due, cost_per_wear, created_at, updated_at, etag]
       properties:
         id:
           $ref: "#/components/schemas/Uuid"
@@ -3269,6 +3269,13 @@ components:
           type: integer
           minimum: 1
           default: 1
+        wears_before_care:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 10000
+          description: >
+            After this many wears since the last care the item has
+            `care_due`. Null: as its category says.
         brand:
           type: [string, "null"]
           maxLength: 255
@@ -3404,7 +3411,7 @@ components:
             were said to have been worn after the care was logged.
         care_due:
           type: boolean
-          description: Whether `wears_since_care` has reached the `wears_before_care` of the item's category.
+          description: Whether `wears_since_care` has reached the `wears_before_care` of the item, or without one that of its category.
         cost_per_wear:
           type: [integer, "null"]
           description: The price of the purchase divided by `wear_count`, rounded, in the currency of the purchase; null without a price or a wear.
@@ -3439,6 +3446,14 @@ components:
           type: integer
           minimum: 1
           default: 1
+        wears_before_care:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 10000
+          description: >
+            After this many wears since the last care the item has
+            `care_due`. Null: as its category says. Left out, it stays as it
+            is, for clients that don't know it.
         brand:
           type: [string, "null"]
           maxLength: 255

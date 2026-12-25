@@ -58,6 +58,20 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 					<span class="wdr-hint">{{ t('wardrobe', 'Identical things are one item.') }}</span>
 					<span v-if="errors.quantity" class="wdr-error">{{ errors.quantity }}</span>
 				</div>
+				<div class="wdr-field">
+					<label for="wdr-item-care">{{ t('wardrobe', 'Wears before care is due') }}</label>
+					<input
+						id="wdr-item-care"
+						v-model="form.wears_before_care"
+						type="number"
+						min="1"
+						step="1"
+						:aria-invalid="errors.wears_before_care !== undefined">
+					<span class="wdr-hint">{{ usual === null
+						? t('wardrobe', 'Empty: never, as its category says nothing.')
+						: t('wardrobe', 'Empty: {count}, as its category says.', { count: usual }) }}</span>
+					<span v-if="errors.wears_before_care" class="wdr-error">{{ errors.wears_before_care }}</span>
+				</div>
 			</fieldset>
 
 			<fieldset class="wdr-group">
@@ -316,6 +330,7 @@ const form = reactive({
 	brand: '',
 	size_label: '',
 	quantity: 1,
+	wears_before_care: '' as number | string,
 	colours: [] as Colour[],
 	materials: [] as Array<{ material: string, percentage: number | string | null }>,
 	tags: '',
@@ -334,6 +349,8 @@ const target = computed(() => props.wardrobe ?? store.own?.id ?? '')
 const categories = computed(() => tree(store.categories.filter((category) => category.wardrobe === target.value), (a, b) => a.position - b.position))
 const places = computed(() => tree(store.places.filter((place) => place.wardrobe === target.value), (a, b) => a.name.localeCompare(b.name)))
 const attributes = computed(() => store.attributesFor(target.value, form.category))
+/** What the category says about care, for an item that says nothing. */
+const usual = computed(() => store.category(target.value, form.category)?.wears_before_care ?? null)
 const errors = computed(() => task.fields.value)
 
 /**
@@ -400,6 +417,7 @@ function body() {
 		brand: orNull(form.brand),
 		size_label: orNull(form.size_label),
 		quantity: form.quantity,
+		wears_before_care: form.wears_before_care === '' ? null : Number(form.wears_before_care),
 		colours: form.colours.filter((colour) => colour.name !== ''),
 		materials: form.materials
 			.filter((material) => material.material !== '')
@@ -449,6 +467,7 @@ onMounted(async () => {
 				brand: item.brand ?? '',
 				size_label: item.size_label ?? '',
 				quantity: item.quantity,
+				wears_before_care: item.wears_before_care ?? '',
 				colours: item.colours.map((colour) => ({ ...colour })),
 				materials: item.materials.map((material) => ({ ...material })),
 				tags: item.tags.join(', '),

@@ -164,6 +164,7 @@ export class FakeServer implements Transport {
 			items: {
 				name: null,
 				quantity: 1,
+				wears_before_care: null,
 				brand: null,
 				size_label: null,
 				colours: [],

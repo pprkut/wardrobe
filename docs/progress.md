@@ -579,8 +579,11 @@ Fixed in the maintainer's review:
 - Categories are ordered by dragging them, next to another one or into
   it, or with buttons for one place up or down. Their position is no
   longer typed.
-- Photos, remarks, categories, attributes, layers, storage places and
-  kinds of care are deleted only after a second yes, as items were.
+- Photos, remarks, categories, attributes, storage places and kinds of
+  care are deleted only after a second yes, as items were.
+- An item can say itself after how many wears it wants care; the number of
+  its category is for those that don't (decision 0006). The Android app
+  works out `care_due` by itself and has to follow.
 
 Open:
 
