@@ -73,9 +73,9 @@ Each entry of a list is the entity as the API gives it
   `null`. Whether a wear counts since a care of the same day depends on
   it.
 - **Nothing of another wardrobe:** members of a combo that are items or
-  combos of another wardrobe are left out, and so are such items of a
-  wear event, with their `item_wardrobe` and `combo_wardrobe`. A wear
-  event names its `outfit` only if it is of this wardrobe, and has no
+  combos of another wardrobe are left out, as are gaps (members that are
+  `missing`), and so are such items of a wear event, with their
+  `item_wardrobe` and `combo_wardrobe`. A wear event names its `outfit` only if it is of this wardrobe, and has no
   `outfit_wardrobe`. A wear event that says something was worn, and
   nothing of this wardrobe was, is left out.
 

@@ -306,6 +306,19 @@ final class TransferTest extends ApiTestCase {
 		self::assertSame($names, $files());
 	}
 
+	public function testAGapInAnOutfitIsNotExported(): void {
+		$own = self::item();
+		$hat = self::item([], 'carol');
+		$grant = self::grant('carol', 'user', 'alice', 'view');
+		$outfit = self::make('/combos', ['name' => 'Borrowed', 'members' => [['type' => 'item', 'item' => $own], ['type' => 'item', 'item' => $hat]]]);
+		self::assertSame(204, self::as('carol')->delete("/grants/$grant")->status);
+
+		$combos = self::archive('alice')['wardrobe.json']['combos'];
+		self::assertSame([$outfit], array_column($combos, 'id'));
+		self::assertSame([$own], array_column($combos[0]['members'], 'item'));
+		self::assertArrayNotHasKey('missing', $combos[0]['members'][0]);
+	}
+
 	public function testAnArchiveIsCheckedLikeARequestAndReadWholeOrNotAtAll(): void {
 		$alice = self::as('alice');
 		$bob = self::as('bob');

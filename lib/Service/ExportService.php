@@ -91,7 +91,6 @@ class ExportService {
 			foreach ($this->db->select($table, ['wardrobe_id' => $own->id], ['id' => 'ASC']) as $row) {
 				$found = $service->find($viewer, (string)$row['uuid'], $own->uuid);
 				if ($found === null) {
-					// A combo with an item its owner can no longer see.
 					continue;
 				}
 				$entity = array_diff_key($service->present($found[0], $own), array_flip(self::LEFT_OUT));
@@ -162,7 +161,8 @@ class ExportService {
 	}
 
 	/**
-	 * A combo without the members that are of other wardrobes.
+	 * A combo without the members that are of other wardrobes, or that its
+	 * owner may not see any more.
 	 *
 	 * @param array<string, mixed> $entity
 	 * @return array<string, mixed>
@@ -170,10 +170,10 @@ class ExportService {
 	private static function combo(array $entity, string $own): array {
 		$members = [];
 		foreach ($entity['members'] as $member) {
-			if (($member['item_wardrobe'] ?? $own) !== $own || ($member['combo_wardrobe'] ?? $own) !== $own) {
+			if ($member['missing'] || ($member['item_wardrobe'] ?? $own) !== $own || ($member['combo_wardrobe'] ?? $own) !== $own) {
 				continue;
 			}
-			unset($member['item_wardrobe'], $member['combo_wardrobe']);
+			unset($member['missing'], $member['item_wardrobe'], $member['combo_wardrobe']);
 			$members[] = $member;
 		}
 		$entity['members'] = $members;
