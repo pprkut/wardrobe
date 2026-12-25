@@ -47,13 +47,16 @@ version behind the user's back would let the second try overwrite it.
 
 ### Dragging is a second way, never the only one
 
-Categories are ordered by dragging, with the browser's own drag and drop
-and no library: `src/order.ts` says which entries change, and each is
-written like any other change. A finger and a keyboard can't drag that
-way, so the form of a category has buttons that move it by one, and
-"Below" puts it elsewhere in the tree. Moving renumbers the siblings, so
-one move can write several categories; if it stops halfway, the tree
-shows what was written.
+Categories are ordered by dragging, with pointer events and no library.
+The browser's own drag and drop was tried first: it knows no touch, and
+Firefox doesn't start it on a button, which is what a category's name is.
+A keyboard can't drag, so the form of a category has buttons that move it
+by one, and "Below" puts it elsewhere in the tree.
+
+`src/order.ts` says which entries change. Moving renumbers the siblings,
+so one move can write several categories. The tree shows the move at once
+and the writes follow one after the other; waiting for them took seconds
+on a slow server. If one fails, the tree goes back to what was written.
 
 ### One store for the lists, no state library
 

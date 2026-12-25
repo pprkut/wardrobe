@@ -360,13 +360,20 @@ fieldset.wdr-row {
 	gap: calc(var(--default-grid-baseline) * 2);
 }
 
-.wdr-tree__entry[draggable='true'] {
+.wdr-tree__entry--movable {
 	cursor: grab;
+	user-select: none;
 	border-block: 2px solid transparent;
+}
+
+.wdr-tree__entry--dragged {
+	opacity: .5;
 }
 
 .wdr-tree__handle {
 	color: var(--color-text-maxcontrast);
+	padding-inline: calc(var(--default-grid-baseline) * 2);
+	touch-action: none;
 }
 
 .wdr-tree__entry--before {

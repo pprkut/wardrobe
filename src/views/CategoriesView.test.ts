@@ -189,14 +189,17 @@ test('a category is dragged next to another one or into it', async () => {
 	const { wrapper } = await show(CategoriesView, w.server)
 	const names = () => wrapper.findAll('.wdr-tree__entry').map((entry) => `${entry.attributes('style')!.replace(/\D/g, '')} ${entry.find('button').text()}`)
 	const entry = (name: string) => wrapper.findAll('.wdr-tree__entry').find((candidate) => candidate.find('button').text() === name)!
-	const drag = async (what: string, onto: string, part: number) => {
+	const drag = async (what: string, onto: string, part: number, wait = true) => {
 		const target = entry(onto)
 		target.element.getBoundingClientRect = () => ({ top: 100, height: 40 }) as DOMRect
-		await entry(what).trigger('dragstart')
-		await target.trigger('dragover', { clientY: 100 + 40 * part })
-		const mark = target.classes().find((name) => name.startsWith('wdr-tree__entry--'))
-		await target.trigger('drop')
-		await flushPromises()
+		document.elementFromPoint = () => target.find('button').element
+		await entry(what).find('button').trigger('pointerdown', { clientX: 50, clientY: 0, button: 0 })
+		await target.trigger('pointermove', { clientX: 50, clientY: 100 + 40 * part })
+		const mark = target.classes().find((name) => /--(before|inside|after)$/.test(name))
+		await target.trigger('pointerup')
+		if (wait) {
+			await flushPromises()
+		}
 		return mark
 	}
 	expect(names()).toEqual(['0 Clothing', '24 Tops', '0 Shoes'])
@@ -209,10 +212,46 @@ test('a category is dragged next to another one or into it', async () => {
 	expect(await drag('Shoes', 'Tops', 0.5)).toBe('wdr-tree__entry--inside')
 	expect(names()).toEqual(['0 Clothing', '24 Tops', '48 Shoes'])
 
+	// It is shown at once, and a second move doesn't wait for the first.
+	await drag('Shoes', 'Clothing', 0.9, false)
+	expect(names()).toEqual(['0 Clothing', '24 Tops', '0 Shoes'])
+	await drag('Tops', 'Shoes', 0.9, false)
+	expect(names()).toEqual(['0 Clothing', '0 Shoes', '0 Tops'])
+	await flushPromises()
+	expect(names()).toEqual(['0 Clothing', '0 Shoes', '0 Tops'])
+	expect(w.server.rows.categories.map((category) => [category.name, category.parent, category.position]).sort((a, b) => Number(a[2]) - Number(b[2]))).toEqual([['Clothing', null, 0], ['Shoes', null, 1], ['Tops', null, 2]])
+	await drag('Shoes', 'Clothing', 0.5)
+
 	// Not into itself: nothing is marked, and nothing written.
 	const writes = w.server.writes.length
 	expect(await drag('Clothing', 'Shoes', 0.5)).toBeUndefined()
 	expect(w.server.writes).toHaveLength(writes)
+})
+
+test('a press is no drag, and Escape ends one', async () => {
+	const w = world()
+	const { wrapper } = await show(CategoriesView, w.server)
+	const [clothing, , shoes] = wrapper.findAll('.wdr-tree__entry')
+	document.elementFromPoint = () => clothing!.element
+	clothing!.element.getBoundingClientRect = () => ({ top: 0, height: 40 }) as DOMRect
+	await shoes!.trigger('pointerdown', { clientX: 50, clientY: 90, button: 0 })
+	await shoes!.trigger('pointermove', { clientX: 51, clientY: 91 })
+	await shoes!.trigger('pointerup')
+	expect(shoes!.classes()).not.toContain('wdr-tree__entry--dragged')
+
+	await shoes!.trigger('pointerdown', { clientX: 50, clientY: 90, button: 0 })
+	await shoes!.trigger('pointermove', { clientX: 50, clientY: 4 })
+	expect(shoes!.classes()).toContain('wdr-tree__entry--dragged')
+	await shoes!.trigger('keydown', { key: 'Escape' })
+	await shoes!.trigger('pointerup')
+
+	// A finger scrolls, but on the handle.
+	await shoes!.trigger('pointerdown', { clientX: 50, clientY: 90, button: 0, pointerType: 'touch' })
+	await shoes!.trigger('pointermove', { clientX: 50, clientY: 4 })
+	expect(shoes!.classes()).not.toContain('wdr-tree__entry--dragged')
+	await shoes!.trigger('pointerup')
+	await flushPromises()
+	expect(w.server.writes).toEqual([])
 })
 
 test('buttons move a category too, and what is typed in its form stays', async () => {

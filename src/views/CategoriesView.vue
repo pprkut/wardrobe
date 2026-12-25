@@ -20,13 +20,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						v-for="entry in entries"
 						:key="entry.entity.id"
 						class="wdr-tree__entry"
-						:class="over?.id === entry.entity.id ? `wdr-tree__entry--${over.where}` : ''"
+						:class="[
+							over?.id === entry.entity.id ? `wdr-tree__entry--${over.where}` : '',
+							{ 'wdr-tree__entry--movable': editable, 'wdr-tree__entry--dragged': dragged === entry.entity.id },
+						]"
+						:data-category="entry.entity.id"
 						:style="{ paddingInlineStart: `${entry.depth * 24}px` }"
-						:draggable="editable"
-						@dragstart="dragStart($event, entry.entity.id)"
-						@dragover="dragOver($event, entry.entity.id)"
-						@dragend="dragEnd"
-						@drop.prevent="drop">
+						@pointerdown="take($event, entry.entity.id)">
 						<span v-if="editable" class="wdr-tree__handle" aria-hidden="true">⠿</span>
 						<NcButton
 							:variant="chosen === entry.entity.id ? 'primary' : 'tertiary'"
@@ -80,10 +80,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 								<span v-if="errors.parent" class="wdr-error">{{ errors.parent }}</span>
 							</div>
 							<template v-if="editable && existing !== undefined">
-								<NcButton type="button" :disabled="task.busy.value || neighbour(-1) === undefined" @click="step(-1)">
+								<NcButton type="button" :disabled="(task.busy.value && !writing) || neighbour(-1) === undefined" @click="step(-1)">
 									{{ t('wardrobe', 'Move up') }}
 								</NcButton>
-								<NcButton type="button" :disabled="task.busy.value || neighbour(1) === undefined" @click="step(1)">
+								<NcButton type="button" :disabled="(task.busy.value && !writing) || neighbour(1) === undefined" @click="step(1)">
 									{{ t('wardrobe', 'Move down') }}
 								</NcButton>
 							</template>
@@ -184,7 +184,7 @@ import type { Attribute, Category } from '../api/types.ts'
 import type { Where } from '../order.ts'
 
 import { t } from '@nextcloud/l10n'
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import AttributeForm from '../components/AttributeForm.vue'
 import DeleteButton from '../components/DeleteButton.vue'
@@ -215,6 +215,13 @@ const version = ref<string | null>(null)
 /** The category that is dragged, and where it would go. */
 const dragged = ref<string | null>(null)
 const over = ref<{ id: string, where: Where } | null>(null)
+/** Where the pointer was put on a category, before it is a drag. */
+let taken: { id: string, x: number, y: number } | null = null
+/** Categories that were moved here and are not written yet. */
+const moved = new Set<string>()
+/** Where the server has the categories that are being moved. */
+const stored = new Map<string, Pick<Category, 'parent' | 'position'>>()
+const writing = ref(false)
 const drafts = ref<Attribute[]>([])
 const fresh = ref(blank())
 
@@ -322,43 +329,82 @@ async function save(): Promise<void> {
 }
 
 /**
- * Puts a category somewhere else in the tree.
+ * Puts a category somewhere else in the tree: here at once, and on the
+ * server after that.
  *
- * @param moved the category
+ * @param id the category
  * @param target the category it is put next to, or into
  * @param where on which side
  */
-async function move(moved: string, target: string, where: Where): Promise<void> {
-	const own = store.categories.filter((category) => category.wardrobe === wardrobe.value)
-	const changed = arrange(own, moved, target, where)
-	if (changed === null || changed.length === 0) {
+function move(id: string, target: string, where: Where): void {
+	if (task.busy.value && !writing.value) {
+		// Something else is being written, and the lists are read after it.
 		return
 	}
-	tried.value = ''
-	const inForm = own.find((category) => category.id === chosen.value)
-	const current = inForm?.etag === version.value
-	const parent = inForm?.parent
-	await change(async () => {
-		for (const category of changed) {
-			await store.api.put(`/categories/${category.id}`, category, category.etag)
+	const own = store.categories.filter((category) => category.wardrobe === wardrobe.value)
+	for (const { id: other, parent, position } of arrange(own, id, target, where) ?? []) {
+		const category = store.category(wardrobe.value, other)!
+		if (!stored.has(other)) {
+			stored.set(other, { parent: category.parent, position: category.position })
 		}
-	}, t('wardrobe', 'Moved.'))
-	if (task.error.value !== '') {
-		// Some may be written: what is shown is what is there. What failed
-		// is still said.
+		if (other === chosen.value && form.parent === category.parent) {
+			form.parent = parent
+		}
+		Object.assign(category, { parent, position })
+		moved.add(other)
+	}
+	if (moved.size > 0 && !writing.value) {
+		void write()
+	}
+}
+
+/**
+ * Writes the categories that were moved, one after the other, and what
+ * is moved in the meantime too.
+ */
+async function write(): Promise<void> {
+	writing.value = true
+	tried.value = ''
+	done.value = ''
+	const ok = await task.run(async () => {
+		for (let [id] = moved; id !== undefined; [id] = moved) {
+			moved.delete(id)
+			const category = store.category(wardrobe.value, id)
+			if (category === undefined) {
+				continue
+			}
+			const inForm = id === chosen.value && category.etag === version.value
+			const { parent, position } = category
+			const written = await store.api.put<Category>(`/categories/${id}`, { ...category }, category.etag)
+			category.etag = written.etag
+			stored.set(id, { parent, position })
+			if (inForm && id === chosen.value) {
+				// The own move is no change of someone else.
+				version.value = written.etag
+			}
+		}
+	})
+	if (ok) {
+		done.value = t('wardrobe', 'Moved.')
+	} else {
+		// Back to what the server has, as far as is known here, and then
+		// as it says. What failed is still said.
 		const failure = task.error.value
+		moved.clear()
+		for (const [id, place] of stored) {
+			const category = store.category(wardrobe.value, id)
+			if (category !== undefined) {
+				if (id === chosen.value && form.parent === category.parent) {
+					form.parent = place.parent
+				}
+				Object.assign(category, place)
+			}
+		}
 		await task.run(() => store.load())
 		task.error.value = failure
 	}
-	// The form of a category that was moved stays as it is, but for
-	// where the category is now.
-	const now = existing.value
-	if (current && now !== undefined) {
-		version.value = now.etag
-		if (form.parent === parent) {
-			form.parent = now.parent
-		}
-	}
+	stored.clear()
+	writing.value = false
 }
 
 /**
@@ -377,65 +423,108 @@ function neighbour(by: -1 | 1): Category | undefined {
  *
  * @param by -1 for up, 1 for down
  */
-async function step(by: -1 | 1): Promise<void> {
+function step(by: -1 | 1): void {
 	const next = neighbour(by)
 	if (next !== undefined && chosen.value !== null) {
-		await move(chosen.value, next.id, by === -1 ? 'before' : 'after')
+		move(chosen.value, next.id, by === -1 ? 'before' : 'after')
 	}
 }
 
 /**
- * @param event the start of a drag
- * @param id the category that is taken
+ * The pointer goes down on a category. It is a drag once it moves; until
+ * then it may be a press of the button. With a finger only the handle
+ * drags, as the rest scrolls the page.
+ *
+ * Pointer events, not the browser's drag and drop: that knows no touch,
+ * and Firefox doesn't start it on a button.
+ *
+ * @param event where it goes down
+ * @param id the category
  */
-function dragStart(event: DragEvent, id: string): void {
-	dragged.value = id
-	event.dataTransfer?.setData('text/plain', id)
-	if (event.dataTransfer) {
-		event.dataTransfer.effectAllowed = 'move'
+function take(event: PointerEvent, id: string): void {
+	const handle = (event.target as HTMLElement).closest('.wdr-tree__handle') !== null
+	if (!editable.value || event.button > 0 || (event.pointerType === 'touch' && !handle)) {
+		return
 	}
+	letGo()
+	taken = { id, x: event.clientX, y: event.clientY }
+	window.addEventListener('pointermove', drag)
+	window.addEventListener('pointerup', drop)
+	window.addEventListener('pointercancel', letGo)
+	window.addEventListener('keydown', escape)
 }
 
 /**
  * Over the upper part of a category it goes before it, over the lower
  * one after it, and in the middle into it.
  *
- * @param event the drag
- * @param id the category that is under it
+ * @param event where the pointer is
  */
-function dragOver(event: DragEvent, id: string): void {
-	if (dragged.value === null) {
+function drag(event: PointerEvent): void {
+	if (taken === null || (dragged.value === null && Math.hypot(event.clientX - taken.x, event.clientY - taken.y) < 5)) {
 		return
 	}
-	const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
-	const part = box.height === 0 ? 0.5 : (event.clientY - box.top) / box.height
-	const where: Where = part < 0.3 ? 'before' : (part > 0.7 ? 'after' : 'inside')
-	if (arrange(store.categories.filter((category) => category.wardrobe === wardrobe.value), dragged.value, id, where) === null) {
+	dragged.value = taken.id
+	const entry = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-category]')
+	const id = entry?.dataset.category
+	if (!entry || id === undefined) {
 		over.value = null
 		return
 	}
-	event.preventDefault()
-	over.value = { id, where }
-}
-
-/**
- * The end of a drag, wherever it was.
- */
-function dragEnd(): void {
-	dragged.value = null
-	over.value = null
+	const box = entry.getBoundingClientRect()
+	const part = (event.clientY - box.top) / box.height
+	const where: Where = part < 0.3 ? 'before' : (part > 0.7 ? 'after' : 'inside')
+	const own = store.categories.filter((category) => category.wardrobe === wardrobe.value)
+	over.value = arrange(own, taken.id, id, where) === null ? null : { id, where }
+	// The tree may be longer than the window.
+	entry.previousElementSibling?.scrollIntoView({ block: 'nearest' })
+	entry.nextElementSibling?.scrollIntoView({ block: 'nearest' })
 }
 
 /**
  * Puts what is dragged where it is.
  */
-async function drop(): Promise<void> {
+function drop(): void {
 	const [id, to] = [dragged.value, over.value]
-	dragEnd()
-	if (id !== null && to !== null && !task.busy.value) {
-		await move(id, to.id, to.where)
+	letGo()
+	if (id === null) {
+		return
+	}
+	// The end of a drag is no press of the button under it.
+	const swallow = (event: Event) => {
+		event.stopPropagation()
+		event.preventDefault()
+	}
+	window.addEventListener('click', swallow, { capture: true, once: true })
+	setTimeout(() => window.removeEventListener('click', swallow, { capture: true }))
+	if (to !== null) {
+		move(id, to.id, to.where)
 	}
 }
+
+/**
+ * Ends a drag without moving anything.
+ */
+function letGo(): void {
+	taken = null
+	dragged.value = null
+	over.value = null
+	window.removeEventListener('pointermove', drag)
+	window.removeEventListener('pointerup', drop)
+	window.removeEventListener('pointercancel', letGo)
+	window.removeEventListener('keydown', escape)
+}
+
+/**
+ * @param event a key that is pressed during a drag
+ */
+function escape(event: KeyboardEvent): void {
+	if (event.key === 'Escape') {
+		letGo()
+	}
+}
+
+onBeforeUnmount(letGo)
 
 /**
  * Deletes the category of the form.
