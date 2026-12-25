@@ -120,7 +120,9 @@ repeated.
 
 - The files of the photos are copied into the new owner's files first,
   then the database changes in one transaction, then the old files are
-  deleted. If the transaction fails the copies are deleted.
+  deleted. If the transaction fails the copies are deleted. A file that
+  is gone already doesn't stop the move; one that is there and can't be
+  read (it is locked, its storage is away) does, or it would be lost.
 - States, conditions and photos change their wardrobe.
 - Wear events stay in their wardrobe and go on referring to the item.
   The former owner sees it in them only while they may see it.

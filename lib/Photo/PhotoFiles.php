@@ -131,13 +131,17 @@ class PhotoFiles {
 	/**
 	 * Copies a file of a photo into the files of another owner, under
 	 * the name it has, and returns the id of the copy; null if the file
-	 * is no longer there.
+	 * is no longer there. A file that is there and can't be read is an
+	 * error: the original is deleted after it was copied.
 	 */
 	public function copy(string $from, string $to, string $itemUuid, mixed $fileId): ?int {
 		$file = $this->node($from, $fileId);
-		$content = $file === null ? null : $this->read($from, $fileId);
-		if ($file === null || $content === null) {
+		if ($file === null) {
 			return null;
+		}
+		$content = $this->read($from, $fileId);
+		if ($content === null) {
+			throw new ApiException(Http::STATUS_INSUFFICIENT_STORAGE, 'storage_failed', 'A file of a photo could not be read.');
 		}
 		return $this->write($to, $itemUuid, $file->getName(), $content);
 	}
