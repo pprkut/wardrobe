@@ -59,7 +59,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.3"
-          extensions: ctype, curl, dom, gd, intl, mbstring, pdo_sqlite, pdo_pgsql, simplexml, xmlwriter, zip
+          extensions: ctype, curl, dom, exif, gd, intl, mbstring, pdo_sqlite, pdo_pgsql, simplexml, xmlwriter, zip
           coverage: none
           tools: composer:v2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

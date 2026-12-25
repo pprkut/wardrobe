@@ -30,7 +30,7 @@ if [ -n "$missing" ]; then
 fi
 
 missing=
-for ext in ctype curl dom gd intl mbstring pdo_sqlite simplexml xmlwriter zip; do
+for ext in ctype curl dom exif gd intl mbstring pdo_sqlite simplexml xmlwriter zip; do
     php -m | grep -qix "$ext" || missing="$missing $ext"
 done
 if [ -n "$missing" ]; then
