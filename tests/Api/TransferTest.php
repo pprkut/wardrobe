@@ -257,6 +257,55 @@ final class TransferTest extends ApiTestCase {
 		self::assertSame(self::withoutTimestamps(self::entries($archive))['wardrobe.json']['wear_events'], self::withoutTimestamps(self::archive('alice'))['wardrobe.json']['wear_events']);
 	}
 
+	public function testAnImportThatFailsLeavesThePhotosWithTheirFiles(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$original = Pictures::jpeg(60, 40);
+		$photo = self::photo($item, 'alice', $original);
+		self::assertSame(200, $alice->upload('PUT', "/photos/$photo/mask", Pictures::mask(60, 40, [0, 0, 29, 39]), 'image/png')->status);
+		$cutout = $alice->get("/photos/$photo/cutout")->body;
+		$entries = self::entries($alice->get('/export')->body);
+		$files = static function () use ($alice, $item): array {
+			$response = $alice->dav('PROPFIND', "Wardrobe/$item", ['Depth' => '1']);
+			self::assertSame(207, $response->status, $response->body);
+			preg_match_all("#/$item/([^<]+)<#", $response->body, $names);
+			sort($names[1]);
+			return $names[1];
+		};
+		$names = ["$photo.cutout.png", "$photo.jpg", "$photo.mask.png"];
+		self::assertSame($names, $files());
+
+		// Other pictures for the photo, and then something that is wrong.
+		$other = $entries;
+		foreach (array_keys($entries) as $name) {
+			if (str_ends_with($name, '.jpg')) {
+				$other[$name] = Pictures::jpeg(30, 30);
+			} elseif (str_ends_with($name, '.mask.png')) {
+				$other[$name] = Pictures::mask(30, 30, [0, 0, 9, 9]);
+			}
+		}
+		$broken = $other;
+		$broken['wardrobe.json']['combos'] = [['id' => self::uuid(), 'name' => '']];
+		self::assertError(422, 'validation_failed', $alice->upload('POST', '/import?mode=replace', self::zip($broken), 'application/zip'));
+		self::assertSame($original, $alice->get("/photos/$photo/original")->body);
+		self::assertSame($cutout, $alice->get("/photos/$photo/cutout")->body);
+		self::assertFalse($alice->get("/photos/$photo")->json()['missing']);
+		self::assertSame($names, $files());
+
+		// An archive without the picture doesn't take it away.
+		$without = array_filter($entries, static fn (string $name): bool => !str_ends_with($name, '.jpg'), ARRAY_FILTER_USE_KEY);
+		$kept = $alice->upload('POST', '/import?mode=replace', self::zip($without), 'application/zip');
+		self::assertSame(200, $kept->status, $kept->body);
+		self::assertSame($original, $alice->get("/photos/$photo/original")->body);
+
+		// Nothing is wrong: now they are the others.
+		$done = $alice->upload('POST', '/import?mode=replace', self::zip($other), 'application/zip');
+		self::assertSame(200, $done->status, $done->body);
+		self::assertSame(array_values(array_filter($other, static fn (string $name): bool => str_ends_with($name, '.jpg'), ARRAY_FILTER_USE_KEY))[0], $alice->get("/photos/$photo/original")->body);
+		self::assertNotSame($cutout, $alice->get("/photos/$photo/cutout")->body);
+		self::assertSame($names, $files());
+	}
+
 	public function testAnArchiveIsCheckedLikeARequestAndReadWholeOrNotAtAll(): void {
 		$alice = self::as('alice');
 		$bob = self::as('bob');

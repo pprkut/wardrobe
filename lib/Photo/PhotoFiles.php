@@ -16,9 +16,11 @@ use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\Files\Storage\IStorage;
 use OCP\IConfig;
 
 /**
@@ -32,6 +34,15 @@ use OCP\IConfig;
  */
 class PhotoFiles {
 	public const DEFAULT_FOLDER = 'Wardrobe';
+
+	/** Whether nothing that was there before is touched: see keeping(). */
+	private bool $keeps = false;
+	/** @var list<File> what is deleted when the work is done */
+	private array $old = [];
+	/** @var list<array{file: File, name: string}> what is written under another name until then */
+	private array $renamed = [];
+	/** @var list<array{storage: IStorage, path: string, folder: bool}> what is taken away if the work fails */
+	private array $made = [];
 
 	public function __construct(
 		private readonly IRootFolder $rootFolder,
@@ -75,13 +86,26 @@ class PhotoFiles {
 		try {
 			$folder = $this->rootFolder->getUserFolder($owner);
 			foreach ([...explode('/', $this->folderOf($owner)), $itemUuid] as $part) {
-				$next = $folder->nodeExists($part) ? $folder->get($part) : $folder->newFolder($part);
+				$there = $folder->nodeExists($part);
+				$next = $there ? $folder->get($part) : $folder->newFolder($part);
+				if (!$there) {
+					$this->made($next, true);
+				}
 				if (!$next instanceof Folder) {
 					throw new NotPermittedException();
 				}
 				$folder = $next;
 			}
-			$file = $folder->nodeExists($name) ? $folder->get($name) : $folder->newFile($name);
+			$file = $folder->nodeExists($name) ? $folder->get($name) : null;
+			if ($file instanceof File && $this->keeps) {
+				$this->old[] = $file;
+				$file = $folder->newFile(bin2hex(random_bytes(4)) . '-' . $name);
+				$this->renamed[] = ['file' => $file, 'name' => $name];
+				$this->made($file, false);
+			} elseif ($file === null) {
+				$file = $folder->newFile($name);
+				$this->made($file, false);
+			}
 			if (!$file instanceof File) {
 				throw new NotPermittedException();
 			}
@@ -89,6 +113,12 @@ class PhotoFiles {
 			return (int)$file->getId();
 		} catch (NotPermittedException|NotFoundException|\OCP\Files\NotEnoughSpaceException|\OCP\Files\InvalidPathException $e) {
 			throw new ApiException(Http::STATUS_INSUFFICIENT_STORAGE, 'storage_failed', 'The file could not be stored in the owner\'s files.');
+		}
+	}
+
+	private function made(Node $node, bool $folder): void {
+		if ($this->keeps) {
+			$this->made[] = ['storage' => $node->getStorage(), 'path' => $node->getInternalPath(), 'folder' => $folder];
 		}
 	}
 
@@ -108,8 +138,92 @@ class PhotoFiles {
 		return is_string($content) ? $content : null;
 	}
 
+	/**
+	 * The content of a file, or null if it is no longer there. A file that
+	 * is there and can't be read is an error.
+	 */
+	public function mustRead(string $owner, mixed $fileId): ?string {
+		$content = $this->read($owner, $fileId);
+		if ($content === null && $this->exists($owner, $fileId)) {
+			throw new ApiException(Http::STATUS_INSUFFICIENT_STORAGE, 'storage_failed', 'A file of a photo could not be read.');
+		}
+		return $content;
+	}
+
 	public function exists(string $owner, mixed $fileId): bool {
 		return $this->node($owner, $fileId) !== null;
+	}
+
+	/**
+	 * Does work that replaces files and may still fail: until it is done,
+	 * no file that was there before is touched. What is written in place
+	 * of one gets another name for so long.
+	 *
+	 * The work may be a transaction of the database. As the server's index
+	 * of the files is in it, a file moved or overwritten meanwhile could
+	 * not be put back: after a rollback the index knows nothing of it.
+	 *
+	 * @template T
+	 * @param callable(): T $work
+	 * @return T
+	 */
+	public function keeping(callable $work): mixed {
+		[$this->keeps, $this->old, $this->renamed, $this->made] = [true, [], [], []];
+		try {
+			$result = $work();
+		} catch (\Throwable $e) {
+			$this->keeps = false;
+			foreach (array_reverse($this->made) as $made) {
+				self::takeAway($made['storage'], $made['path'], $made['folder']);
+			}
+			throw $e;
+		}
+		$this->keeps = false;
+		foreach ($this->old as $file) {
+			try {
+				$file->delete();
+			} catch (\Throwable) {
+				// It stays an ordinary file of the owner, as in delete().
+			}
+		}
+		foreach ($this->renamed as ['file' => $file, 'name' => $name]) {
+			try {
+				$folder = $file->getParent();
+				if (!$folder->nodeExists($name)) {
+					$file->move($folder->getPath() . '/' . $name);
+				}
+			} catch (\Throwable) {
+				// A photo knows its files by id, whatever their names.
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Removes what was written during work that failed, on the storage
+	 * itself: the index may know nothing of it any more.
+	 */
+	private static function takeAway(IStorage $storage, string $path, bool $folder): void {
+		try {
+			if (!$folder) {
+				$storage->unlink($path);
+				return;
+			}
+			$entries = $storage->opendir($path);
+			if ($entries === false) {
+				return;
+			}
+			while (($entry = readdir($entries)) !== false) {
+				if ($entry !== '.' && $entry !== '..') {
+					closedir($entries);
+					return;
+				}
+			}
+			closedir($entries);
+			$storage->rmdir($path);
+		} catch (\Throwable) {
+			// What is left over is only a file.
+		}
 	}
 
 	/**
@@ -120,7 +234,12 @@ class PhotoFiles {
 	public function delete(string $owner, array $fileIds): void {
 		foreach ($fileIds as $fileId) {
 			try {
-				$this->node($owner, $fileId)?->delete();
+				$file = $this->node($owner, $fileId);
+				if ($file !== null && $this->keeps) {
+					$this->old[] = $file;
+				} else {
+					$file?->delete();
+				}
 			} catch (\Throwable) {
 				// A file that can't be deleted stays an ordinary file of
 				// the owner; the photo is gone either way.
@@ -139,9 +258,9 @@ class PhotoFiles {
 		if ($file === null) {
 			return null;
 		}
-		$content = $this->read($from, $fileId);
+		$content = $this->mustRead($from, $fileId);
 		if ($content === null) {
-			throw new ApiException(Http::STATUS_INSUFFICIENT_STORAGE, 'storage_failed', 'A file of a photo could not be read.');
+			return null;
 		}
 		return $this->write($to, $itemUuid, $file->getName(), $content);
 	}

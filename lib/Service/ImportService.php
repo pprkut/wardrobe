@@ -16,6 +16,7 @@ use OCA\Wardrobe\Db\Tables;
 use OCA\Wardrobe\Http\ApiException;
 use OCA\Wardrobe\Http\Preconditions;
 use OCA\Wardrobe\Photo\Images;
+use OCA\Wardrobe\Photo\PhotoFiles;
 use OCA\Wardrobe\Util\Time;
 use OCA\Wardrobe\Util\Uuid;
 use OCP\AppFramework\Http;
@@ -75,6 +76,7 @@ class ImportService {
 		private readonly ComboService $combos,
 		private readonly WearService $wears,
 		private readonly CareService $cares,
+		private readonly PhotoFiles $photoFiles,
 	) {
 	}
 
@@ -119,12 +121,14 @@ class ImportService {
 			if (!$empty && !in_array($mode, self::MODES, true)) {
 				throw ApiException::badRequest('The wardrobe has content: mode must be skip or replace.');
 			}
-			return $this->db->transaction(function () use ($viewer, $zip, $data, $empty, $mode): array {
+			// The files of photos that are replaced are deleted only when
+			// the rest of the archive is in, too.
+			return $this->photoFiles->keeping(fn (): array => $this->db->transaction(function () use ($viewer, $zip, $data, $empty, $mode): array {
 				if ($empty) {
 					$this->clear($viewer);
 				}
 				return ['empty' => $empty] + $this->write($viewer, $zip, $data, $empty || $mode === 'replace');
-			});
+			}));
 		} finally {
 			$zip->close();
 		}
@@ -218,8 +222,9 @@ class ImportService {
 				}
 				$body = ['wardrobe' => $own->uuid] + $this->body($viewer, $name, $entity, $dropped);
 				try {
-					if ($name === 'photos' && $existing !== null) {
-						// The files of a photo are replaced with it.
+					if ($name === 'photos' && $existing !== null && $this->hasOriginal($zip, $entity)) {
+						// The files of a photo are replaced with it. An
+						// archive without them takes none away.
 						$service->delete($viewer, $uuid, $own->uuid, $none);
 					}
 					$service->put($viewer, $uuid, $body, $none);
@@ -376,6 +381,14 @@ class ImportService {
 		if ($mask !== null) {
 			$this->photos->putMask($viewer, $uuid, $own->uuid, $mask);
 		}
+	}
+
+	/**
+	 * @param array<string, mixed> $entity
+	 */
+	private function hasOriginal(\ZipArchive $zip, array $entity): bool {
+		$name = is_array($entity['files'] ?? null) ? ($entity['files']['original'] ?? null) : null;
+		return is_string($name) && str_starts_with($name, 'photos/') && $zip->statName($name) !== false;
 	}
 
 	/**

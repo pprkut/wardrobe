@@ -140,7 +140,7 @@ class ExportService {
 	 */
 	private function photo(\ZipArchive $zip, string $owner, array $row, array $entity): array {
 		$files = ['original' => null, 'mask' => null];
-		$original = $row['original_file'] === null ? null : $this->files->read($owner, $row['original_file']);
+		$original = $row['original_file'] === null ? null : $this->files->mustRead($owner, $row['original_file']);
 		if ($original !== null) {
 			$extension = match ((string)$row['mime']) {
 				'image/jpeg' => 'jpg',
@@ -151,7 +151,7 @@ class ExportService {
 			$zip->addFromString($files['original'], $original);
 			// Stored as they are: images don't get smaller.
 			$zip->setCompressionName($files['original'], \ZipArchive::CM_STORE);
-			$mask = $row['mask_file'] === null ? null : $this->files->read($owner, $row['mask_file']);
+			$mask = $row['mask_file'] === null ? null : $this->files->mustRead($owner, $row['mask_file']);
 			if ($mask !== null) {
 				$files['mask'] = 'photos/' . $row['uuid'] . '.mask.png';
 				$zip->addFromString($files['mask'], $mask);

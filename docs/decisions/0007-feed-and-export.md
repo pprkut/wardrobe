@@ -118,7 +118,10 @@ nothing is deleted.
   wardrobe needs its own `needs`.
 - `logged_by` of an imported event is the importer; an archive can't
   speak for other users.
-- Files written by an import that fails afterwards are not removed with
-  the transaction; they are overwritten by the next import of the same
-  photo.
+- An import touches no file that was there before until its transaction
+  is committed: what replaces one is written under another name first.
+  The server's index of files is in the same database, so a file that is
+  deleted or moved within the transaction can't be put back when it
+  fails; the first version lost photos that way. What a failed import
+  wrote is removed. While it runs, old and new files count to the quota.
 - The contract is tagged `contract-1` after this milestone.

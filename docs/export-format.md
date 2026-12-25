@@ -107,7 +107,8 @@ property of its content.
   `updated_at` is the time of the import, and who logged an event is the
   user who imports.
 - An entry of `files` that is not in the archive leaves the photo
-  without that file.
+  without that file; with `replace`, a photo whose original is not in the
+  archive keeps the files it has.
 
 ## Changes to the format
 
