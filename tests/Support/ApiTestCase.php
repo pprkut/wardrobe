@@ -29,6 +29,13 @@ abstract class ApiTestCase extends TestCase {
 		$server = Server::get();
 		// The first test of a run doesn't know what an earlier run left.
 		$users = self::$clean ? $server->takeActiveUsers() : Server::USERS;
+		if (!self::$clean) {
+			// Who is in a group is among it.
+			foreach (self::GROUPS as $group) {
+				$server->deleteGroup($group);
+				$server->ensureGroup($group);
+			}
+		}
 		self::$clean = true;
 		foreach ($users as $user) {
 			$response = $server->as($user)->delete('/wardrobe');
