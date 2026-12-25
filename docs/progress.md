@@ -460,6 +460,19 @@ Measured:
   fixed: a cursor that carried the server-wide position, and
   deletions told for combos the reader never could see.
 
+Fixed in the maintainer's review:
+
+- The feed follows the rules for gaps and plans (decisions 0005, 0006):
+  who only sees an item is not told of plans for it, and the owner of a
+  combo is not told what happens to an item that is a gap to them.
+- Combos around a combo with a changed item are told, too.
+- An import with `replace` that failed had already deleted the photos it
+  was to replace. Files are now touched only after everything is in.
+- A photo's file that is there and can't be read makes an export fail
+  instead of being left out of the archive without a word.
+- Gaps are left out of an export.
+- `zip` is among the requirements of the app.
+
 Fixes to earlier milestones:
 
 - `EntityService::put` records the change after the entity's parts are
