@@ -64,14 +64,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 							<NcButton type="submit" :disabled="task.busy.value" :aria-label="t('wardrobe', 'Save {name}', { name: row.name })">
 								{{ t('wardrobe', 'Save') }}
 							</NcButton>
-							<NcButton
-								type="button"
-								variant="error"
-								:disabled="task.busy.value"
-								:aria-label="t('wardrobe', 'Delete {name}', { name: row.name })"
-								@click="remove(row)">
-								{{ t('wardrobe', 'Delete') }}
-							</NcButton>
+							<DeleteButton :disabled="task.busy.value" :label="t('wardrobe', 'Delete {name}', { name: row.name })" @confirm="remove(row)" />
 						</template>
 					</div>
 				</form>
@@ -105,6 +98,7 @@ import type { Entity } from '../api/types.ts'
 import { t } from '@nextcloud/l10n'
 import { computed, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import DeleteButton from '../components/DeleteButton.vue'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { newId } from '../uuid.ts'

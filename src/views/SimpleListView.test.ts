@@ -33,9 +33,11 @@ test('layers are added, renamed, ordered and deleted', async () => {
 
 	w.server.fail('DELETE', /^\/layers\//, 409, { code: 'in_use', message: '', count: 2 })
 	await button(wrapper, 'Delete Outerwear').trigger('click')
+	await button(wrapper, 'Delete for good').trigger('click')
 	await flushPromises()
 	expect(wrapper.find('[role="status"]').text()).toBe('This is still in use (2 times) and can\'t be deleted.')
 	await button(wrapper, 'Delete Outerwear').trigger('click')
+	await button(wrapper, 'Delete for good').trigger('click')
 	await flushPromises()
 	expect(w.server.rows.layers.map((layer) => layer.name)).toEqual(['Main', 'Rainwear'])
 	expect(wrapper.find('[role="status"]').text()).toBe('Deleted.')

@@ -45,13 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						<NcButton :disabled="index === photos.length - 1 || task.busy.value" :aria-label="t('wardrobe', 'Move photo {number} back', { number: index + 1 })" @click="move(index, 1)">
 							{{ t('wardrobe', 'Back') }}
 						</NcButton>
-						<NcButton
-							variant="error"
-							:disabled="task.busy.value"
-							:aria-label="t('wardrobe', 'Delete photo {number}', { number: index + 1 })"
-							@click="remove(photo)">
-							{{ t('wardrobe', 'Delete') }}
-						</NcButton>
+						<DeleteButton :disabled="task.busy.value" :label="t('wardrobe', 'Delete photo {number}', { number: index + 1 })" @confirm="remove(photo)" />
 					</div>
 				</template>
 				<span v-else>{{ names.role[photo.role] }}</span>
@@ -79,6 +73,7 @@ import type { Condition, Item, Photo } from '../api/types.ts'
 import { t } from '@nextcloud/l10n'
 import { onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import DeleteButton from './DeleteButton.vue'
 import { PHOTO_ROLES } from '../api/types.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'

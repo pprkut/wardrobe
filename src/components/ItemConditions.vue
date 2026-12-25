@@ -53,13 +53,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 							@click="resolve(condition)">
 							{{ t('wardrobe', 'Resolved today') }}
 						</NcButton>
-						<NcButton
-							type="button"
-							variant="error"
-							:disabled="task.busy.value"
-							@click="remove(condition)">
-							{{ t('wardrobe', 'Delete') }}
-						</NcButton>
+						<DeleteButton :disabled="task.busy.value" :label="t('wardrobe', 'Delete remark {number}', { number: index + 1 })" @confirm="remove(condition)" />
 					</div>
 				</form>
 				<p v-else>
@@ -115,6 +109,7 @@ import type { Condition, Item } from '../api/types.ts'
 import { t } from '@nextcloud/l10n'
 import { reactive, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import DeleteButton from './DeleteButton.vue'
 import { CONDITION_KINDS } from '../api/types.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'

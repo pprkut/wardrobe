@@ -127,6 +127,14 @@ test('photos are added, ordered, given a role and deleted', async () => {
 
 	await button(wrapper, 'Delete photo 2').trigger('click')
 	await flushPromises()
+	// It asks first, and the keyboard is at the answer that keeps it.
+	expect(photos()).toHaveLength(3)
+	expect(document.activeElement!.textContent!.trim()).toBe('Keep it')
+	await button(wrapper, 'Keep it').trigger('click')
+	expect(photos()).toHaveLength(3)
+	await button(wrapper, 'Delete photo 2').trigger('click')
+	await button(wrapper, 'Delete for good').trigger('click')
+	await flushPromises()
 	expect(photos().map((photo) => photo.id)).toEqual([added.id, w.second.id])
 	expect(unnamed(wrapper)).toEqual([])
 
@@ -204,6 +212,7 @@ test('remarks are added, changed, resolved and deleted', async () => {
 	expect(wrapper.find('form[aria-label="Remark 2"]').findAll('button').some((candidate) => candidate.text() === 'Resolved today')).toBe(false)
 
 	await wrapper.find('form[aria-label="Remark 1"]').findAll('button').find((candidate) => candidate.text() === 'Delete')!.trigger('click')
+	await button(wrapper, 'Delete for good').trigger('click')
 	await flushPromises()
 	expect(conditions().map((condition) => condition.kind)).toEqual(['no_longer_fits'])
 	expect(unnamed(wrapper)).toEqual([])

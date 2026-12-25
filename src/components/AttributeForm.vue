@@ -97,15 +97,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<NcButton type="submit" :disabled="busy" :aria-label="create ? undefined : t('wardrobe', 'Save {name}', { name: draft.label })">
 				{{ create ? t('wardrobe', 'Add attribute') : t('wardrobe', 'Save') }}
 			</NcButton>
-			<NcButton
+			<DeleteButton
 				v-if="!create"
-				type="button"
-				variant="error"
 				:disabled="busy"
-				:aria-label="t('wardrobe', 'Delete {name}', { name: draft.label })"
-				@click="emit('remove')">
-				{{ t('wardrobe', 'Delete') }}
-			</NcButton>
+				:label="t('wardrobe', 'Delete {name}', { name: draft.label })"
+				@confirm="emit('remove')" />
 		</div>
 	</form>
 </template>
@@ -116,6 +112,7 @@ import type { Attribute } from '../api/types.ts'
 import { t } from '@nextcloud/l10n'
 import { computed, reactive, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import DeleteButton from './DeleteButton.vue'
 import { ATTRIBUTE_TYPES, UNITS } from '../api/types.ts'
 import { labels } from '../text.ts'
 
