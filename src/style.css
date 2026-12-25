@@ -27,9 +27,11 @@
 	gap: calc(var(--default-grid-baseline) * 2);
 }
 
-/* In a row the labels are on one line and the controls on another, also
-   if there is a hint or an error below one of them. What has no label
-   stands beside the controls. */
+/*
+ * In a row the labels are on one line and the controls on another, also
+ * if there is a hint or an error below one of them. What has no label
+ * stands beside the controls.
+ */
 .wdr-field > label:not(.wdr-check) {
 	line-height: 24px;
 }
