@@ -9,13 +9,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 		<div v-for="attribute in attributes" :key="attribute.key" class="wdr-field">
 			<fieldset v-if="attribute.type === 'choices'" class="wdr-field">
 				<legend>{{ attribute.label }}</legend>
-				<label v-for="option in attribute.options ?? []" :key="option.value" class="wdr-check">
-					<input
-						type="checkbox"
-						:checked="Array.isArray(values[attribute.key]) && (values[attribute.key] as string[]).includes(option.value)"
-						@change="toggle(attribute.key, option.value, ($event.target as HTMLInputElement).checked)">
-					{{ option.label }}
-				</label>
+				<div class="wdr-choices">
+					<label v-for="option in attribute.options ?? []" :key="option.value" class="wdr-check">
+						<input
+							type="checkbox"
+							:checked="Array.isArray(values[attribute.key]) && (values[attribute.key] as string[]).includes(option.value)"
+							@change="toggle(attribute.key, option.value, ($event.target as HTMLInputElement).checked)">
+						{{ option.label }}
+					</label>
+				</div>
 			</fieldset>
 			<template v-else>
 				<label :for="`wdr-attribute-${attribute.key}`">

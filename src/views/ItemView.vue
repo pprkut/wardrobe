@@ -35,34 +35,36 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				{{ task.error.value }}
 			</p>
 
-			<ItemPhotos
-				:item
-				:conditions
-				:editable
-				@changed="load" />
+			<div class="wdr-item">
+				<ItemPhotos
+					:item
+					:conditions
+					:editable
+					@changed="load" />
 
-			<section :aria-label="t('wardrobe', 'Details')">
-				<h3>{{ t('wardrobe', 'Details') }}</h3>
-				<dl class="wdr-details">
-					<template v-for="[label, value] in details" :key="label">
-						<dt>{{ label }}</dt>
-						<dd>{{ value }}</dd>
-					</template>
-					<template v-if="item.colours.length > 0">
-						<dt>{{ t('wardrobe', 'Colours') }}</dt>
-						<dd>
-							<span v-for="colour in item.colours" :key="colour.name">
-								<span
-									v-if="colour.rgb"
-									class="wdr-swatch"
-									:style="{ background: colour.rgb }"
-									aria-hidden="true" />
-								{{ colour.name }}&ensp;
-							</span>
-						</dd>
-					</template>
-				</dl>
-			</section>
+				<section :aria-label="t('wardrobe', 'Details')">
+					<h3>{{ t('wardrobe', 'Details') }}</h3>
+					<dl class="wdr-details">
+						<template v-for="[label, value] in details" :key="label">
+							<dt>{{ label }}</dt>
+							<dd>{{ value }}</dd>
+						</template>
+						<template v-if="item.colours.length > 0">
+							<dt>{{ t('wardrobe', 'Colours') }}</dt>
+							<dd>
+								<span v-for="colour in item.colours" :key="colour.name">
+									<span
+										v-if="colour.rgb"
+										class="wdr-swatch"
+										:style="{ background: colour.rgb }"
+										aria-hidden="true" />
+									{{ colour.name }}&ensp;
+								</span>
+							</dd>
+						</template>
+					</dl>
+				</section>
+			</div>
 
 			<ItemConditions
 				:item
@@ -70,59 +72,64 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				:editable
 				@changed="load" />
 
-			<section :aria-label="t('wardrobe', 'History')">
-				<h3>{{ t('wardrobe', 'States') }}</h3>
-				<ul class="wdr-list">
-					<li v-for="state in states" :key="state.recorded_at">
-						{{ day(state.since) }}: {{ names.state[state.state] }}<template v-if="state.retired_reason">
-							({{ names.retired[state.retired_reason] ?? state.retired_reason }})
-						</template><template v-if="state.state_note">
-							, {{ state.state_note }}
-						</template>
-					</li>
-				</ul>
-
-				<h3>{{ t('wardrobe', 'Worn') }}</h3>
-				<p v-if="wears.length === 0" class="wdr-hint">
-					{{ t('wardrobe', 'Not worn yet.') }}
-				</p>
-				<ul class="wdr-list">
-					<li v-for="wear in wears" :key="wear.wardrobe + wear.id">
-						{{ day(wear.date) }}<template v-if="wear.status === 'planned'">
-							({{ t('wardrobe', 'planned') }})
-						</template><template v-if="wear.occasion">
-							, {{ wear.occasion }}
-						</template><template v-if="wear.logged_by !== store.own?.owner">
-							, {{ t('wardrobe', 'by {user}', { user: wear.logged_by }) }}
-						</template><template v-if="wear.note">
-							: {{ wear.note }}
-						</template>
-					</li>
-				</ul>
-
-				<h3>{{ t('wardrobe', 'Care') }}</h3>
-				<p v-if="cares.length === 0" class="wdr-hint">
-					{{ t('wardrobe', 'No care recorded.') }}
-				</p>
-				<ul class="wdr-list">
-					<li v-for="care in cares" :key="care.id">
-						{{ day(care.date) }}: {{ store.careKinds.find((kind) => kind.wardrobe === care.wardrobe && kind.id === care.kind)?.name }}<template v-if="care.logged_by !== store.own?.owner">
-							, {{ t('wardrobe', 'by {user}', { user: care.logged_by }) }}
-						</template><template v-if="care.note">
-							, {{ care.note }}
-						</template>
-					</li>
-				</ul>
-
-				<h3>{{ t('wardrobe', 'Outfits') }}</h3>
-				<p v-if="combos.length === 0" class="wdr-hint">
-					{{ t('wardrobe', 'In no outfit yet.') }}
-				</p>
-				<ul class="wdr-list">
-					<li v-for="combo in combos" :key="combo.wardrobe + combo.id">
-						{{ combo.name }}
-					</li>
-				</ul>
+			<section class="wdr-history" :aria-label="t('wardrobe', 'History')">
+				<div>
+					<h3>{{ t('wardrobe', 'States') }}</h3>
+					<ul class="wdr-list">
+						<li v-for="state in states" :key="state.recorded_at">
+							{{ day(state.since) }}: {{ names.state[state.state] }}<template v-if="state.retired_reason">
+								({{ names.retired[state.retired_reason] ?? state.retired_reason }})
+							</template><template v-if="state.state_note">
+								, {{ state.state_note }}
+							</template>
+						</li>
+					</ul>
+				</div>
+				<div>
+					<h3>{{ t('wardrobe', 'Worn') }}</h3>
+					<p v-if="wears.length === 0" class="wdr-hint">
+						{{ t('wardrobe', 'Not worn yet.') }}
+					</p>
+					<ul class="wdr-list">
+						<li v-for="wear in wears" :key="wear.wardrobe + wear.id">
+							{{ day(wear.date) }}<template v-if="wear.status === 'planned'">
+								({{ t('wardrobe', 'planned') }})
+							</template><template v-if="wear.occasion">
+								, {{ wear.occasion }}
+							</template><template v-if="wear.logged_by !== store.own?.owner">
+								, {{ t('wardrobe', 'by {user}', { user: wear.logged_by }) }}
+							</template><template v-if="wear.note">
+								: {{ wear.note }}
+							</template>
+						</li>
+					</ul>
+				</div>
+				<div>
+					<h3>{{ t('wardrobe', 'Care') }}</h3>
+					<p v-if="cares.length === 0" class="wdr-hint">
+						{{ t('wardrobe', 'No care recorded.') }}
+					</p>
+					<ul class="wdr-list">
+						<li v-for="care in cares" :key="care.id">
+							{{ day(care.date) }}: {{ store.careKinds.find((kind) => kind.wardrobe === care.wardrobe && kind.id === care.kind)?.name }}<template v-if="care.logged_by !== store.own?.owner">
+								, {{ t('wardrobe', 'by {user}', { user: care.logged_by }) }}
+							</template><template v-if="care.note">
+								, {{ care.note }}
+							</template>
+						</li>
+					</ul>
+				</div>
+				<div>
+					<h3>{{ t('wardrobe', 'Outfits') }}</h3>
+					<p v-if="combos.length === 0" class="wdr-hint">
+						{{ t('wardrobe', 'In no outfit yet.') }}
+					</p>
+					<ul class="wdr-list">
+						<li v-for="combo in combos" :key="combo.wardrobe + combo.id">
+							{{ combo.name }}
+						</li>
+					</ul>
+				</div>
 			</section>
 		</template>
 	</div>

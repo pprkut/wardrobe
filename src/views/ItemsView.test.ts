@@ -238,3 +238,25 @@ test('an answer that comes late doesn\'t replace a newer one', async () => {
 	await flushPromises()
 	expect(wrapper.findAll('.wdr-card__name').map((name) => name.text())).toEqual(['Harbour Shoes'])
 })
+
+test('the filters are folded away, and the button says how many are set', async () => {
+	const w = items()
+	const { wrapper } = await show(ItemsView, w.server)
+	const more = () => wrapper.find('#wdr-filters-more').element as HTMLElement
+	expect(more().style.display).toBe('none')
+	expect(button(wrapper, 'Filter').attributes('aria-expanded')).toBe('false')
+	await button(wrapper, 'Filter').trigger('click')
+	expect(more().style.display).toBe('')
+
+	await field(wrapper, 'Search').setValue('a')
+	await field(wrapper, 'State').setValue('active')
+	await flushPromises()
+	// The search is in sight, so only the state counts.
+	const name = wrapper.find('[aria-controls="wdr-filters-more"]').text()
+	expect(name).toBe('1 filter')
+	await button(wrapper, 'Show everything').trigger('click')
+	await flushPromises()
+	expect(field(wrapper, 'State').element.value).toBe('')
+	expect(field(wrapper, 'Search').element.value).toBe('a')
+	expect(button(wrapper, 'Filter').attributes('aria-expanded')).toBe('true')
+})

@@ -11,51 +11,54 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 		</p>
 		<form
 			v-else
-			class="wdr-form"
+			class="wdr-form wdr-form--wide"
 			novalidate
 			@submit.prevent="save">
-			<div class="wdr-field">
-				<label for="wdr-item-category">{{ t('wardrobe', 'Category') }}</label>
-				<select
-					id="wdr-item-category"
-					v-model="form.category"
-					required
-					:aria-invalid="errors.category !== undefined">
-					<option value="" disabled>
-						{{ t('wardrobe', 'Choose …') }}
-					</option>
-					<option v-for="entry in categories" :key="entry.entity.id" :value="entry.entity.id">
-						{{ entry.path.join(' › ') }}
-					</option>
-				</select>
-				<span v-if="errors.category" class="wdr-error">{{ errors.category }}</span>
-			</div>
-			<div v-for="field in TEXTS" :key="field" class="wdr-field">
-				<label :for="`wdr-item-${field}`">{{ textLabels[field] }}</label>
-				<input
-					:id="`wdr-item-${field}`"
-					v-model.trim="form[field]"
-					type="text"
-					:list="field === 'name' ? undefined : `wdr-item-${field}-list`"
-					:aria-invalid="errors[field] !== undefined">
-				<span v-if="field === 'name'" class="wdr-hint">{{ t('wardrobe', 'Without a name, brand and category stand for the item.') }}</span>
-				<span v-if="errors[field]" class="wdr-error">{{ errors[field] }}</span>
-			</div>
-			<datalist v-for="(values, list) in suggestions" :id="`wdr-item-${list}-list`" :key="list">
-				<option v-for="suggestion in values" :key="suggestion.value" :value="suggestion.value" />
-			</datalist>
-			<div class="wdr-field">
-				<label for="wdr-item-quantity">{{ t('wardrobe', 'Quantity') }}</label>
-				<input
-					id="wdr-item-quantity"
-					v-model.number="form.quantity"
-					type="number"
-					min="1"
-					step="1"
-					:aria-invalid="errors.quantity !== undefined">
-				<span class="wdr-hint">{{ t('wardrobe', 'Identical things are one item.') }}</span>
-				<span v-if="errors.quantity" class="wdr-error">{{ errors.quantity }}</span>
-			</div>
+			<fieldset class="wdr-group">
+				<legend>{{ t('wardrobe', 'The item') }}</legend>
+				<div class="wdr-field">
+					<label for="wdr-item-category">{{ t('wardrobe', 'Category') }}</label>
+					<select
+						id="wdr-item-category"
+						v-model="form.category"
+						required
+						:aria-invalid="errors.category !== undefined">
+						<option value="" disabled>
+							{{ t('wardrobe', 'Choose …') }}
+						</option>
+						<option v-for="entry in categories" :key="entry.entity.id" :value="entry.entity.id">
+							{{ entry.path.join(' › ') }}
+						</option>
+					</select>
+					<span v-if="errors.category" class="wdr-error">{{ errors.category }}</span>
+				</div>
+				<div v-for="field in TEXTS" :key="field" class="wdr-field">
+					<label :for="`wdr-item-${field}`">{{ textLabels[field] }}</label>
+					<input
+						:id="`wdr-item-${field}`"
+						v-model.trim="form[field]"
+						type="text"
+						:list="field === 'name' ? undefined : `wdr-item-${field}-list`"
+						:aria-invalid="errors[field] !== undefined">
+					<span v-if="field === 'name'" class="wdr-hint">{{ t('wardrobe', 'Without a name, brand and category stand for the item.') }}</span>
+					<span v-if="errors[field]" class="wdr-error">{{ errors[field] }}</span>
+				</div>
+				<datalist v-for="(values, list) in suggestions" :id="`wdr-item-${list}-list`" :key="list">
+					<option v-for="suggestion in values" :key="suggestion.value" :value="suggestion.value" />
+				</datalist>
+				<div class="wdr-field">
+					<label for="wdr-item-quantity">{{ t('wardrobe', 'Quantity') }}</label>
+					<input
+						id="wdr-item-quantity"
+						v-model.number="form.quantity"
+						type="number"
+						min="1"
+						step="1"
+						:aria-invalid="errors.quantity !== undefined">
+					<span class="wdr-hint">{{ t('wardrobe', 'Identical things are one item.') }}</span>
+					<span v-if="errors.quantity" class="wdr-error">{{ errors.quantity }}</span>
+				</div>
+			</fieldset>
 
 			<fieldset class="wdr-group">
 				<legend>{{ t('wardrobe', 'Colours, the most important first') }}</legend>
@@ -124,30 +127,33 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				</NcButton>
 			</fieldset>
 
-			<div class="wdr-field">
-				<label for="wdr-item-tags">{{ t('wardrobe', 'Tags, separated by commas') }}</label>
-				<input
-					id="wdr-item-tags"
-					v-model="form.tags"
-					type="text"
-					:aria-invalid="wrong('tags') !== ''">
-				<span v-if="suggestions.tag.length > 0" class="wdr-hint">
-					{{ t('wardrobe', 'Used before: {tags}', { tags: suggestions.tag.map((tag) => tag.value).join(', ') }) }}
-				</span>
-				<span v-if="wrong('tags')" class="wdr-error">{{ wrong('tags') }}</span>
-			</div>
-			<div class="wdr-field">
-				<label for="wdr-item-place">{{ t('wardrobe', 'Storage place') }}</label>
-				<select id="wdr-item-place" v-model="form.storage_place">
-					<option value="">
-						{{ t('wardrobe', 'None') }}
-					</option>
-					<option v-for="entry in places" :key="entry.entity.id" :value="entry.entity.id">
-						{{ entry.path.join(' › ') }}
-					</option>
-				</select>
-				<span v-if="wrong('storage_place')" class="wdr-error">{{ wrong('storage_place') }}</span>
-			</div>
+			<fieldset class="wdr-group">
+				<legend>{{ t('wardrobe', 'Finding it') }}</legend>
+				<div class="wdr-field">
+					<label for="wdr-item-tags">{{ t('wardrobe', 'Tags, separated by commas') }}</label>
+					<input
+						id="wdr-item-tags"
+						v-model="form.tags"
+						type="text"
+						:aria-invalid="wrong('tags') !== ''">
+					<span v-if="suggestions.tag.length > 0" class="wdr-hint">
+						{{ t('wardrobe', 'Used before: {tags}', { tags: suggestions.tag.map((tag) => tag.value).join(', ') }) }}
+					</span>
+					<span v-if="wrong('tags')" class="wdr-error">{{ wrong('tags') }}</span>
+				</div>
+				<div class="wdr-field">
+					<label for="wdr-item-place">{{ t('wardrobe', 'Storage place') }}</label>
+					<select id="wdr-item-place" v-model="form.storage_place">
+						<option value="">
+							{{ t('wardrobe', 'None') }}
+						</option>
+						<option v-for="entry in places" :key="entry.entity.id" :value="entry.entity.id">
+							{{ entry.path.join(' › ') }}
+						</option>
+					</select>
+					<span v-if="wrong('storage_place')" class="wdr-error">{{ wrong('storage_place') }}</span>
+				</div>
+			</fieldset>
 
 			<fieldset class="wdr-group">
 				<legend>{{ t('wardrobe', 'State') }}</legend>
@@ -254,16 +260,18 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<span v-if="wrong('notes')" class="wdr-error">{{ wrong('notes') }}</span>
 			</div>
 
-			<p role="alert" class="wdr-error">
-				{{ task.error.value }}
-			</p>
-			<div class="wdr-row">
-				<NcButton type="submit" variant="primary" :disabled="task.busy.value">
-					{{ t('wardrobe', 'Save') }}
-				</NcButton>
-				<NcButton :to="id === undefined ? { name: 'items' } : { name: 'item', params: { wardrobe: target, id } }">
-					{{ t('wardrobe', 'Cancel') }}
-				</NcButton>
+			<div class="wdr-form__end">
+				<p role="alert" class="wdr-error">
+					{{ task.error.value }}
+				</p>
+				<div class="wdr-row">
+					<NcButton type="submit" variant="primary" :disabled="task.busy.value">
+						{{ t('wardrobe', 'Save') }}
+					</NcButton>
+					<NcButton :to="id === undefined ? { name: 'items' } : { name: 'item', params: { wardrobe: target, id } }">
+						{{ t('wardrobe', 'Cancel') }}
+					</NcButton>
+				</div>
 			</div>
 		</form>
 	</div>

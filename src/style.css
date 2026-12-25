@@ -8,7 +8,7 @@
 .wdr-page {
 	padding: calc(var(--default-grid-baseline) * 4);
 	padding-inline-start: calc(var(--default-clickable-area) + var(--default-grid-baseline) * 2);
-	max-width: 1200px;
+	max-width: 1800px;
 }
 
 .wdr-page h2 {
@@ -23,8 +23,19 @@
 .wdr-row {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: end;
+	align-items: start;
 	gap: calc(var(--default-grid-baseline) * 2);
+}
+
+/* In a row the labels are on one line and the controls on another, also
+   if there is a hint or an error below one of them. What has no label
+   stands beside the controls. */
+.wdr-field > label:not(.wdr-check) {
+	line-height: 24px;
+}
+
+.wdr-row:has(> .wdr-field) > :not(.wdr-field) {
+	margin-block-start: calc(24px + var(--default-grid-baseline));
 }
 
 .wdr-toolbar {
@@ -62,6 +73,13 @@ fieldset.wdr-row {
 .wdr-field textarea {
 	margin: 0;
 	min-width: 12em;
+	max-width: 100%;
+}
+
+.wdr-field input:not([type='checkbox'], [type='radio'], [type='file']),
+.wdr-field select {
+	box-sizing: border-box;
+	height: var(--default-clickable-area);
 }
 
 /* As wide as it is easy to see and to hit. */
@@ -88,9 +106,67 @@ fieldset.wdr-row {
 	max-width: 800px;
 }
 
+.wdr-form--wide {
+	display: block;
+	max-width: none;
+	columns: 440px 3;
+	column-gap: calc(var(--default-grid-baseline) * 6);
+}
+
+.wdr-form--wide > * {
+	break-inside: avoid;
+	margin-block-end: calc(var(--default-grid-baseline) * 4);
+}
+
+.wdr-form--wide .wdr-group > .wdr-field > input:not([type='number'], [type='date'], [type='color']) {
+	width: 100%;
+}
+
+.wdr-form--wide .wdr-row {
+	align-items: end;
+}
+
+/* The buttons of a colour or a material may go to a line of their own. */
+.wdr-form--wide .wdr-row > :not(.wdr-field) {
+	margin-block-start: 0;
+}
+
+.wdr-choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 calc(var(--default-grid-baseline) * 4);
+}
+
+/* A hint is as wide as its control, however long it is. */
+.wdr-row > .wdr-field > .wdr-hint,
+.wdr-row > .wdr-field > .wdr-error {
+	width: 0;
+	min-width: 100%;
+}
+
+.wdr-columns .wdr-form {
+	max-width: none;
+}
+
+.wdr-form__end {
+	column-span: all;
+	padding-block-start: calc(var(--default-grid-baseline) * 4);
+}
+
+.wdr-filters__more.wdr-group {
+	flex-direction: row;
+	margin-block-start: calc(var(--default-grid-baseline) * 2);
+}
+
 .wdr-question {
 	display: flex;
 	gap: calc(var(--default-grid-baseline) * 2);
+}
+
+.wdr-history {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+	gap: 0 calc(var(--default-grid-baseline) * 8);
 }
 
 .wdr-group {
@@ -260,6 +336,12 @@ fieldset.wdr-row {
 }
 
 @media (width >= 1100px) {
+	.wdr-item {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: calc(var(--default-grid-baseline) * 8);
+	}
+
 	.wdr-columns {
 		display: grid;
 		grid-template-columns: minmax(200px, max-content) minmax(0, 1fr);

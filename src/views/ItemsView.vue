@@ -13,100 +13,115 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 		</header>
 
 		<form
-			class="wdr-row"
+			class="wdr-filters"
 			role="search"
 			:aria-label="t('wardrobe', 'Filter the items')"
 			@submit.prevent="reload">
-			<div class="wdr-field">
-				<label for="wdr-filter-q">{{ t('wardrobe', 'Search') }}</label>
-				<input id="wdr-filter-q" v-model.lazy.trim="filters.q" type="search">
+			<div class="wdr-row">
+				<div class="wdr-field">
+					<label for="wdr-filter-q">{{ t('wardrobe', 'Search') }}</label>
+					<input id="wdr-filter-q" v-model.lazy.trim="filters.q" type="search">
+				</div>
+				<div class="wdr-field">
+					<label for="wdr-filter-sort">{{ t('wardrobe', 'Order') }}</label>
+					<select id="wdr-filter-sort" v-model="filters.sort">
+						<option v-for="(label, sort) in sorts" :key="sort" :value="sort">
+							{{ label }}
+						</option>
+					</select>
+				</div>
+				<NcButton
+					type="button"
+					:aria-expanded="open"
+					aria-controls="wdr-filters-more"
+					:variant="active > 0 ? 'primary' : 'secondary'"
+					@click="open = !open">
+					{{ active > 0 ? n('wardrobe', '%n filter', '%n filters', active) : t('wardrobe', 'Filter') }}
+				</NcButton>
+				<NcButton v-if="active > 0" type="button" @click="clear">
+					{{ t('wardrobe', 'Show everything') }}
+				</NcButton>
+				<fieldset class="wdr-row">
+					<legend class="wdr-hidden">
+						{{ t('wardrobe', 'Show as') }}
+					</legend>
+					<label class="wdr-check">
+						<input v-model="view" type="radio" value="grid">
+						{{ t('wardrobe', 'Pictures') }}
+					</label>
+					<label class="wdr-check">
+						<input v-model="view" type="radio" value="list">
+						{{ t('wardrobe', 'List') }}
+					</label>
+				</fieldset>
 			</div>
-			<div class="wdr-field">
-				<label for="wdr-filter-category">{{ t('wardrobe', 'Category') }}</label>
-				<select id="wdr-filter-category" v-model="filters.category">
-					<option value="">
-						{{ t('wardrobe', 'All') }}
-					</option>
-					<option v-for="entry in categories" :key="entry.entity.id" :value="entry.entity.id">
-						{{ entry.path.join(' › ') }}
-					</option>
-				</select>
-			</div>
-			<div class="wdr-field">
-				<label for="wdr-filter-state">{{ t('wardrobe', 'State') }}</label>
-				<select id="wdr-filter-state" v-model="filters.state">
-					<option value="">
-						{{ t('wardrobe', 'All but retired') }}
-					</option>
-					<option value="all">
-						{{ t('wardrobe', 'All') }}
-					</option>
-					<option v-for="state in ITEM_STATES" :key="state" :value="state">
-						{{ names.state[state] }}
-					</option>
-				</select>
-			</div>
-			<div class="wdr-field">
-				<label for="wdr-filter-place">{{ t('wardrobe', 'Storage place') }}</label>
-				<select id="wdr-filter-place" v-model="filters.storage_place">
-					<option value="">
-						{{ t('wardrobe', 'All') }}
-					</option>
-					<option v-for="entry in places" :key="entry.entity.id" :value="entry.entity.id">
-						{{ entry.path.join(' › ') }}
-					</option>
-				</select>
-			</div>
-			<div v-for="field in SUGGESTED" :key="field" class="wdr-field">
-				<label :for="`wdr-filter-${field}`">{{ suggestedLabels[field] }}</label>
-				<select :id="`wdr-filter-${field}`" v-model="filters[field]">
-					<option value="">
-						{{ t('wardrobe', 'All') }}
-					</option>
-					<option v-for="suggestion in suggestions[field]" :key="suggestion.value" :value="suggestion.value">
-						{{ suggestion.value }}
-					</option>
-				</select>
-			</div>
-			<div class="wdr-field">
-				<label for="wdr-filter-condition">{{ t('wardrobe', 'Remarks') }}</label>
-				<select id="wdr-filter-condition" v-model="filters.condition">
-					<option value="">
-						{{ t('wardrobe', 'All') }}
-					</option>
-					<option value="open">
-						{{ t('wardrobe', 'With an open remark') }}
-					</option>
-					<option value="none">
-						{{ t('wardrobe', 'Without') }}
-					</option>
-				</select>
-			</div>
-			<div class="wdr-field">
-				<label for="wdr-filter-sort">{{ t('wardrobe', 'Order') }}</label>
-				<select id="wdr-filter-sort" v-model="filters.sort">
-					<option v-for="(label, sort) in sorts" :key="sort" :value="sort">
-						{{ label }}
-					</option>
-				</select>
-			</div>
-			<label class="wdr-check">
-				<input v-model="filters.care_due" type="checkbox">
-				{{ t('wardrobe', 'Due for care') }}
-			</label>
-			<fieldset class="wdr-row">
-				<legend class="wdr-hidden">
-					{{ t('wardrobe', 'Show as') }}
-				</legend>
+			<div v-show="open" id="wdr-filters-more" class="wdr-row wdr-group wdr-filters__more">
+				<div class="wdr-field">
+					<label for="wdr-filter-category">{{ t('wardrobe', 'Category') }}</label>
+					<select id="wdr-filter-category" v-model="filters.category">
+						<option value="">
+							{{ t('wardrobe', 'All') }}
+						</option>
+						<option v-for="entry in categories" :key="entry.entity.id" :value="entry.entity.id">
+							{{ entry.path.join(' › ') }}
+						</option>
+					</select>
+				</div>
+				<div class="wdr-field">
+					<label for="wdr-filter-state">{{ t('wardrobe', 'State') }}</label>
+					<select id="wdr-filter-state" v-model="filters.state">
+						<option value="">
+							{{ t('wardrobe', 'All but retired') }}
+						</option>
+						<option value="all">
+							{{ t('wardrobe', 'All') }}
+						</option>
+						<option v-for="state in ITEM_STATES" :key="state" :value="state">
+							{{ names.state[state] }}
+						</option>
+					</select>
+				</div>
+				<div class="wdr-field">
+					<label for="wdr-filter-place">{{ t('wardrobe', 'Storage place') }}</label>
+					<select id="wdr-filter-place" v-model="filters.storage_place">
+						<option value="">
+							{{ t('wardrobe', 'All') }}
+						</option>
+						<option v-for="entry in places" :key="entry.entity.id" :value="entry.entity.id">
+							{{ entry.path.join(' › ') }}
+						</option>
+					</select>
+				</div>
+				<div v-for="field in SUGGESTED" :key="field" class="wdr-field">
+					<label :for="`wdr-filter-${field}`">{{ suggestedLabels[field] }}</label>
+					<select :id="`wdr-filter-${field}`" v-model="filters[field]">
+						<option value="">
+							{{ t('wardrobe', 'All') }}
+						</option>
+						<option v-for="suggestion in suggestions[field]" :key="suggestion.value" :value="suggestion.value">
+							{{ suggestion.value }}
+						</option>
+					</select>
+				</div>
+				<div class="wdr-field">
+					<label for="wdr-filter-condition">{{ t('wardrobe', 'Remarks') }}</label>
+					<select id="wdr-filter-condition" v-model="filters.condition">
+						<option value="">
+							{{ t('wardrobe', 'All') }}
+						</option>
+						<option value="open">
+							{{ t('wardrobe', 'With an open remark') }}
+						</option>
+						<option value="none">
+							{{ t('wardrobe', 'Without') }}
+						</option>
+					</select>
+				</div>
 				<label class="wdr-check">
-					<input v-model="view" type="radio" value="grid">
-					{{ t('wardrobe', 'Pictures') }}
+					<input v-model="filters.care_due" type="checkbox">
+					{{ t('wardrobe', 'Due for care') }}
 				</label>
-				<label class="wdr-check">
-					<input v-model="view" type="radio" value="list">
-					{{ t('wardrobe', 'List') }}
-				</label>
-			</fieldset>
+			</div>
 		</form>
 
 		<p role="status" aria-live="polite" :class="{ 'wdr-error': task.error.value !== '' }">
@@ -310,11 +325,14 @@ const suggestions = reactive<Record<typeof SUGGESTED[number], Suggestion[]>>({ t
 const bulk = reactive({ action: 'state' as 'state' | 'place' | 'tag' | 'delete', state: 'stored' as ItemStateName, place: '', tag: '' })
 const done = ref('')
 const confirming = ref(false)
+const open = ref(false)
 let asked = 0
 
 // The lists of the user's own wardrobe are what the filters offer.
 const categories = computed(() => tree(store.categories.filter((category) => category.wardrobe === store.own?.id), (a, b) => a.position - b.position))
 const places = computed(() => tree(store.places.filter((place) => place.wardrobe === store.own?.id), (a, b) => a.name.localeCompare(b.name)))
+// Search and order are always in sight, so they don't count.
+const active = computed(() => (Object.keys(PLAIN) as Array<keyof typeof PLAIN>).filter((key) => key !== 'q' && key !== 'sort' && filters[key] !== PLAIN[key]).length)
 const selected = computed(() => items.value.filter((item) => selection.value[item.wardrobe + item.id] === true))
 const status = computed(() => {
 	if (task.error.value !== '') {
@@ -336,6 +354,13 @@ function chosen(): typeof PLAIN {
 		read[key] = text(key) ?? PLAIN[key]
 	}
 	return read
+}
+
+/**
+ * Takes the filters away, but for the search and the order.
+ */
+function clear(): void {
+	Object.assign(filters, { ...PLAIN, q: filters.q, sort: filters.sort })
 }
 
 /**

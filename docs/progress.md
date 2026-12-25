@@ -544,7 +544,7 @@ Left out, and why:
 
 Measured:
 
-- 38 tests of the views against the fake API, among them one per view
+- 44 tests of the views against the fake API, among them one per view
   that every control has a label, every button a name and every image
   an alternative.
 - `just web-smoke` in a headless Chromium against Nextcloud 35 on
@@ -573,6 +573,14 @@ Fixed in the maintainer's review:
   labels on the page of an item no longer run over the values.
 - `web-smoke` keeps its sessions in a folder of its own, can use another
   Chromium (`WARDROBE_SMOKE_BROWSER`), and its pictures show whole pages.
+- The filters are folded away behind a button that says how many are set,
+  with the search and the order always in sight; the pages use the width
+  of the window, and labels and controls of a row line up.
+- Categories are ordered by dragging them, next to another one or into
+  it, or with buttons for one place up or down. Their position is no
+  longer typed.
+- Photos, remarks, categories, attributes, layers, storage places and
+  kinds of care are deleted only after a second yes, as items were.
 
 Open:
 

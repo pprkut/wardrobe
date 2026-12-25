@@ -69,12 +69,12 @@ async function main() {
 	})
 	// The page scrolls within Nextcloud's frame, so a picture of all of it
 	// needs a window that is high enough.
-	const shot = async (name) => {
+	const shot = async (name, width = 1280) => {
 		const height = await page.evaluate(() => {
 			const content = document.querySelector('.wdr-page')
 			return content === null ? 900 : Math.max(900, Math.min(6000, Math.ceil(content.scrollHeight) + 120))
 		})
-		await page.setViewportSize({ width: 1280, height })
+		await page.setViewportSize({ width, height })
 		await page.screenshot({ path: `${out}/${name}.png` })
 		await page.setViewportSize({ width: 1280, height: 900 })
 	}
@@ -120,10 +120,15 @@ async function main() {
 	await page.click('text=Add remark')
 	await page.waitForSelector('form[aria-label="Remark 1"]')
 	await shot('item')
+	await shot('item-wide', 1920)
 
 	await page.click('a:has-text("Items")')
 	await loaded('.wdr-grid img')
 	await shot('items-grid')
+	await page.click('button[aria-controls="wdr-filters-more"]')
+	await page.waitForSelector('#wdr-filter-state', { state: 'visible' })
+	await shot('items-filters', 1920)
+	await page.click('button[aria-controls="wdr-filters-more"]')
 	await page.check('input[type="radio"][value="list"]')
 	await page.waitForSelector('table.wdr-table')
 	await shot('items-list')
@@ -134,10 +139,17 @@ async function main() {
 		if (path === 'categories') {
 			await page.click('button[aria-label="Clothing › Tops"]')
 			await page.waitForSelector('#wdr-category-name')
+			// Shoes go before the clothes, by hand, in a window that shows both.
+			await page.setViewportSize({ width: 1280, height: 1400 })
+			await page.locator('.wdr-tree__entry:has(button[aria-label="Shoes"])').dragTo(
+				page.locator('.wdr-tree__entry:has(button[aria-label="Clothing"])'),
+				{ targetPosition: { x: 60, y: 3 } },
+			)
+			await page.waitForSelector('.wdr-tree__entry:first-child button[aria-label="Shoes"]')
 		} else {
 			await page.waitForSelector('.wdr-page form')
 		}
-		await shot(path)
+		await shot(path, path === 'categories' ? 1920 : 1280)
 	}
 
 	await browser.close()
