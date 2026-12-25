@@ -80,3 +80,16 @@ test('who may only look sees the lists without a way to change them', async () =
 	expect(wrapper.findAll('button')).toEqual([])
 	expect(wrapper.findAll('input').every((input) => input.attributes('disabled') !== undefined)).toBe(true)
 })
+
+test('what the server refuses is said, and what was typed stays', async () => {
+	const w = world()
+	const { wrapper } = await show(SimpleListView, w.server, { kind: 'layers' })
+	const row = wrapper.findAll('ul form')[0]!
+	const name = row.find('input[type="text"]')
+	await name.setValue('A name that is too long')
+	w.server.fail('PUT', /^\/layers\//, 422, { code: 'validation_failed', message: '', fields: { name: 'At most 10 characters.' } })
+	await row.trigger('submit')
+	await flushPromises()
+	expect(wrapper.find('[role="status"]').text()).toBe('Some values are not valid. At most 10 characters.')
+	expect((name.element as HTMLInputElement).value).toBe('A name that is too long')
+})

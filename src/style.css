@@ -64,6 +64,11 @@ fieldset.wdr-row {
 	min-width: 12em;
 }
 
+/* As wide as it is easy to see and to hit. */
+.wdr-field input[type='color'] {
+	width: 6em;
+}
+
 .wdr-field textarea {
 	min-height: 6em;
 	width: 100%;
@@ -198,12 +203,22 @@ fieldset.wdr-row {
 	gap: var(--default-grid-baseline) calc(var(--default-grid-baseline) * 4);
 }
 
+/* Nextcloud gives the terms of a list a width, and long ones run over. */
+.wdr-details dt,
+.wdr-details dd {
+	display: block;
+	width: auto;
+	margin: 0;
+	padding: 0;
+	text-align: start;
+	white-space: normal;
+}
+
 .wdr-details dt {
 	font-weight: bold;
 }
 
 .wdr-details dd {
-	margin: 0;
 	overflow-wrap: anywhere;
 }
 
@@ -237,6 +252,19 @@ fieldset.wdr-row {
 	object-fit: contain;
 	background: var(--color-background-dark);
 	border-radius: var(--border-radius-large);
+}
+
+@media (width >= 1100px) {
+	.wdr-columns {
+		display: grid;
+		grid-template-columns: minmax(200px, max-content) minmax(0, 1fr);
+		align-items: start;
+		gap: calc(var(--default-grid-baseline) * 8);
+	}
+
+	.wdr-columns h3:first-child {
+		margin-block-start: 0;
+	}
 }
 
 .wdr-tree__entry {

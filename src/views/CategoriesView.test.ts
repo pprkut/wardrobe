@@ -151,3 +151,34 @@ test('attributes of every type are defined, changed and deleted', async () => {
 	// What was typed is still there to correct.
 	expect((within('Label').element as HTMLInputElement).value).toBe('Sole again')
 })
+
+test('trying again doesn\'t overwrite what someone else changed', async () => {
+	const w = world()
+	const { wrapper } = await show(CategoriesView, w.server)
+	await button(wrapper, 'Clothing › Tops').trigger('click')
+	await flushPromises()
+	// The form may be far below the tree: that is where the user is now.
+	expect(document.activeElement?.textContent?.trim()).toBe('Tops')
+	w.server.rows.categories = w.server.rows.categories.map((category) => (category.id === w.tops.id ? { ...category, name: 'Theirs', etag: 'ffff' } : category))
+	await field(wrapper, 'Name').setValue('Mine')
+	for (let i = 0; i < 2; i++) {
+		await wrapper.find('form').trigger('submit')
+		await flushPromises()
+		expect(wrapper.find('[role="status"]').text()).toContain('Someone else changed this')
+		expect(field(wrapper, 'Name').element.value).toBe('Mine')
+	}
+	expect(w.server.rows.categories.find((category) => category.id === w.tops.id)!.name).toBe('Theirs')
+})
+
+test('what is wrong with an attribute is said in its own form', async () => {
+	const w = world()
+	const { wrapper } = await show(CategoriesView, w.server)
+	await button(wrapper, 'Clothing').trigger('click')
+	await wrapper.find('form[aria-label="Fit"] [id$="-label"]').setValue('Another label')
+	w.server.fail('PUT', /^\/attributes\//, 422, { code: 'validation_failed', message: '', fields: { label: 'No.' } })
+	await wrapper.find('section[aria-label="Attributes"] li form').trigger('submit')
+	await flushPromises()
+	expect(wrapper.find('section[aria-label="Attributes"] li form').text()).toContain('No.')
+	expect(wrapper.find('form[aria-label="New attribute"]').text()).not.toContain('No.')
+	expect((wrapper.find('section[aria-label="Attributes"] li [id$="-label"]').element as HTMLInputElement).value).toBe('Another label')
+})

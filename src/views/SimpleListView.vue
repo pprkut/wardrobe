@@ -10,7 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			{{ hints[kind] }}
 		</p>
 		<p role="status" aria-live="polite" :class="{ 'wdr-error': task.error.value !== '' }">
-			{{ task.error.value !== '' ? task.error.value : done }}
+			{{ task.error.value !== '' ? [task.error.value, ...Object.values(task.fields.value)].join(' ') : done }}
 		</p>
 		<ul class="wdr-list">
 			<li v-for="(row, index) in rows" :key="row.id">
@@ -107,6 +107,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
+import { newId } from '../uuid.ts'
 
 interface Row extends Entity {
 	name: string
@@ -148,19 +149,20 @@ async function load(): Promise<void> {
 
 /**
  * Runs a change, then reads the list again, for this view and for the
- * others.
+ * others. If it fails, what was typed stays, and with it the version it
+ * was typed for.
  *
  * @param work the change
  * @param said what to say when it worked
  */
 async function change(work: () => Promise<void>, said: string): Promise<void> {
 	done.value = ''
-	const ok = await task.run(work)
-	const failure = task.error.value
-	await load()
-	await store.load()
-	task.error.value = failure
-	done.value = ok ? said : ''
+	if (await task.run(work) && await task.run(async () => {
+		await load()
+		await store.load()
+	})) {
+		done.value = said
+	}
 }
 
 /**
@@ -182,11 +184,11 @@ async function remove(row: Row): Promise<void> {
  */
 async function add(): Promise<void> {
 	await change(async () => {
-		await store.api.put(`/${props.kind}/${crypto.randomUUID()}`, { wardrobe: wardrobe.value, name: fresh.value }, null)
+		await store.api.put(`/${props.kind}/${newId()}`, { wardrobe: wardrobe.value, name: fresh.value }, null)
 		fresh.value = ''
 	}, t('wardrobe', 'Added.'))
 }
 
-onMounted(load)
-watch(() => props.kind, load)
+onMounted(() => task.run(load))
+watch(() => props.kind, () => task.run(load))
 </script>

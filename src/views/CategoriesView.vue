@@ -13,154 +13,161 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			{{ task.error.value !== '' ? task.error.value : done }}
 		</p>
 
-		<ul class="wdr-list" :aria-label="t('wardrobe', 'Categories')">
-			<li
-				v-for="entry in entries"
-				:key="entry.entity.id"
-				class="wdr-tree__entry"
-				:style="{ paddingInlineStart: `${entry.depth * 24}px` }">
-				<NcButton
-					:variant="chosen === entry.entity.id ? 'primary' : 'tertiary'"
-					:aria-pressed="chosen === entry.entity.id"
-					:aria-label="entry.path.join(' › ')"
-					@click="choose(entry.entity.id)">
-					{{ entry.entity.name }}
+		<div class="wdr-columns">
+			<div>
+				<ul class="wdr-list" :aria-label="t('wardrobe', 'Categories')">
+					<li
+						v-for="entry in entries"
+						:key="entry.entity.id"
+						class="wdr-tree__entry"
+						:style="{ paddingInlineStart: `${entry.depth * 24}px` }">
+						<NcButton
+							:variant="chosen === entry.entity.id ? 'primary' : 'tertiary'"
+							:aria-pressed="chosen === entry.entity.id"
+							:aria-label="entry.path.join(' › ')"
+							@click="open(entry.entity.id)">
+							{{ entry.entity.name }}
+						</NcButton>
+					</li>
+				</ul>
+				<NcButton v-if="editable" @click="open('')">
+					{{ t('wardrobe', 'New category') }}
 				</NcButton>
-			</li>
-		</ul>
-		<NcButton v-if="editable" @click="choose('')">
-			{{ t('wardrobe', 'New category') }}
-		</NcButton>
+			</div>
+			<div v-if="chosen !== null">
+				<form
+					class="wdr-form"
+					:aria-label="chosen === '' ? t('wardrobe', 'New category') : t('wardrobe', 'Category {name}', { name: form.name })"
+					@submit.prevent="save">
+					<h3 ref="heading" tabindex="-1">
+						{{ chosen === '' ? t('wardrobe', 'New category') : form.name }}
+					</h3>
+					<fieldset class="wdr-group" :disabled="!editable">
+						<legend class="wdr-hidden">
+							{{ t('wardrobe', 'The category') }}
+						</legend>
+						<div class="wdr-row">
+							<div class="wdr-field">
+								<label for="wdr-category-name">{{ t('wardrobe', 'Name') }}</label>
+								<input
+									id="wdr-category-name"
+									v-model.trim="form.name"
+									type="text"
+									required
+									:aria-invalid="errors.name !== undefined">
+								<span v-if="errors.name" class="wdr-error">{{ errors.name }}</span>
+							</div>
+							<div class="wdr-field">
+								<label for="wdr-category-parent">{{ t('wardrobe', 'Below') }}</label>
+								<select id="wdr-category-parent" v-model="form.parent" :aria-invalid="errors.parent !== undefined">
+									<option :value="null">
+										{{ t('wardrobe', 'Nothing: at the top') }}
+									</option>
+									<option v-for="entry in entries.filter((candidate) => candidate.entity.id !== chosen)" :key="entry.entity.id" :value="entry.entity.id">
+										{{ entry.path.join(' › ') }}
+									</option>
+								</select>
+								<span v-if="errors.parent" class="wdr-error">{{ errors.parent }}</span>
+							</div>
+							<div class="wdr-field">
+								<label for="wdr-category-position">{{ t('wardrobe', 'Position') }}</label>
+								<input
+									id="wdr-category-position"
+									v-model="form.position"
+									type="number"
+									min="0"
+									step="1">
+							</div>
+						</div>
+						<div class="wdr-row">
+							<div class="wdr-field">
+								<label for="wdr-category-layer">{{ t('wardrobe', 'Usual layer') }}</label>
+								<select id="wdr-category-layer" v-model="form.default_layer">
+									<option :value="null">
+										{{ t('wardrobe', 'None') }}
+									</option>
+									<option v-for="layer in layers" :key="layer.id" :value="layer.id">
+										{{ layer.name }}
+									</option>
+								</select>
+							</div>
+							<div class="wdr-field">
+								<label for="wdr-category-zone">{{ t('wardrobe', 'Where it is worn') }}</label>
+								<select id="wdr-category-zone" v-model="form.body_zone">
+									<option :value="null">
+										{{ t('wardrobe', 'Not said') }}
+									</option>
+									<option v-for="zone in BODY_ZONES" :key="zone" :value="zone">
+										{{ names.zone[zone] }}
+									</option>
+								</select>
+							</div>
+							<div class="wdr-field">
+								<label for="wdr-category-care">{{ t('wardrobe', 'Wears before care is due') }}</label>
+								<input
+									id="wdr-category-care"
+									v-model="form.wears_before_care"
+									type="number"
+									min="1"
+									step="1"
+									:aria-invalid="errors.wears_before_care !== undefined">
+								<span v-if="errors.wears_before_care" class="wdr-error">{{ errors.wears_before_care }}</span>
+							</div>
+							<div class="wdr-field">
+								<label for="wdr-category-icon">{{ t('wardrobe', 'Icon (its name)') }}</label>
+								<input
+									id="wdr-category-icon"
+									v-model.trim="form.icon"
+									type="text"
+									:aria-invalid="errors.icon !== undefined">
+								<span v-if="errors.icon" class="wdr-error">{{ errors.icon }}</span>
+							</div>
+						</div>
+						<div v-if="editable" class="wdr-row">
+							<NcButton type="submit" variant="primary" :disabled="task.busy.value">
+								{{ t('wardrobe', 'Save category') }}
+							</NcButton>
+							<NcButton
+								v-if="chosen !== ''"
+								type="button"
+								variant="error"
+								:disabled="task.busy.value"
+								@click="remove">
+								{{ t('wardrobe', 'Delete category') }}
+							</NcButton>
+						</div>
+					</fieldset>
+				</form>
 
-		<form
-			v-if="chosen !== null"
-			class="wdr-form"
-			:aria-label="chosen === '' ? t('wardrobe', 'New category') : t('wardrobe', 'Category {name}', { name: form.name })"
-			@submit.prevent="save">
-			<h3>{{ chosen === '' ? t('wardrobe', 'New category') : form.name }}</h3>
-			<fieldset class="wdr-group" :disabled="!editable">
-				<legend class="wdr-hidden">
-					{{ t('wardrobe', 'The category') }}
-				</legend>
-				<div class="wdr-row">
-					<div class="wdr-field">
-						<label for="wdr-category-name">{{ t('wardrobe', 'Name') }}</label>
-						<input
-							id="wdr-category-name"
-							v-model.trim="form.name"
-							type="text"
-							required
-							:aria-invalid="errors.name !== undefined">
-						<span v-if="errors.name" class="wdr-error">{{ errors.name }}</span>
-					</div>
-					<div class="wdr-field">
-						<label for="wdr-category-parent">{{ t('wardrobe', 'Below') }}</label>
-						<select id="wdr-category-parent" v-model="form.parent" :aria-invalid="errors.parent !== undefined">
-							<option :value="null">
-								{{ t('wardrobe', 'Nothing: at the top') }}
-							</option>
-							<option v-for="entry in entries.filter((candidate) => candidate.entity.id !== chosen)" :key="entry.entity.id" :value="entry.entity.id">
-								{{ entry.path.join(' › ') }}
-							</option>
-						</select>
-						<span v-if="errors.parent" class="wdr-error">{{ errors.parent }}</span>
-					</div>
-					<div class="wdr-field">
-						<label for="wdr-category-position">{{ t('wardrobe', 'Position') }}</label>
-						<input
-							id="wdr-category-position"
-							v-model="form.position"
-							type="number"
-							min="0"
-							step="1">
-					</div>
-				</div>
-				<div class="wdr-row">
-					<div class="wdr-field">
-						<label for="wdr-category-layer">{{ t('wardrobe', 'Usual layer') }}</label>
-						<select id="wdr-category-layer" v-model="form.default_layer">
-							<option :value="null">
-								{{ t('wardrobe', 'None') }}
-							</option>
-							<option v-for="layer in layers" :key="layer.id" :value="layer.id">
-								{{ layer.name }}
-							</option>
-						</select>
-					</div>
-					<div class="wdr-field">
-						<label for="wdr-category-zone">{{ t('wardrobe', 'Where it is worn') }}</label>
-						<select id="wdr-category-zone" v-model="form.body_zone">
-							<option :value="null">
-								{{ t('wardrobe', 'Not said') }}
-							</option>
-							<option v-for="zone in BODY_ZONES" :key="zone" :value="zone">
-								{{ names.zone[zone] }}
-							</option>
-						</select>
-					</div>
-					<div class="wdr-field">
-						<label for="wdr-category-care">{{ t('wardrobe', 'Wears before care is due') }}</label>
-						<input
-							id="wdr-category-care"
-							v-model="form.wears_before_care"
-							type="number"
-							min="1"
-							step="1"
-							:aria-invalid="errors.wears_before_care !== undefined">
-						<span v-if="errors.wears_before_care" class="wdr-error">{{ errors.wears_before_care }}</span>
-					</div>
-					<div class="wdr-field">
-						<label for="wdr-category-icon">{{ t('wardrobe', 'Icon (its name)') }}</label>
-						<input
-							id="wdr-category-icon"
-							v-model.trim="form.icon"
-							type="text"
-							:aria-invalid="errors.icon !== undefined">
-						<span v-if="errors.icon" class="wdr-error">{{ errors.icon }}</span>
-					</div>
-				</div>
-				<div v-if="editable" class="wdr-row">
-					<NcButton type="submit" variant="primary" :disabled="task.busy.value">
-						{{ t('wardrobe', 'Save category') }}
-					</NcButton>
-					<NcButton
-						v-if="chosen !== ''"
-						type="button"
-						variant="error"
-						:disabled="task.busy.value"
-						@click="remove">
-						{{ t('wardrobe', 'Delete category') }}
-					</NcButton>
-				</div>
-			</fieldset>
-		</form>
-
-		<section v-if="chosen" :aria-label="t('wardrobe', 'Attributes')">
-			<h3>{{ t('wardrobe', 'What its items are described with') }}</h3>
-			<p v-if="inherited.length > 0" class="wdr-hint">
-				{{ t('wardrobe', 'From the categories above: {labels}', { labels: inherited.map((attribute) => attribute.label).join(', ') }) }}
-			</p>
-			<ul class="wdr-list">
-				<li v-for="attribute in drafts" :key="attribute.id">
-					<AttributeForm
-						:attribute
-						:editable
-						:busy="task.busy.value"
-						@save="saveAttribute($event, false)"
-						@remove="removeAttribute(attribute)" />
-				</li>
-			</ul>
-			<template v-if="editable">
-				<h3>{{ t('wardrobe', 'A new attribute') }}</h3>
-				<AttributeForm
-					:attribute="fresh"
-					:editable
-					:busy="task.busy.value"
-					:errors
-					create
-					@save="saveAttribute($event, true)" />
-			</template>
-		</section>
+				<section v-if="chosen" :aria-label="t('wardrobe', 'Attributes')">
+					<h3>{{ t('wardrobe', 'What its items are described with') }}</h3>
+					<p v-if="inherited.length > 0" class="wdr-hint">
+						{{ t('wardrobe', 'From the categories above: {labels}', { labels: inherited.map((attribute) => attribute.label).join(', ') }) }}
+					</p>
+					<ul class="wdr-list">
+						<li v-for="attribute in drafts" :key="attribute.id">
+							<AttributeForm
+								:attribute
+								:editable
+								:busy="task.busy.value"
+								:errors="tried === attribute.id ? task.fields.value : {}"
+								@save="saveAttribute($event, false)"
+								@remove="removeAttribute(attribute)" />
+						</li>
+					</ul>
+					<template v-if="editable">
+						<h3>{{ t('wardrobe', 'A new attribute') }}</h3>
+						<AttributeForm
+							:attribute="fresh"
+							:editable
+							:busy="task.busy.value"
+							:errors="tried === 'new' ? task.fields.value : {}"
+							create
+							@save="saveAttribute($event, true)" />
+					</template>
+				</section>
+			</div>
+		</div>
 	</div>
 </template>
 
@@ -168,13 +175,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Attribute, Category } from '../api/types.ts'
 
 import { t } from '@nextcloud/l10n'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import AttributeForm from '../components/AttributeForm.vue'
 import { BODY_ZONES } from '../api/types.ts'
 import { tree, useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { labels } from '../text.ts'
+import { newId } from '../uuid.ts'
 
 const store = useStore()
 const task = useTask()
@@ -201,7 +209,10 @@ const entries = computed(() => tree(store.categories.filter((category) => catego
 const layers = computed(() => store.layers.filter((layer) => layer.wardrobe === wardrobe.value).sort((a, b) => a.position - b.position))
 const existing = computed(() => store.category(wardrobe.value, chosen.value))
 const inherited = computed(() => store.attributesFor(wardrobe.value, chosen.value).filter((attribute) => attribute.category !== chosen.value))
-const errors = computed(() => task.fields.value)
+/** What was last sent: '' for the category, 'new' or the id of an attribute. */
+const tried = ref('')
+const errors = computed(() => (tried.value === '' ? task.fields.value : {} as Record<string, string>))
+const heading = ref<HTMLElement | null>(null)
 
 /**
  * An attribute that is not made yet.
@@ -239,34 +250,47 @@ function choose(id: string): void {
 	})
 	fresh.value = blank()
 	task.error.value = ''
+	task.fields.value = {}
 	done.value = ''
 	reset()
 }
 
 /**
- * Runs a change, then reads the lists again.
+ * Shows a category the user asked for, and goes there: the tree is long,
+ * and the form may be out of sight.
+ *
+ * @param id the category, or '' for a new one
+ */
+async function open(id: string): Promise<void> {
+	choose(id)
+	await nextTick()
+	heading.value?.focus()
+}
+
+/**
+ * Runs a change, then reads the lists again. If it fails, what was typed
+ * stays, and with it the version it was typed for: trying again must not
+ * overwrite what someone else did in the meantime.
  *
  * @param work the change
  * @param said what to say when it worked
  */
 async function change(work: () => Promise<void>, said: string): Promise<boolean> {
 	done.value = ''
-	const ok = await task.run(work)
-	const failure = task.error.value
-	const fields = task.fields.value
-	await store.load()
-	task.error.value = failure
-	task.fields.value = fields
-	done.value = ok ? said : ''
+	if (!await task.run(work) || !await task.run(() => store.load())) {
+		return false
+	}
+	done.value = said
 	reset()
-	return ok
+	return true
 }
 
 /**
  * Writes the category of the form.
  */
 async function save(): Promise<void> {
-	const id = chosen.value === '' || chosen.value === null ? crypto.randomUUID() : chosen.value
+	tried.value = ''
+	const id = chosen.value === '' || chosen.value === null ? newId() : chosen.value
 	const ok = await change(() => store.api.put(`/categories/${id}`, {
 		wardrobe: wardrobe.value,
 		name: form.name,
@@ -288,6 +312,7 @@ async function save(): Promise<void> {
  */
 async function remove(): Promise<void> {
 	const category = existing.value
+	tried.value = ''
 	if (category !== undefined && await change(() => store.api.remove(`/categories/${category.id}`, category), t('wardrobe', 'Deleted.'))) {
 		chosen.value = null
 	}
@@ -299,7 +324,8 @@ async function remove(): Promise<void> {
  */
 async function saveAttribute(attribute: Attribute, create: boolean): Promise<void> {
 	const choice = attribute.type === 'choice' || attribute.type === 'choices'
-	const id = create ? crypto.randomUUID() : attribute.id
+	const id = create ? newId() : attribute.id
+	tried.value = create ? 'new' : attribute.id
 	const ok = await change(() => store.api.put(`/attributes/${id}`, {
 		wardrobe: wardrobe.value,
 		category: chosen.value,
@@ -319,6 +345,7 @@ async function saveAttribute(attribute: Attribute, create: boolean): Promise<voi
  * @param attribute the definition to delete
  */
 async function removeAttribute(attribute: Attribute): Promise<void> {
+	tried.value = attribute.id
 	await change(() => store.api.remove(`/attributes/${attribute.id}`, attribute), t('wardrobe', 'Deleted.'))
 }
 
