@@ -246,9 +246,10 @@ class GrantService {
 		if (!is_string($id) || $id === '' || strlen($id) > 64) {
 			$errors['grantee.id'] = 'Must be the id of a user or group.';
 		} elseif (is_string($type) && !isset($errors['grantee.type'])) {
+			$id = $this->principals->find($type, $id);
 			if ($type === 'user' && $id === $viewer->userId) {
 				$errors['grantee.id'] = 'A wardrobe can\'t be granted to its owner.';
-			} elseif (!$this->principals->exists($type, $id)) {
+			} elseif ($id === null) {
 				$errors['grantee.id'] = $type === 'group' ? 'There is no such group.' : 'There is no such user.';
 			}
 		}

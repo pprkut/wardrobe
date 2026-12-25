@@ -121,6 +121,8 @@ Decided (where the specification was silent), see
 - `DELETE /wardrobe` deletes the own wardrobe; the next request makes a
   new one.
 - An id in a write that is not a lower-case UUID is 400.
+- A grantee is stored with the id as Nextcloud writes it, whatever case
+  the client sent.
 
 Left out, and why:
 

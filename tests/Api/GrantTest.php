@@ -244,6 +244,17 @@ final class GrantTest extends ApiTestCase {
 		self::assertError(422, 'validation_failed', $response);
 	}
 
+	public function testTheCaseOfAUserIdDoesNotMatter(): void {
+		// The server finds a user whatever the case of the id.
+		$response = self::as('alice')->put('/grants/' . self::uuid(), ['grantee' => ['type' => 'user', 'id' => 'BOB']] + self::BODY);
+
+		self::assertSame(201, $response->status, $response->body);
+		self::assertSame('bob', $response->json()['grantee']['id']);
+		self::assertSame(200, self::as('bob')->get('/wardrobes/' . self::wardrobeId('alice'))->status);
+		self::assertError(409, 'grant_exists', self::as('alice')->put('/grants/' . self::uuid(), self::BODY));
+		self::assertError(422, 'validation_failed', self::as('alice')->put('/grants/' . self::uuid(), ['grantee' => ['type' => 'user', 'id' => 'ALICE']] + self::BODY));
+	}
+
 	public function testASecondGrantForTheSameGranteeIsRefused(): void {
 		self::grant('alice', 'user', 'bob');
 
@@ -262,6 +273,7 @@ final class GrantTest extends ApiTestCase {
 	public function testAnIdThatIsNotAUuidIsRefused(): void {
 		self::assertError(400, 'bad_request', self::as('alice')->put('/grants/my-grant', self::BODY));
 		self::assertError(400, 'bad_request', self::as('alice')->put('/grants/' . strtoupper(self::uuid()), self::BODY));
+		self::assertError(400, 'bad_request', self::as('alice')->put('/grants/' . self::uuid() . '%0A', self::BODY));
 		self::assertError(404, 'not_found', self::as('alice')->get('/grants/my-grant'));
 	}
 

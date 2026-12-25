@@ -620,6 +620,10 @@ components:
           enum: [user, group]
         id:
           type: string
+          description: >
+            Nextcloud finds a user whatever the case of the id. The answer
+            has the id as Nextcloud writes it, which may differ from what
+            was sent.
         display_name:
           type: string
 

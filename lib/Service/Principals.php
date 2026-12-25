@@ -37,7 +37,14 @@ class Principals {
 		return ['type' => $type, 'id' => $id, 'display_name' => $name ?? $id];
 	}
 
-	public function exists(string $type, string $id): bool {
-		return $type === 'group' ? $this->groupManager->groupExists($id) : $this->userManager->userExists($id);
+	/**
+	 * The id of a user or group as the server writes it, or null if there
+	 * is none. The server finds a user whatever the case of the id, but
+	 * everything that is stored is compared as it is.
+	 */
+	public function find(string $type, string $id): ?string {
+		return $type === 'group'
+			? $this->groupManager->get($id)?->getGID()
+			: $this->userManager->get($id)?->getUID();
 	}
 }
