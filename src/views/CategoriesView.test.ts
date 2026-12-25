@@ -12,7 +12,7 @@ test('the categories are a tree, and each can be changed', async () => {
 	const w = world()
 	const { wrapper } = await show(CategoriesView, w.server)
 	const entries = wrapper.findAll('.wdr-tree__entry')
-	expect(entries.map((entry) => [entry.text(), entry.attributes('style')])).toEqual([
+	expect(entries.map((entry) => [entry.find('button').text(), entry.attributes('style')])).toEqual([
 		['Clothing', 'padding-inline-start: 0px;'],
 		['Tops', 'padding-inline-start: 24px;'],
 		['Shoes', 'padding-inline-start: 0px;'],
@@ -33,7 +33,6 @@ test('the categories are a tree, and each can be changed', async () => {
 
 	await field(wrapper, 'Name').setValue('Shirts')
 	await field(wrapper, 'Below').setValue(w.shoes.id)
-	await field(wrapper, 'Position').setValue('7')
 	await field(wrapper, 'Usual layer').setValue(w.outer.id)
 	await field(wrapper, 'Where it is worn').setValue('whole')
 	await field(wrapper, 'Wears before care is due').setValue('')
@@ -43,14 +42,13 @@ test('the categories are a tree, and each can be changed', async () => {
 	expect(w.server.rows.categories.find((category) => category.id === w.tops.id)).toMatchObject({
 		name: 'Shirts',
 		parent: w.shoes.id,
-		position: 7,
 		default_layer: w.outer.id,
 		body_zone: 'whole',
 		wears_before_care: null,
 		icon: null,
 	})
 	expect(wrapper.find('[role="status"]').text()).toBe('Saved.')
-	expect(wrapper.findAll('.wdr-tree__entry').map((entry) => entry.text())).toEqual(['Clothing', 'Shoes', 'Shirts'])
+	expect(wrapper.findAll('.wdr-tree__entry button').map((entry) => entry.text())).toEqual(['Clothing', 'Shoes', 'Shirts'])
 })
 
 test('a category is made, and deleted unless it is in use', async () => {
@@ -72,11 +70,13 @@ test('a category is made, and deleted unless it is in use', async () => {
 
 	w.server.fail('DELETE', /^\/categories\//, 409, { code: 'in_use', message: '', count: 3 })
 	await button(wrapper, 'Delete category').trigger('click')
+	await button(wrapper, 'Delete for good').trigger('click')
 	await flushPromises()
 	expect(wrapper.find('[role="status"]').text()).toBe('This is still in use (3 times) and can\'t be deleted.')
 	expect(w.server.rows.categories).toHaveLength(4)
 
 	await button(wrapper, 'Delete category').trigger('click')
+	await button(wrapper, 'Delete for good').trigger('click')
 	await flushPromises()
 	expect(w.server.rows.categories.map((category) => category.name)).toEqual(['Clothing', 'Tops', 'Shoes'])
 	expect(wrapper.find('form').exists()).toBe(false)
@@ -139,6 +139,7 @@ test('attributes of every type are defined, changed and deleted', async () => {
 	})
 
 	await button(wrapper, 'Delete Heel').trigger('click')
+	await button(wrapper, 'Delete for good').trigger('click')
 	await flushPromises()
 	expect(w.server.rows.attributes.some((attribute) => attribute.key === 'heel')).toBe(false)
 
@@ -181,4 +182,65 @@ test('what is wrong with an attribute is said in its own form', async () => {
 	expect(wrapper.find('section[aria-label="Attributes"] li form').text()).toContain('No.')
 	expect(wrapper.find('form[aria-label="New attribute"]').text()).not.toContain('No.')
 	expect((wrapper.find('section[aria-label="Attributes"] li [id$="-label"]').element as HTMLInputElement).value).toBe('Another label')
+})
+
+test('a category is dragged next to another one or into it', async () => {
+	const w = world()
+	const { wrapper } = await show(CategoriesView, w.server)
+	const names = () => wrapper.findAll('.wdr-tree__entry').map((entry) => `${entry.attributes('style')!.replace(/\D/g, '')} ${entry.find('button').text()}`)
+	const entry = (name: string) => wrapper.findAll('.wdr-tree__entry').find((candidate) => candidate.find('button').text() === name)!
+	const drag = async (what: string, onto: string, part: number) => {
+		const target = entry(onto)
+		target.element.getBoundingClientRect = () => ({ top: 100, height: 40 }) as DOMRect
+		await entry(what).trigger('dragstart')
+		await target.trigger('dragover', { clientY: 100 + 40 * part })
+		const mark = target.classes().find((name) => name.startsWith('wdr-tree__entry--'))
+		await target.trigger('drop')
+		await flushPromises()
+		return mark
+	}
+	expect(names()).toEqual(['0 Clothing', '24 Tops', '0 Shoes'])
+
+	expect(await drag('Shoes', 'Clothing', 0.1)).toBe('wdr-tree__entry--before')
+	expect(names()).toEqual(['0 Shoes', '0 Clothing', '24 Tops'])
+	expect(wrapper.find('[role="status"]').text()).toBe('Moved.')
+	expect(await drag('Shoes', 'Tops', 0.9)).toBe('wdr-tree__entry--after')
+	expect(names()).toEqual(['0 Clothing', '24 Tops', '24 Shoes'])
+	expect(await drag('Shoes', 'Tops', 0.5)).toBe('wdr-tree__entry--inside')
+	expect(names()).toEqual(['0 Clothing', '24 Tops', '48 Shoes'])
+
+	// Not into itself: nothing is marked, and nothing written.
+	const writes = w.server.writes.length
+	expect(await drag('Clothing', 'Shoes', 0.5)).toBeUndefined()
+	expect(w.server.writes).toHaveLength(writes)
+})
+
+test('buttons move a category too, and what is typed in its form stays', async () => {
+	const w = world()
+	const { wrapper } = await show(CategoriesView, w.server)
+	await button(wrapper, 'Shoes').trigger('click')
+	await field(wrapper, 'Name').setValue('Footwear')
+	expect(button(wrapper, 'Move down').attributes('disabled')).toBeDefined()
+	await button(wrapper, 'Move up').trigger('click')
+	await flushPromises()
+	expect(wrapper.findAll('.wdr-tree__entry button').map((entry) => entry.text())).toEqual(['Shoes', 'Clothing', 'Tops'])
+	expect(button(wrapper, 'Move up').attributes('disabled')).toBeDefined()
+	expect(field(wrapper, 'Name').element.value).toBe('Footwear')
+
+	// The own move is no change of someone else.
+	await wrapper.find('form').trigger('submit')
+	await flushPromises()
+	expect(wrapper.find('[role="status"]').text()).toBe('Saved.')
+	expect(wrapper.findAll('.wdr-tree__entry button').map((entry) => entry.text())).toEqual(['Footwear', 'Clothing', 'Tops'])
+})
+
+test('a move that fails says so', async () => {
+	const w = world()
+	const { wrapper } = await show(CategoriesView, w.server)
+	await button(wrapper, 'Shoes').trigger('click')
+	w.server.fail('PUT', /^\/categories\//, 0, {})
+	await button(wrapper, 'Move up').trigger('click')
+	await flushPromises()
+	expect(wrapper.find('[role="status"]').text()).toBe('The server can\'t be reached. Check the connection and try again.')
+	expect(wrapper.findAll('.wdr-tree__entry button').map((entry) => entry.text())).toEqual(['Clothing', 'Tops', 'Shoes'])
 })

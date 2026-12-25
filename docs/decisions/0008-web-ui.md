@@ -45,6 +45,16 @@ overwritten or merged silently. After a write that failed a view keeps
 both what was typed and the version it was typed for: reading the new
 version behind the user's back would let the second try overwrite it.
 
+### Dragging is a second way, never the only one
+
+Categories are ordered by dragging, with the browser's own drag and drop
+and no library: `src/order.ts` says which entries change, and each is
+written like any other change. A finger and a keyboard can't drag that
+way, so the form of a category has buttons that move it by one, and
+"Below" puts it elsewhere in the tree. Moving renumbers the siblings, so
+one move can write several categories; if it stops halfway, the tree
+shows what was written.
+
 ### One store for the lists, no state library
 
 The wardrobes and the user-defined lists are needed by every view and

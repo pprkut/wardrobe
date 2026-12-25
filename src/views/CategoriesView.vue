@@ -20,7 +20,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						v-for="entry in entries"
 						:key="entry.entity.id"
 						class="wdr-tree__entry"
-						:style="{ paddingInlineStart: `${entry.depth * 24}px` }">
+						:class="over?.id === entry.entity.id ? `wdr-tree__entry--${over.where}` : ''"
+						:style="{ paddingInlineStart: `${entry.depth * 24}px` }"
+						:draggable="editable"
+						@dragstart="dragStart($event, entry.entity.id)"
+						@dragover="dragOver($event, entry.entity.id)"
+						@dragend="dragEnd"
+						@drop.prevent="drop">
+						<span v-if="editable" class="wdr-tree__handle" aria-hidden="true">⠿</span>
 						<NcButton
 							:variant="chosen === entry.entity.id ? 'primary' : 'tertiary'"
 							:aria-pressed="chosen === entry.entity.id"
@@ -30,6 +37,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						</NcButton>
 					</li>
 				</ul>
+				<p v-if="editable" class="wdr-hint">
+					{{ t('wardrobe', 'Drag a category to put it elsewhere.') }}
+				</p>
 				<NcButton v-if="editable" @click="open('')">
 					{{ t('wardrobe', 'New category') }}
 				</NcButton>
@@ -69,15 +79,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 								</select>
 								<span v-if="errors.parent" class="wdr-error">{{ errors.parent }}</span>
 							</div>
-							<div class="wdr-field">
-								<label for="wdr-category-position">{{ t('wardrobe', 'Position') }}</label>
-								<input
-									id="wdr-category-position"
-									v-model="form.position"
-									type="number"
-									min="0"
-									step="1">
-							</div>
+							<template v-if="editable && existing !== undefined">
+								<NcButton type="button" :disabled="task.busy.value || neighbour(-1) === undefined" @click="step(-1)">
+									{{ t('wardrobe', 'Move up') }}
+								</NcButton>
+								<NcButton type="button" :disabled="task.busy.value || neighbour(1) === undefined" @click="step(1)">
+									{{ t('wardrobe', 'Move down') }}
+								</NcButton>
+							</template>
 						</div>
 						<div class="wdr-row">
 							<div class="wdr-field">
@@ -127,14 +136,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 							<NcButton type="submit" variant="primary" :disabled="task.busy.value">
 								{{ t('wardrobe', 'Save category') }}
 							</NcButton>
-							<NcButton
+							<DeleteButton
 								v-if="chosen !== ''"
-								type="button"
-								variant="error"
+								:key="chosen ?? ''"
+								:label="t('wardrobe', 'Delete category')"
+								:text="t('wardrobe', 'Delete category')"
 								:disabled="task.busy.value"
-								@click="remove">
-								{{ t('wardrobe', 'Delete category') }}
-							</NcButton>
+								@confirm="remove" />
 						</div>
 					</fieldset>
 				</form>
@@ -173,12 +181,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 <script setup lang="ts">
 import type { Attribute, Category } from '../api/types.ts'
+import type { Where } from '../order.ts'
 
 import { t } from '@nextcloud/l10n'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import AttributeForm from '../components/AttributeForm.vue'
+import DeleteButton from '../components/DeleteButton.vue'
 import { BODY_ZONES } from '../api/types.ts'
+import { arrange } from '../order.ts'
 import { tree, useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { labels } from '../text.ts'
@@ -194,12 +205,16 @@ const done = ref('')
 const form = reactive({
 	name: '',
 	parent: null as string | null,
-	position: '' as number | string,
 	default_layer: null as string | null,
 	body_zone: null as Category['body_zone'],
 	wears_before_care: '' as number | string,
 	icon: '',
 })
+/** The version of the category that is in the form. */
+const version = ref<string | null>(null)
+/** The category that is dragged, and where it would go. */
+const dragged = ref<string | null>(null)
+const over = ref<{ id: string, where: Where } | null>(null)
 const drafts = ref<Attribute[]>([])
 const fresh = ref(blank())
 
@@ -242,12 +257,12 @@ function choose(id: string): void {
 	Object.assign(form, {
 		name: category?.name ?? '',
 		parent: category?.parent ?? null,
-		position: category?.position ?? '',
 		default_layer: category?.default_layer ?? null,
 		body_zone: category?.body_zone ?? null,
 		wears_before_care: category?.wears_before_care ?? '',
 		icon: category?.icon ?? '',
 	})
+	version.value = category?.etag ?? null
 	fresh.value = blank()
 	task.error.value = ''
 	task.fields.value = {}
@@ -295,15 +310,130 @@ async function save(): Promise<void> {
 		wardrobe: wardrobe.value,
 		name: form.name,
 		parent: form.parent,
-		position: form.position === '' ? undefined : Number(form.position),
 		default_layer: form.default_layer,
 		body_zone: form.body_zone,
 		wears_before_care: form.wears_before_care === '' ? null : Number(form.wears_before_care),
 		icon: form.icon === '' ? null : form.icon,
-	}, existing.value?.etag ?? null), t('wardrobe', 'Saved.'))
+	}, version.value), t('wardrobe', 'Saved.'))
 	if (ok) {
 		choose(id)
 		done.value = t('wardrobe', 'Saved.')
+	}
+}
+
+/**
+ * Puts a category somewhere else in the tree.
+ *
+ * @param moved the category
+ * @param target the category it is put next to, or into
+ * @param where on which side
+ */
+async function move(moved: string, target: string, where: Where): Promise<void> {
+	const own = store.categories.filter((category) => category.wardrobe === wardrobe.value)
+	const changed = arrange(own, moved, target, where)
+	if (changed === null || changed.length === 0) {
+		return
+	}
+	tried.value = ''
+	const inForm = own.find((category) => category.id === chosen.value)
+	const current = inForm?.etag === version.value
+	const parent = inForm?.parent
+	await change(async () => {
+		for (const category of changed) {
+			await store.api.put(`/categories/${category.id}`, category, category.etag)
+		}
+	}, t('wardrobe', 'Moved.'))
+	if (task.error.value !== '') {
+		// Some may be written: what is shown is what is there. What failed
+		// is still said.
+		const failure = task.error.value
+		await task.run(() => store.load())
+		task.error.value = failure
+	}
+	// The form of a category that was moved stays as it is, but for
+	// where the category is now.
+	const now = existing.value
+	if (current && now !== undefined) {
+		version.value = now.etag
+		if (form.parent === parent) {
+			form.parent = now.parent
+		}
+	}
+}
+
+/**
+ * The category before or after the one in the form, below the same one.
+ *
+ * @param by -1 for before, 1 for after
+ */
+function neighbour(by: -1 | 1): Category | undefined {
+	const siblings = entries.value.map((entry) => entry.entity).filter((category) => category.parent === existing.value?.parent)
+	return siblings[siblings.findIndex((category) => category.id === chosen.value) + by]
+}
+
+/**
+ * Moves the category in the form one place: what dragging does, for who
+ * uses a keyboard or a finger.
+ *
+ * @param by -1 for up, 1 for down
+ */
+async function step(by: -1 | 1): Promise<void> {
+	const next = neighbour(by)
+	if (next !== undefined && chosen.value !== null) {
+		await move(chosen.value, next.id, by === -1 ? 'before' : 'after')
+	}
+}
+
+/**
+ * @param event the start of a drag
+ * @param id the category that is taken
+ */
+function dragStart(event: DragEvent, id: string): void {
+	dragged.value = id
+	event.dataTransfer?.setData('text/plain', id)
+	if (event.dataTransfer) {
+		event.dataTransfer.effectAllowed = 'move'
+	}
+}
+
+/**
+ * Over the upper part of a category it goes before it, over the lower
+ * one after it, and in the middle into it.
+ *
+ * @param event the drag
+ * @param id the category that is under it
+ */
+function dragOver(event: DragEvent, id: string): void {
+	if (dragged.value === null) {
+		return
+	}
+	const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+	const part = box.height === 0 ? 0.5 : (event.clientY - box.top) / box.height
+	const where: Where = part < 0.3 ? 'before' : (part > 0.7 ? 'after' : 'inside')
+	if (arrange(store.categories.filter((category) => category.wardrobe === wardrobe.value), dragged.value, id, where) === null) {
+		over.value = null
+		return
+	}
+	event.preventDefault()
+	over.value = { id, where }
+}
+
+/**
+ * The end of a drag, wherever it was.
+ */
+function dragEnd(): void {
+	dragged.value = null
+	over.value = null
+}
+
+/**
+ * Puts what is dragged where it is.
+ */
+async function drop(): Promise<void> {
+	const [id, to] = [dragged.value, over.value]
+	dragEnd()
+	if (id !== null && to !== null && !task.busy.value) {
+		await move(id, to.id, to.where)
 	}
 }
 

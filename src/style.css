@@ -278,6 +278,28 @@ fieldset.wdr-row {
 	gap: calc(var(--default-grid-baseline) * 2);
 }
 
+.wdr-tree__entry[draggable='true'] {
+	cursor: grab;
+	border-block: 2px solid transparent;
+}
+
+.wdr-tree__handle {
+	color: var(--color-text-maxcontrast);
+}
+
+.wdr-tree__entry--before {
+	border-block-start-color: var(--color-primary-element) !important;
+}
+
+.wdr-tree__entry--after {
+	border-block-end-color: var(--color-primary-element) !important;
+}
+
+.wdr-tree__entry--inside {
+	background: var(--color-primary-element-light);
+	border-radius: var(--border-radius-large);
+}
+
 .wdr-hidden {
 	position: absolute;
 	width: 1px;
