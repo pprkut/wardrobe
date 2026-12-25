@@ -119,6 +119,7 @@ import { CONDITION_KINDS } from '../api/types.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day, labels, today } from '../text.ts'
+import { newId } from '../uuid.ts'
 
 const props = defineProps<{
 	item: Item
@@ -188,7 +189,7 @@ async function remove(condition: Condition): Promise<void> {
  */
 async function add(): Promise<void> {
 	await change(async () => {
-		await store.api.put(`/conditions/${crypto.randomUUID()}`, {
+		await store.api.put(`/conditions/${newId()}`, {
 			wardrobe: props.item.wardrobe,
 			item: props.item.id,
 			kind: fresh.kind,

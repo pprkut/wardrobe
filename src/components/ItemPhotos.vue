@@ -83,6 +83,7 @@ import { PHOTO_ROLES } from '../api/types.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day, labels } from '../text.ts'
+import { newId } from '../uuid.ts'
 
 const props = defineProps<{
 	item: Item
@@ -129,10 +130,18 @@ async function upload(event: Event): Promise<void> {
 	const input = event.target as HTMLInputElement
 	const files = [...(input.files ?? [])]
 	await change(async () => {
-		for (const file of files) {
-			const id = crypto.randomUUID()
-			await store.api.put<Photo>(`/photos/${id}`, { wardrobe: props.item.wardrobe, item: props.item.id, role: photos.value.length === 0 ? 'main' : 'detail' }, null)
-			await store.api.upload(`/photos/${id}/original`, file, { wardrobe: props.item.wardrobe })
+		for (const [index, file] of files.entries()) {
+			const id = newId()
+			const role = photos.value.length === 0 && index === 0 ? 'main' : 'detail'
+			const photo = await store.api.put<Photo>(`/photos/${id}`, { wardrobe: props.item.wardrobe, item: props.item.id, role }, null)
+			try {
+				await store.api.upload(`/photos/${id}/original`, file, { wardrobe: props.item.wardrobe })
+			} catch (error) {
+				// A photo without its image is of no use to anyone. What
+				// is said is why the image was refused.
+				await store.api.remove(`/photos/${id}`, photo).catch(() => {})
+				throw error
+			}
 		}
 	})
 	input.value = ''

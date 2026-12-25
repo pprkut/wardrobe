@@ -5,6 +5,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import ItemView from './ItemView.vue'
 import { button, cleanup, field, show, unnamed, world } from '../testing/mount.ts'
+import { today } from '../text.ts'
 
 afterEach(cleanup)
 
@@ -135,6 +136,45 @@ test('photos are added, ordered, given a role and deleted', async () => {
 	expect(wrapper.find('section[aria-label="Photos"] [role="status"]').text()).toBe('Some values are not valid.')
 })
 
+test('of several new photos the first is the main one, and one that is refused leaves nothing', async () => {
+	const w = one()
+	w.server.rows.photos.splice(0)
+	const { wrapper } = await show(ItemView, w.server, { wardrobe: w.item.wardrobe, id: w.item.id })
+	const input = field(wrapper, 'Add photos (JPEG, PNG or WebP)')
+	const choose = async (...names: string[]) => {
+		Object.defineProperty(input.element, 'files', { value: names.map((name) => new File([name], name, { type: 'image/jpeg' })), configurable: true })
+		await input.trigger('change')
+		await flushPromises()
+	}
+	await choose('front.jpg', 'back.jpg', 'label.jpg')
+	expect(w.server.rows.photos.map((photo) => photo.role)).toEqual(['main', 'detail', 'detail'])
+
+	w.server.fail('PUT', /\/original$/, 422, { code: 'invalid_image', message: 'Not an image we can read.' })
+	await choose('odd.heic')
+	expect(w.server.rows.photos).toHaveLength(3)
+	expect(wrapper.findAll('.wdr-photos li')).toHaveLength(3)
+	expect(wrapper.find('section[aria-label="Photos"] [role="status"]').text()).toBe('Not an image we can read.')
+})
+
+test('the history says who wore an item or cared for it, if it was someone else', async () => {
+	const w = one()
+	w.server.seed('wear-events', { items: [w.item.id], date: '2026-02-10', logged_by: 'bob', partial: true })
+	w.server.seed('care-events', { items: [w.item.id], kind: w.washed.id, date: '2026-02-11', logged_by: 'bob' })
+	const { wrapper } = await show(ItemView, w.server, { wardrobe: w.item.wardrobe, id: w.item.id })
+	const entries = wrapper.findAll('section[aria-label="History"] li').map((entry) => entry.text().replace(/\s+/g, ' '))
+	expect(entries).toContain('Feb 10, 2026 , by bob')
+	expect(entries).toContain('Feb 11, 2026: Washed , by bob')
+	expect(entries.filter((entry) => entry.includes('alice'))).toEqual([])
+})
+
+test('without an answer of the server the page says so', async () => {
+	const w = one()
+	const { wrapper } = await show(ItemView, w.server, { wardrobe: w.item.wardrobe, id: w.item.id }, () => {
+		w.server.fail('GET', /^\/items\//, 0, {})
+	})
+	expect(wrapper.find('[role="status"]').text()).toBe('The server can\'t be reached. Check the connection and try again.')
+})
+
 test('remarks are added, changed, resolved and deleted', async () => {
 	const w = one()
 	const { wrapper } = await show(ItemView, w.server, { wardrobe: w.item.wardrobe, id: w.item.id })
@@ -160,7 +200,7 @@ test('remarks are added, changed, resolved and deleted', async () => {
 	const second = wrapper.find('form[aria-label="Remark 2"]')
 	await second.findAll('button').find((candidate) => candidate.text() === 'Resolved today')!.trigger('click')
 	await flushPromises()
-	expect(conditions()[1]!.resolved_at).toBe(new Date().toISOString().slice(0, 10))
+	expect(conditions()[1]!.resolved_at).toBe(today())
 	expect(wrapper.find('form[aria-label="Remark 2"]').findAll('button').some((candidate) => candidate.text() === 'Resolved today')).toBe(false)
 
 	await wrapper.find('form[aria-label="Remark 1"]').findAll('button').find((candidate) => candidate.text() === 'Delete')!.trigger('click')
