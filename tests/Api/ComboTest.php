@@ -145,6 +145,32 @@ final class ComboTest extends ApiTestCase {
 		self::assertSame(200, $alice->get("/combos/$d/items")->status);
 	}
 
+	public function testCombosThatAreNestedAgainAndAgainDoNotKeepTheServerBusy(): void {
+		$alice = self::as('alice');
+		$item = self::item([]);
+		$inner = self::combo([self::itemMember($item)]);
+		$combo = $inner;
+		// Each holds the one before twice: 512 ways to the item.
+		for ($i = 0; $i < 9; $i++) {
+			$combo = self::combo([self::comboMember($combo), self::comboMember($combo)]);
+		}
+		self::assertSame([$item], array_column($alice->get("/combos/$combo/items")->json()['items'], 'item'));
+
+		$twice = ['name' => 'Too much', 'members' => [self::comboMember($combo), self::comboMember($combo)]];
+		$refused = $alice->put('/combos/' . self::uuid(), $twice);
+		self::assertError(422, 'validation_failed', $refused);
+		self::assertSame(['members'], array_keys($refused->json()['fields']));
+
+		// The innermost grows, and with it what holds it.
+		$grown = $alice->put("/combos/$inner", ['name' => 'Combo', 'members' => [
+			self::itemMember($item), self::itemMember($item), self::itemMember($item),
+		]]);
+		self::assertSame(200, $grown->status, $grown->body);
+		self::assertError(409, 'combo_too_large', $alice->get("/combos/$combo/items"));
+		self::assertSame(200, $alice->get("/combos/$combo")->status);
+		self::assertCount(10, self::all($alice, '/combos', ['item' => $item]));
+	}
+
 	public function testTheFlattenedListGivesEachItemOnceWithItsLayer(): void {
 		$alice = self::as('alice');
 		[$under, $main, $outer] = array_slice(self::ids(self::all($alice, '/layers')), 0, 3);

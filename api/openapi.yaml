@@ -1676,6 +1676,18 @@ paths:
           $ref: "#/components/responses/Unauthorised"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            `combo_too_large`: the combo holds more than 1000 items and
+            slots, counted through the combos in it, because one of them has
+            grown.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: combo_too_large
+                message: The combo holds more than 1000 things, counted through the combos in it.
         "412":
           $ref: "#/components/responses/NotAnApiRequest"
 

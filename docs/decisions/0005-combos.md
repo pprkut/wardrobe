@@ -67,6 +67,21 @@ default), or is put as a block into `layer`, or without one into the
 layer most of its items are in (of several, the innermost). A block
 stays a block when the combo around it is nested again.
 
+### A combo holds at most 1000 things
+
+Counted through the combos in it, one that is nested twice counted twice.
+Without a limit, combos that each hold the one before twice double the
+work with every level: 22 of them kept the list busy for 5 seconds, 30
+would for 20 minutes, for everybody the wardrobe is shared with. The items
+of a combo are now worked out once per request, however often it is
+nested, and the flattened list, which has an entry for every way to an
+item, needs the limit.
+
+A combo above the limit is refused when it is written. One that grows
+because a combo in it does is not: it may be in a wardrobe the writer
+knows nothing of. It stays in the lists, and its flattened list answers
+409 `combo_too_large`.
+
 ### When an item goes
 
 - **Deleted:** the item leaves every combo it is in, in any wardrobe,

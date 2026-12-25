@@ -14,7 +14,9 @@ Within `v1`, changes only add.
   combos, open slots), and `/combos/{id}/items` for the flattened list
   with layers. A member may be of another wardrobe (`item_wardrobe`,
   `combo_wardrobe`). A combo exists for a user only if they may see
-  everything in it.
+  everything in it. A combo holds at most 1000 items and slots, counted
+  through the combos in it: more is refused when it is written, and
+  `combo_too_large` (409) for the flattened list if a combo in it grew.
 - Items: `/items` and `/items/{id}`, with the filters and `sort` of the
   list, `/items/{id}/states` for the history of the state, and
   `/suggestions` for earlier values of a field. The list is one list

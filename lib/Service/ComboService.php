@@ -19,6 +19,7 @@ use OCA\Wardrobe\Http\ApiException;
 use OCA\Wardrobe\Util\Input;
 use OCA\Wardrobe\Util\Time;
 use OCA\Wardrobe\Util\Uuid;
+use OCP\AppFramework\Http;
 
 /**
  * Combos and outfits (docs/spec.md §8): a named set of items, other
@@ -32,6 +33,13 @@ class ComboService extends EntityService {
 	public const KINDS = ['item', 'combo', 'slot'];
 	public const SORTS = ['created_at', 'updated_at', 'name'];
 	private const MAX_MEMBERS = 200;
+	/**
+	 * The most items and slots a combo may hold, counted through the
+	 * combos in it. A combo that holds another twice counts it twice, so
+	 * without a limit a few nested combos would be more than a server can
+	 * walk through.
+	 */
+	public const MAX_ENTRIES = 1000;
 
 	/** @var array<string, array<int, bool>> user id => combo id => visible */
 	private array $visible = [];
@@ -39,6 +47,10 @@ class ComboService extends EntityService {
 	private array $combos = [];
 	/** @var array<int, list<array<string, mixed>>> combo id => its members in order */
 	private array $members = [];
+	/** @var array<int, list<int>> combo id => the items in it at any depth */
+	private array $itemIds = [];
+	/** @var array<int, int> combo id => how many items and slots it holds */
+	private array $sizes = [];
 	/** @var array<int, array<string, mixed>> item id => row */
 	private array $itemRows = [];
 	/** @var array<int, array<string, mixed>> */
@@ -169,6 +181,8 @@ class ComboService extends EntityService {
 		$this->visible = [];
 		$this->combos = [];
 		$this->members = [];
+		$this->itemIds = [];
+		$this->sizes = [];
 		$this->itemRows = [];
 	}
 
@@ -211,6 +225,13 @@ class ComboService extends EntityService {
 			$seen[(string)$values['uuid']] = true;
 			$input->adopt($member);
 			$members[] = ['position' => $i] + $values;
+		}
+		$size = 0;
+		foreach ($members as $member) {
+			$size += $member['child_combo_id'] === null ? 1 : $this->size((int)$member['child_combo_id']);
+		}
+		if ($size > self::MAX_ENTRIES) {
+			$input->error('members', 'Must hold at most ' . self::MAX_ENTRIES . ' things, counted through the combos in it.');
 		}
 		$this->pending = $members;
 
@@ -392,27 +413,44 @@ class ComboService extends EntityService {
 	}
 
 	/**
-	 * The items of a combo at any depth, each once, as database ids.
+	 * The items of a combo at any depth, each once, as database ids. Each
+	 * combo is looked into once, however often it is nested.
 	 *
-	 * @param array<int, true> $seen the combos on the way, against cycles
 	 * @return list<int>
 	 */
-	private function itemIds(int $comboId, array $seen = []): array {
-		if (isset($seen[$comboId])) {
-			return [];
+	private function itemIds(int $comboId): array {
+		if (isset($this->itemIds[$comboId])) {
+			return $this->itemIds[$comboId];
 		}
-		$seen[$comboId] = true;
+		// Against cycles: a combo on the way adds nothing to itself.
+		$this->itemIds[$comboId] = [];
 		$ids = [];
 		foreach ($this->members[$comboId] ?? [] as $member) {
 			if ($member['kind'] === 'item' && $member['item_id'] !== null) {
 				$ids[(int)$member['item_id']] = true;
 			} elseif ($member['kind'] === 'combo') {
-				foreach ($this->itemIds((int)$member['child_combo_id'], $seen) as $id) {
+				foreach ($this->itemIds((int)$member['child_combo_id']) as $id) {
 					$ids[$id] = true;
 				}
 			}
 		}
-		return array_keys($ids);
+		return $this->itemIds[$comboId] = array_keys($ids);
+	}
+
+	/**
+	 * How many items and slots a combo holds, a combo that is nested
+	 * twice counted twice. Counting stops a little above the limit.
+	 */
+	private function size(int $comboId): int {
+		if (isset($this->sizes[$comboId])) {
+			return $this->sizes[$comboId];
+		}
+		$this->sizes[$comboId] = 0;
+		$size = 0;
+		foreach ($this->members[$comboId] ?? [] as $member) {
+			$size += $member['kind'] === 'combo' ? $this->size((int)$member['child_combo_id']) : 1;
+		}
+		return $this->sizes[$comboId] = min($size, self::MAX_ENTRIES + 1);
 	}
 
 	/**
@@ -492,6 +530,11 @@ class ComboService extends EntityService {
 	 */
 	public function flatten(Viewer $viewer, string $uuid, mixed $wardrobeUuid): array {
 		[$row] = $this->find($viewer, $uuid, $wardrobeUuid) ?? throw ApiException::notFound();
+		if ($this->size((int)$row['id']) > self::MAX_ENTRIES) {
+			// It was within the limit when it was written, and a combo in
+			// it has grown since.
+			throw new ApiException(Http::STATUS_CONFLICT, 'combo_too_large', 'The combo holds more than ' . self::MAX_ENTRIES . ' things, counted through the combos in it.');
+		}
 		$entries = $this->walk((int)$row['id'], null, [], []);
 
 		$items = [];
