@@ -218,6 +218,13 @@ final class ChangeFeedTest extends ApiTestCase {
 			if ($response !== null) {
 				self::assertLessThan(500, $response->status, $message . "\n" . implode("\n", array_slice($log, -10)) . "\n" . $response->body);
 			}
+			if ($step === 10 || $step === 15) {
+				// Between two syncs a grant can be made and taken back, and
+				// then a follower has nothing to start over for.
+				foreach ($following as $follower) {
+					$follower->sync();
+				}
+			}
 			if ($step % 6 === 5) {
 				$following[(string)$pick(array_keys($following))]->sync();
 			}
