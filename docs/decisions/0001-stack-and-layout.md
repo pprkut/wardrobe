@@ -109,8 +109,8 @@ that would only produce exceptions.
 
 Three exceptions so far, all under the Blue Oak Model License 1.0.0
 (permissive) and all brought in by `@nextcloud/vue`: `sax`, `minimatch`
-and `@isaacs/nonrecursive-glob-match`. The maintainer may want to confirm
-them.
+and `@isaacs/nonrecursive-glob-match`. The maintainer confirmed them
+in the review of this milestone.
 
 `@nextcloud/files` is a peer dependency of `@nextcloud/vue` and is named
 in `package.json` so that npm resolves the version the library asks for;
