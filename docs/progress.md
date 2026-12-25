@@ -23,10 +23,6 @@ Next: milestone 8, `m08-web-outfits`.
 
 Things only the maintainer can do or give. Work goes on without them.
 
-- The tag `contract-1` on the last commit of `m06-sync-export`
-  (`2002873`): this session may push branches, but its push of a tag was
-  refused. On a checkout with the branch:
-  `git tag -a contract-1 20028738d161e4d3f272fca25fc696caf19eae77 -m "The contract after milestone 6" && git push origin contract-1`
 - A look at the web UI: `just serve` builds it, starts the installed
   server and prints an address and a user to log in as. To look for:
   whether the item grid, the item page, the item form and the lists
@@ -548,7 +544,7 @@ Left out, and why:
 
 Measured:
 
-- 25 tests of the views against the fake API, among them one per view
+- 38 tests of the views against the fake API, among them one per view
   that every control has a label, every button a name and every image
   an alternative.
 - `just web-smoke` in a headless Chromium against Nextcloud 35 on
@@ -557,6 +553,26 @@ Measured:
   API. I looked at its screenshots: the views are laid out and
   readable; whether they look right is the maintainer's to say.
 - The built app: 452 kB of JavaScript (148 kB gzipped), 43 kB of CSS.
+
+Fixed in the maintainer's review:
+
+- Another state in the item form or for several items kept the date and
+  the note of the last one, so the history was wrong. It begins today.
+- Today is the user's day, not that in UTC.
+- Of several photos uploaded to an item without one, only the first is
+  the main one; a file that is refused leaves no empty photo behind.
+- The page of an item says who wore it or cared for it, if it was
+  someone else.
+- A failed save keeps what was typed. In the categories, trying again
+  after a conflict no longer overwrites the other change.
+- Nothing was said when the server couldn't be reached.
+- New entries can be made on a server without HTTPS.
+- The filters are part of the address; deleting several items is asked
+  twice; an answer that comes late doesn't replace a newer one.
+- The form of a category opens beside the tree and takes the focus; long
+  labels on the page of an item no longer run over the values.
+- `web-smoke` keeps its sessions in a folder of its own, can use another
+  Chromium (`WARDROBE_SMOKE_BROWSER`), and its pictures show whole pages.
 
 Open:
 

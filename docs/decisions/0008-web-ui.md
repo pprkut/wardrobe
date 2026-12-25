@@ -22,7 +22,9 @@ Vite. Open was how the app is put together.
 `vue-router` with hash history: `…/apps/wardrobe/#/items/<wardrobe>/<id>`.
 The server keeps one page and one route, and a reload or a bookmark
 works without the server knowing the views. History in the path would
-need a catch-all route and nothing would be gained.
+need a catch-all route and nothing would be gained. The filters of the
+items are part of the address too, so going back from an item finds the
+list as it was.
 
 ### The API behind a transport, and a fake for the tests
 
@@ -39,7 +41,9 @@ against the real server.
 
 A view sends `If-Match` with the `etag` it read, or `If-None-Match: *`
 for something new. A conflict is told to the user; nothing is
-overwritten or merged silently.
+overwritten or merged silently. After a write that failed a view keeps
+both what was typed and the version it was typed for: reading the new
+version behind the user's back would let the second try overwrite it.
 
 ### One store for the lists, no state library
 
