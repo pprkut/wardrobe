@@ -77,6 +77,7 @@ final class AttributeTypesTest extends TestCase {
 		self::assertNull(AttributeTypes::checkOptions('choices', self::OPTIONS));
 		self::assertNotNull(AttributeTypes::checkOptions('choice', null));
 		self::assertNotNull(AttributeTypes::checkOptions('choice', []));
+		self::assertNotNull(AttributeTypes::checkOptions('choice', [['value' => "light\n", 'label' => 'Light']]));
 		self::assertNotNull(AttributeTypes::checkOptions('choice', ['light' => 'Light']));
 		self::assertNotNull(AttributeTypes::checkOptions('choice', [...self::OPTIONS, self::OPTIONS[0]]));
 		self::assertNotNull(AttributeTypes::checkOptions('choice', array_fill(0, 201, self::OPTIONS[0])));

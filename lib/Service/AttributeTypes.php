@@ -37,7 +37,7 @@ final class AttributeTypes {
 		foreach ($options as $option) {
 			$value = is_array($option) ? ($option['value'] ?? null) : null;
 			$label = is_array($option) ? ($option['label'] ?? null) : null;
-			if (!is_string($value) || preg_match('/^[a-z0-9][a-z0-9_-]{0,63}$/', $value) !== 1) {
+			if (!is_string($value) || preg_match('/^[a-z0-9][a-z0-9_-]{0,63}$/D', $value) !== 1) {
 				return 'The value of an option is lower-case letters, digits, hyphens and underscores.';
 			}
 			if (!is_string($label) || trim($label) === '' || mb_strlen($label) > 255) {
