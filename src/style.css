@@ -86,6 +86,7 @@ fieldset.wdr-row {
 
 /* As wide as it is easy to see and to hit. */
 .wdr-field input[type='color'] {
+	margin: 0;
 	width: 6em;
 }
 
