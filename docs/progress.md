@@ -626,7 +626,7 @@ Built:
   order.
 - "Wear this": every piece can be swapped for another of its category
   or left out, slots are filled, other items added; day, time, status,
-  occasion, rating and note.
+  occasion, rating and note. It is logged in the wardrobe of who wears it.
 - The mask editor: a brush that hides or brings back, in a size, with
   undo and redo, "hide everything" and "show everything"; saving sends
   the mask in the photo's size, and the mask can be removed. Reached

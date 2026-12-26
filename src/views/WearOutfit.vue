@@ -114,6 +114,7 @@ import { loadOutfit } from '../outfit/load.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { itemName, today } from '../text.ts'
+import { newId } from '../uuid.ts'
 
 interface Row {
 	key: string
@@ -140,10 +141,10 @@ const form = reactive({ date: today(), time: '', status: 'worn' as WearEvent['st
 
 const errors = computed(() => task.fields.value)
 /**
- * The wardrobe the event is written to: the outfit's, or the user's own
- * if they may only look at that.
+ * The wardrobe the event is written to: that of the user, who wears it,
+ * whoever the outfit belongs to.
  */
-const home = computed(() => (store.canEdit(props.wardrobe) ? props.wardrobe : store.own?.id ?? props.wardrobe))
+const home = computed(() => store.own?.id ?? props.wardrobe)
 
 /**
  * @param item an item
@@ -198,7 +199,7 @@ async function save(): Promise<void> {
 			return { item, item_wardrobe: wardrobe, layer: row.layer?.wardrobe === home.value ? row.layer.id : null }
 		})
 	const done = await task.run(async () => {
-		await store.api.put<WearEvent>(`/wear-events/${crypto.randomUUID()}`, {
+		await store.api.put<WearEvent>(`/wear-events/${newId()}`, {
 			wardrobe: home.value,
 			date: form.date,
 			time: form.time === '' ? null : form.time,

@@ -88,9 +88,11 @@ turned into that form once, when it is loaded.
 
 "Wear this" lists the pieces with a choice each: the piece, another of
 its category, or nothing; a slot offers the items of its category and
-those below. The event is written to the outfit's wardrobe, or to the
-user's own if they may only look at that one; a layer is sent only
-where it is one of the event's wardrobe (decision 0006).
+those below. The event is written to the wardrobe of the user, who is the
+one wearing it, also if they may edit the outfit's (decision 0006). At
+first it went to the outfit's then, so that the same outfit was logged in
+one place or another depending on a permission. A layer is sent only where
+it is one of the event's wardrobe.
 
 ### A new address is a new view
 
