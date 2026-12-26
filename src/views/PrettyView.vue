@@ -131,13 +131,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script setup lang="ts">
 import type { Photo, Prettifier, PrettyAttempt } from '../api/types.ts'
 
-import { n, t } from '@nextcloud/l10n'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import { n, t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day } from '../text.ts'
+import { newId } from '../uuid.ts'
 
 const props = defineProps<{ wardrobe: string, id: string }>()
 
@@ -238,7 +239,7 @@ function watch(): void {
  * Asks for an attempt.
  */
 async function ask(): Promise<void> {
-	const id = crypto.randomUUID()
+	const id = newId()
 	const done = await task.run(async () => {
 		await store.api.write(`/pretty-attempts/${id}`, { photo: props.id, wardrobe: props.wardrobe, hint: hint.value.trim() === '' ? null : hint.value.trim() })
 	})
