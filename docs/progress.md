@@ -587,6 +587,9 @@ Fixed in the maintainer's review:
   far out it goes.
 - Photos, remarks, categories, attributes, storage places and kinds of
   care are deleted only after a second yes, as items were.
+- Names with an apostrophe or an ampersand are shown as they were typed.
+  Nextcloud's `t()` escapes for HTML what it fills in, and Vue does so
+  again; `src/l10n.ts` leaves it to Vue, and eslint refuses the other one.
 - An item can say itself after how many wears it wants care; the number of
   its category is for those that don't (decision 0006). The Android app
   works out `care_due` by itself and has to follow.

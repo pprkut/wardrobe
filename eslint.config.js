@@ -8,4 +8,17 @@ export default [
 		ignores: ['js/**', 'css/**', 'vendor/**', 'build/**', 'l10n/**'],
 	},
 	...recommended,
+	{
+		files: ['src/**'],
+		ignores: ['src/l10n.ts'],
+		rules: {
+			'no-restricted-imports': ['error', {
+				paths: [{
+					name: '@nextcloud/l10n',
+					importNames: ['t', 'n', 'translate', 'translatePlural'],
+					message: 'Use src/l10n.ts: these escape names for HTML, and Vue does it again.',
+				}],
+			}],
+		},
+	},
 ]

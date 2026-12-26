@@ -100,11 +100,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script setup lang="ts">
 import type { Attribute } from '../api/types.ts'
 
-import { t } from '@nextcloud/l10n'
 import { computed, reactive, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import DeleteButton from './DeleteButton.vue'
 import { ATTRIBUTE_TYPES, UNITS } from '../api/types.ts'
+import { t } from '../l10n.ts'
 import { labels } from '../text.ts'
 
 const props = withDefaults(defineProps<{

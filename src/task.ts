@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { t } from '@nextcloud/l10n'
 import { ref } from 'vue'
 import { ApiError } from './api/api.ts'
+import { t } from './l10n.ts'
 
 /**
  * What a view shows of a request it made: that it runs, and how it

@@ -28,7 +28,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
 import { onMounted, ref } from 'vue'
 import { RouterView } from 'vue-router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
@@ -38,6 +37,7 @@ import NcContent from '@nextcloud/vue/components/NcContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { ApiError } from './api/api.ts'
+import { t } from './l10n.ts'
 import { useStore } from './store.ts'
 import { describe } from './task.ts'
 

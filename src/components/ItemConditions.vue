@@ -106,11 +106,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script setup lang="ts">
 import type { Condition, Item } from '../api/types.ts'
 
-import { t } from '@nextcloud/l10n'
 import { reactive, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import DeleteButton from './DeleteButton.vue'
 import { CONDITION_KINDS } from '../api/types.ts'
+import { t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day, labels, today } from '../text.ts'

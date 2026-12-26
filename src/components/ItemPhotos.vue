@@ -70,11 +70,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script setup lang="ts">
 import type { Condition, Item, Photo } from '../api/types.ts'
 
-import { t } from '@nextcloud/l10n'
 import { onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import DeleteButton from './DeleteButton.vue'
 import { PHOTO_ROLES } from '../api/types.ts'
+import { t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day, labels } from '../text.ts'

@@ -33,9 +33,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
 import { nextTick, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import { t } from '../l10n.ts'
 
 defineProps<{
 	/** What is deleted, for who doesn't see where the button is. */

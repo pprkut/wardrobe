@@ -66,7 +66,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script setup lang="ts">
 import type { Attribute, AttributeValue } from '../api/types.ts'
 
-import { t } from '@nextcloud/l10n'
+import { t } from '../l10n.ts'
 
 // The values by key; a value that is not said is left out.
 const values = defineModel<Record<string, AttributeValue>>({ required: true })

@@ -282,13 +282,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script setup lang="ts">
 import type { Item, ItemStateName, Suggestion } from '../api/types.ts'
 
-import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { ITEM_STATES } from '../api/types.ts'
+import { n, t } from '../l10n.ts'
 import { tree, useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day, itemName, labels, today } from '../text.ts'

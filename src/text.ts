@@ -3,7 +3,8 @@
 
 import type { Category, Item } from './api/types.ts'
 
-import { getCanonicalLocale, t } from '@nextcloud/l10n'
+import { getCanonicalLocale } from '@nextcloud/l10n'
+import { t } from './l10n.ts'
 
 /**
  * What an item is called: its name, or else its brand and category.
