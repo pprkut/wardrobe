@@ -21,11 +21,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						:key="entry.entity.id"
 						class="wdr-tree__entry"
 						:class="[
-							over?.id === entry.entity.id ? `wdr-tree__entry--${over.where}` : '',
+							over?.row === entry.entity.id ? `wdr-tree__entry--${over.side}` : '',
 							{ 'wdr-tree__entry--movable': editable, 'wdr-tree__entry--dragged': dragged === entry.entity.id },
 						]"
 						:data-category="entry.entity.id"
-						:style="{ paddingInlineStart: `${entry.depth * 24}px` }"
+						:style="{
+							paddingInlineStart: `${entry.depth * INDENT}px`,
+							'--wdr-line-start': over?.row === entry.entity.id ? `${over.depth * INDENT}px` : undefined,
+						}"
 						@pointerdown="take($event, entry.entity.id)">
 						<span v-if="editable" class="wdr-tree__handle" aria-hidden="true">⠿</span>
 						<NcButton
@@ -38,7 +41,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 					</li>
 				</ul>
 				<p v-if="editable" class="wdr-hint">
-					{{ t('wardrobe', 'Drag a category to put it elsewhere.') }}
+					{{ t('wardrobe', 'Drag a category to put it elsewhere. The line starts at the level it goes to: at the end of a branch, drag to the left to go further out.') }}
 				</p>
 				<NcButton v-if="editable" @click="open('')">
 					{{ t('wardrobe', 'New category') }}
@@ -170,7 +173,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 <script setup lang="ts">
 import type { Attribute, Category } from '../api/types.ts'
-import type { Where } from '../order.ts'
+import type { Landing, Where } from '../order.ts'
 
 import { t } from '@nextcloud/l10n'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
@@ -178,11 +181,14 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import AttributeForm from '../components/AttributeForm.vue'
 import DeleteButton from '../components/DeleteButton.vue'
 import { BODY_ZONES } from '../api/types.ts'
-import { arrange } from '../order.ts'
+import { arrange, landing } from '../order.ts'
 import { tree, useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { labels } from '../text.ts'
 import { newId } from '../uuid.ts'
+
+/** How much further in a category is than the one above it, in pixels. */
+const INDENT = 24
 
 const store = useStore()
 const task = useTask()
@@ -203,7 +209,7 @@ const form = reactive({
 const version = ref<string | null>(null)
 /** The category that is dragged, and where it would go. */
 const dragged = ref<string | null>(null)
-const over = ref<{ id: string, where: Where } | null>(null)
+const over = ref<Landing | null>(null)
 /** Where the pointer was put on a category, before it is a drag. */
 let taken: { id: string, x: number, y: number } | null = null
 /** Categories that were moved here and are not written yet. */
@@ -445,8 +451,7 @@ function take(event: PointerEvent, id: string): void {
 }
 
 /**
- * Over the upper part of a category it goes before it, over the lower
- * one after it, and in the middle into it.
+ * Marks where it goes: next to the category under the pointer, or into it.
  *
  * @param event where the pointer is
  */
@@ -463,9 +468,8 @@ function drag(event: PointerEvent): void {
 	}
 	const box = entry.getBoundingClientRect()
 	const part = (event.clientY - box.top) / box.height
-	const where: Where = part < 0.3 ? 'before' : (part > 0.7 ? 'after' : 'inside')
-	const own = store.categories.filter((category) => category.wardrobe === wardrobe.value)
-	over.value = arrange(own, taken.id, id, where) === null ? null : { id, where }
+	const side = getComputedStyle(entry).direction === 'rtl' ? box.right - event.clientX : event.clientX - box.left
+	over.value = landing(entries.value, taken.id, id, part, Math.floor(side / INDENT))
 	// The tree may be longer than the window.
 	entry.previousElementSibling?.scrollIntoView({ block: 'nearest' })
 	entry.nextElementSibling?.scrollIntoView({ block: 'nearest' })

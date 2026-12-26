@@ -579,6 +579,9 @@ Fixed in the maintainer's review:
 - Categories are ordered by dragging them, next to another one or into
   it, or with buttons for one place up or down. Their position is no
   longer typed.
+- The line of such a drag starts at the level the category lands at, and
+  is where it lands; at the end of a branch, dragging to the side says how
+  far out it goes.
 - Photos, remarks, categories, attributes, storage places and kinds of
   care are deleted only after a second yes, as items were.
 - An item can say itself after how many wears it wants care; the number of

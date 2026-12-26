@@ -189,12 +189,14 @@ test('a category is dragged next to another one or into it', async () => {
 	const { wrapper } = await show(CategoriesView, w.server)
 	const names = () => wrapper.findAll('.wdr-tree__entry').map((entry) => `${entry.attributes('style')!.replace(/\D/g, '')} ${entry.find('button').text()}`)
 	const entry = (name: string) => wrapper.findAll('.wdr-tree__entry').find((candidate) => candidate.find('button').text() === name)!
-	const drag = async (what: string, onto: string, part: number, wait = true) => {
+	let line = ''
+	const drag = async (what: string, onto: string, part: number, x = 50, wait = true) => {
 		const target = entry(onto)
-		target.element.getBoundingClientRect = () => ({ top: 100, height: 40 }) as DOMRect
+		target.element.getBoundingClientRect = () => ({ top: 100, left: 0, height: 40 }) as DOMRect
 		document.elementFromPoint = () => target.find('button').element
 		await entry(what).find('button').trigger('pointerdown', { clientX: 50, clientY: 0, button: 0 })
-		await target.trigger('pointermove', { clientX: 50, clientY: 100 + 40 * part })
+		await target.trigger('pointermove', { clientX: x, clientY: 100 + 40 * part })
+		line = (target.element as HTMLElement).style.getPropertyValue('--wdr-line-start')
 		const mark = target.classes().find((name) => /--(before|inside|after)$/.test(name))
 		await target.trigger('pointerup')
 		if (wait) {
@@ -208,14 +210,16 @@ test('a category is dragged next to another one or into it', async () => {
 	expect(names()).toEqual(['0 Shoes', '0 Clothing', '24 Tops'])
 	expect(wrapper.find('[role="status"]').text()).toBe('Moved.')
 	expect(await drag('Shoes', 'Tops', 0.9)).toBe('wdr-tree__entry--after')
+	expect(line).toBe('24px')
 	expect(names()).toEqual(['0 Clothing', '24 Tops', '24 Shoes'])
 	expect(await drag('Shoes', 'Tops', 0.5)).toBe('wdr-tree__entry--inside')
 	expect(names()).toEqual(['0 Clothing', '24 Tops', '48 Shoes'])
 
 	// It is shown at once, and a second move doesn't wait for the first.
-	await drag('Shoes', 'Clothing', 0.9, false)
+	await drag('Shoes', 'Shoes', 0.9, 10, false)
+	expect(line).toBe('0px')
 	expect(names()).toEqual(['0 Clothing', '24 Tops', '0 Shoes'])
-	await drag('Tops', 'Shoes', 0.9, false)
+	await drag('Tops', 'Shoes', 0.9, 50, false)
 	expect(names()).toEqual(['0 Clothing', '0 Shoes', '0 Tops'])
 	await flushPromises()
 	expect(names()).toEqual(['0 Clothing', '0 Shoes', '0 Tops'])

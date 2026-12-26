@@ -366,6 +366,7 @@ fieldset.wdr-row {
 	cursor: grab;
 	user-select: none;
 	border-block: 2px solid transparent;
+	position: relative;
 }
 
 .wdr-tree__entry--dragged {
@@ -378,12 +379,46 @@ fieldset.wdr-row {
 	touch-action: none;
 }
 
-.wdr-tree__entry--before {
-	border-block-start-color: var(--color-primary-element) !important;
+/* The line starts, with a dot, at the level that is dropped at. */
+.wdr-tree__entry--before::before,
+.wdr-tree__entry--after::before {
+	content: '';
+	position: absolute;
+	z-index: 1;
+	inset-inline: var(--wdr-line-start, 0) 0;
+	height: 3px;
+	border-radius: 2px;
+	background: var(--color-primary-element);
+	pointer-events: none;
 }
 
-.wdr-tree__entry--after {
-	border-block-end-color: var(--color-primary-element) !important;
+.wdr-tree__entry--before::after,
+.wdr-tree__entry--after::after {
+	content: '';
+	position: absolute;
+	z-index: 1;
+	inset-inline-start: var(--wdr-line-start, 0);
+	width: 11px;
+	height: 11px;
+	border-radius: 50%;
+	background: var(--color-primary-element);
+	pointer-events: none;
+}
+
+.wdr-tree__entry--before::before {
+	inset-block-start: -3px;
+}
+
+.wdr-tree__entry--before::after {
+	inset-block-start: -7px;
+}
+
+.wdr-tree__entry--after::before {
+	inset-block-end: -3px;
+}
+
+.wdr-tree__entry--after::after {
+	inset-block-end: -7px;
 }
 
 .wdr-tree__entry--inside {

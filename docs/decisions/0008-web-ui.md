@@ -53,6 +53,12 @@ Firefox doesn't start it on a button, which is what a category's name is.
 A keyboard can't drag, so the form of a category has buttons that move it
 by one, and "Below" puts it elsewhere in the tree.
 
+The line starts at the level the category lands at. Lines of one length
+left that open, and "after" a category with others below it was marked
+above those, though it landed behind them. The end of a branch is the end
+of the ones around it too: there, how far to the side the pointer is
+chooses the level.
+
 `src/order.ts` says which entries change. Moving renumbers the siblings,
 so one move can write several categories. The tree shows the move at once
 and the writes follow one after the other; waiting for them took seconds
