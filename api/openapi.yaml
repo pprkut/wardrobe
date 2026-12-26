@@ -1541,9 +1541,11 @@ paths:
       operationId: listWearEvents
       summary: The wear events this user may see
       description: >
-        The events of the wardrobes the user may see, and those of other
-        wardrobes in which an item was worn that they may see (`partial`).
-        The newest first.
+        What the user logged, the events of the wardrobes they may edit,
+        and those of other wardrobes in which an item of a wardrobe they
+        may edit was worn (`partial`). Who may only look at a wardrobe
+        doesn't see what others logged: `wear_count` and `last_worn` of
+        the item have it. The newest first.
       parameters:
         - $ref: "#/components/parameters/WardrobeFilter"
         - name: status
@@ -1709,7 +1711,9 @@ paths:
       operationId: listCareEvents
       summary: The care events this user may see
       description: >
-        The newest first.
+        What the user logged, and the events of the wardrobes they may
+        edit. Who may only look at a wardrobe doesn't see what others
+        logged: `care_due` of the item has it. The newest first.
       parameters:
         - $ref: "#/components/parameters/WardrobeFilter"
         - name: from
@@ -4200,11 +4204,12 @@ components:
       type: object
       description: >
         That items were worn, or are planned to be, on a day. The list of
-        `items` is what wear counts come from. A user who may see the
-        event's wardrobe sees the event with those of its items they may
-        see. A user who may see only an item of it gets it with `partial`
-        set: the items they may see, the day, the time, the status and
-        who logged it, and everything else null. An event that is planned
+        `items` is what wear counts come from. A user who may edit the
+        event's wardrobe, or logged the event, sees it with those of its
+        items they may see. A user who may edit only the wardrobe of an
+        item in it gets it with `partial` set: the items of wardrobes they
+        may edit, the day, the time, the status and who logged it, and
+        everything else null. For anyone else there is no such event. An event that is planned
         is there for them only if the item is their own.
       required: [id, wardrobe, date, time, status, outfit, outfit_wardrobe, note, rating, occasion, logged_by, items, partial, created_at, updated_at, etag]
       properties:

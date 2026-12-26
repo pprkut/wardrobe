@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Wardrobe\Service;
 
 use OCA\Wardrobe\Access\AccessService;
+use OCA\Wardrobe\Access\Permission;
 use OCA\Wardrobe\Access\Viewer;
 use OCA\Wardrobe\Access\WardrobeAccess;
 use OCA\Wardrobe\Db\Db;
@@ -25,11 +26,12 @@ use OCA\Wardrobe\Util\Time;
  * each with its layer. That list is what wear counts come from.
  *
  * An event belongs to the wardrobe it was logged in and may hold items
- * of other wardrobes. It is shown per item (§9): who may see its
- * wardrobe sees the event with those of its items they may see; who may
- * see only an item of it sees that the item was worn, when and by whom,
- * and nothing else of the event. Both are decided in show(), and every
- * path here goes through it.
+ * of other wardrobes. It is shown per item (§9): who may edit its
+ * wardrobe, or logged it, sees the event with those of its items they
+ * may see; who may edit only the wardrobe of an item in it sees that the
+ * item was worn, when and by whom, and nothing else of the event. Who may
+ * only look sees neither (Viewer::history()). What is shown is decided
+ * in show(), and every path here goes through it.
  */
 class WearService extends EntityService {
 	public const STATUSES = ['planned', 'worn'];
@@ -63,6 +65,15 @@ class WearService extends EntityService {
 	#[\Override]
 	protected function table(): string {
 		return Tables::WEARS;
+	}
+
+	/**
+	 * The whole event. Who doesn't see it may still see it through an
+	 * item, see throughItems().
+	 */
+	#[\Override]
+	protected function sees(Viewer $viewer, array $row, WardrobeAccess $wardrobe): bool {
+		return $viewer->history($wardrobe, (string)$row['logged_by']);
 	}
 
 	#[\Override]
@@ -250,12 +261,12 @@ class WearService extends EntityService {
 
 	/**
 	 * What a viewer sees of an event: all of it but the items and the
-	 * outfit they may not see if they see its wardrobe, and otherwise
+	 * outfit they may not see if they see it as a whole, and otherwise
 	 * only that the items they may see were worn, when and by whom.
 	 * That they are planned to be worn is told only of the viewer's own.
 	 *
 	 * @param array<string, mixed> $row
-	 * @param ?WardrobeAccess $wardrobe the event's wardrobe, if the viewer may see it
+	 * @param ?WardrobeAccess $wardrobe the event's wardrobe, if the viewer sees the whole event
 	 * @return array<string, mixed>
 	 */
 	private function show(array $row, Viewer $viewer, ?WardrobeAccess $wardrobe): array {
@@ -263,7 +274,7 @@ class WearService extends EntityService {
 		foreach ($this->itemsOf((int)$row['id']) as $entry) {
 			$item = $this->itemRow((int)$entry['item_id']);
 			$access = $item === null ? null : $viewer->item($item);
-			if ($item === null || $access === null || ($wardrobe === null && !self::showsThrough($entry, $access))) {
+			if ($item === null || $access === null || ($wardrobe === null && !self::showsThrough($viewer, $entry, $access))) {
 				continue;
 			}
 			$items[] = [
@@ -290,13 +301,13 @@ class WearService extends EntityService {
 
 	/**
 	 * Whether an item shows an event to someone who may see the item but
-	 * not the event's wardrobe: that it was worn to everyone, a plan only
-	 * to the item's owner.
+	 * not the event as a whole: that it was worn to who may edit the
+	 * item's wardrobe, a plan only to the item's owner.
 	 *
 	 * @param array<string, mixed> $entry the item in the event
 	 */
-	private static function showsThrough(array $entry, WardrobeAccess $access): bool {
-		return (bool)$entry['worn'] || $access->isOwn();
+	private static function showsThrough(Viewer $viewer, array $entry, WardrobeAccess $access): bool {
+		return $access->isOwn() || ((bool)$entry['worn'] && $viewer->history($access));
 	}
 
 	/**
@@ -335,29 +346,33 @@ class WearService extends EntityService {
 	}
 
 	/**
-	 * The events of other wardrobes than those the viewer sees as a
-	 * whole, in which an item was worn that they may see: the rows, and
-	 * the ids of their wardrobes.
+	 * The events the viewer doesn't see as a whole, but through an item
+	 * that was worn in them: the rows, and the ids of their wardrobes.
 	 *
 	 * @param array<string, scalar|null|list<int>|list<string>> $where narrows the events
 	 * @return array{0: list<array<string, mixed>>, 1: array<int, string>} rows, and wardrobe id => uuid
 	 */
 	private function throughItems(Viewer $viewer, array $where = []): array {
-		$seen = $viewer->wardrobeIds();
+		$whole = $viewer->wardrobeIds(Permission::Edit);
 		$wearIds = [];
-		foreach ($this->db->select(Tables::WEAR_ITEMS, ['item_wardrobe_id' => $seen]) as $entry) {
-			if (in_array((int)$entry['wardrobe_id'], $seen, true)) {
+		foreach ($this->db->select(Tables::WEAR_ITEMS, ['item_wardrobe_id' => $whole]) as $entry) {
+			if (in_array((int)$entry['wardrobe_id'], $whole, true)) {
 				continue;
 			}
 			$item = $this->itemRow((int)$entry['item_id']);
 			$access = $item === null ? null : $viewer->item($item);
-			if ($access !== null && self::showsThrough($entry, $access)) {
+			if ($access !== null && self::showsThrough($viewer, $entry, $access)) {
 				$wearIds[(int)$entry['wear_id']] = true;
 			}
 		}
 		$rows = [];
 		foreach (array_chunk(array_keys($wearIds), 500) as $chunk) {
-			array_push($rows, ...$this->db->select(Tables::WEARS, ['id' => $chunk] + $where));
+			foreach ($this->db->select(Tables::WEARS, ['id' => $chunk] + $where) as $row) {
+				$wardrobe = $viewer->wardrobe((int)$row['wardrobe_id']);
+				if ($wardrobe === null || !$this->sees($viewer, $row, $wardrobe)) {
+					$rows[] = $row;
+				}
+			}
 		}
 		$uuids = [];
 		$wardrobeIds = array_values(array_unique(array_map(static fn (array $row): int => (int)$row['wardrobe_id'], $rows)));
@@ -401,7 +416,10 @@ class WearService extends EntityService {
 		/** @var list<array{0: array<string, mixed>, 1: WardrobeAccess|string}> $found */
 		$found = [];
 		foreach ($this->db->select(Tables::WEARS, ['wardrobe_id' => array_keys($wardrobes)]) as $row) {
-			$found[] = [$row, $wardrobes[(int)$row['wardrobe_id']]];
+			$wardrobe = $wardrobes[(int)$row['wardrobe_id']];
+			if ($this->sees($viewer, $row, $wardrobe)) {
+				$found[] = [$row, $wardrobe];
+			}
 		}
 		if (!$mine) {
 			[$rows, $uuids] = $this->throughItems($viewer);
@@ -436,7 +454,7 @@ class WearService extends EntityService {
 			if ($item !== null && array_filter(
 				$this->itemsOf((int)$row['id']),
 				static fn (array $entry): bool => (int)$entry['item_id'] === (int)$item[0]['id']
-					&& ($wardrobe instanceof WardrobeAccess || self::showsThrough($entry, $item[1])),
+					&& ($wardrobe instanceof WardrobeAccess || self::showsThrough($viewer, $entry, $item[1])),
 			) === []) {
 				continue;
 			}
@@ -478,8 +496,8 @@ class WearService extends EntityService {
 	}
 
 	/**
-	 * Earlier occasions, the most used first, from the events of the
-	 * wardrobes the viewer may see.
+	 * Earlier occasions, the most used first, from the events the viewer
+	 * sees as a whole.
 	 *
 	 * @param array<string, mixed> $query
 	 * @return array{items: list<array<string, mixed>>, next_cursor: null}
@@ -487,13 +505,14 @@ class WearService extends EntityService {
 	public function occasions(Viewer $viewer, array $query): array {
 		$prefix = is_string($query['q'] ?? null) && trim($query['q']) !== '' ? mb_strtolower(trim($query['q'])) : null;
 		$counts = [];
-		$ids = array_map(
-			static fn (WardrobeAccess $wardrobe): int => $wardrobe->id,
-			$this->wardrobesOf($viewer, $query['wardrobe'] ?? null),
-		);
-		foreach ($this->db->select(Tables::WEARS, ['wardrobe_id' => $ids]) as $row) {
+		$wardrobes = [];
+		foreach ($this->wardrobesOf($viewer, $query['wardrobe'] ?? null) as $wardrobe) {
+			$wardrobes[$wardrobe->id] = $wardrobe;
+		}
+		foreach ($this->db->select(Tables::WEARS, ['wardrobe_id' => array_keys($wardrobes)]) as $row) {
 			$value = $row['occasion'];
-			if (!is_string($value) || $value === '' || ($prefix !== null && !str_starts_with(mb_strtolower($value), $prefix))) {
+			if (!$this->sees($viewer, $row, $wardrobes[(int)$row['wardrobe_id']])
+				|| !is_string($value) || $value === '' || ($prefix !== null && !str_starts_with(mb_strtolower($value), $prefix))) {
 				continue;
 			}
 			$counts[$value] = ($counts[$value] ?? 0) + 1;

@@ -179,6 +179,10 @@ class ChangeFeed {
 	 * @param array<string, mixed> $row
 	 */
 	private function mayHaveSeen(Viewer $viewer, array $row): bool {
+		$wardrobe = $viewer->wardrobe((int)$row['wardrobe_id']);
+		if ($wardrobe !== null && $row['home'] === null && in_array($row['kind'], ['wear_event', 'care_event'], true)) {
+			return $viewer->history($wardrobe, ChangeLog::loggedBy($row));
+		}
 		foreach (ChangeLog::sets($row) as $set) {
 			$all = true;
 			foreach ($set as $wardrobeId) {
@@ -235,6 +239,10 @@ class ChangeFeed {
 			if (!(bool)$row['deleted']) {
 				$found = $service->find($viewer, $uuid, $wardrobe->uuid);
 				$entity = $found === null ? null : $service->present($found[0], $found[1]);
+				if ($found === null && $kind === 'wear_event') {
+					// Not as a whole, but perhaps through an item in it.
+					$entity = $this->elsewhere($viewer, ['home' => $home] + $row);
+				}
 			}
 			if ($entity === null && !$wardrobe->isOwn() && !$this->mayHaveSeen($viewer, $row)) {
 				return null;
@@ -275,8 +283,9 @@ class ChangeFeed {
 
 	/**
 	 * Whether a viewer is told that what is in another wardrobe is gone
-	 * for them. Who sees that wardrobe is told by its own row, but for a
-	 * combo, which may be hidden from them by what changed here.
+	 * for them. Who sees all that is logged in that wardrobe is told by
+	 * its own row, but for a combo, which may be hidden from them by what
+	 * changed here.
 	 *
 	 * @param array<string, mixed> $row
 	 * @param WardrobeAccess $wardrobe the row's wardrobe
@@ -286,8 +295,8 @@ class ChangeFeed {
 		if ($row['kind'] === 'combo') {
 			return $home !== null && ($home->isOwn() || $this->mayHaveSeen($viewer, $row));
 		}
-		return $home === null && match (ChangeLog::gone($row)) {
-			ChangeLog::GONE_ALL => true,
+		return ($home === null || !$viewer->history($home)) && match (ChangeLog::gone($row)) {
+			ChangeLog::GONE_ALL => $viewer->history($wardrobe),
 			ChangeLog::GONE_OWNER => $wardrobe->isOwn(),
 			default => false,
 		};
@@ -298,7 +307,8 @@ class ChangeFeed {
 	 * changes with every grant that is made, removed or changed for them.
 	 */
 	private static function fingerprint(Viewer $viewer): string {
-		$parts = [];
+		// The number changes when the rules do: every client starts over.
+		$parts = ['rules:2'];
 		foreach ($viewer->wardrobes() as $wardrobe) {
 			$parts[] = $wardrobe->uuid . ':' . $wardrobe->permission->value . ':' . ($wardrobe->merged ? '1' : '0');
 		}

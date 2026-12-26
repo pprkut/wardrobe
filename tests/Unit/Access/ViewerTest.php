@@ -67,6 +67,21 @@ final class ViewerTest extends TestCase {
 		self::assertSame([1], $viewer->wardrobeIds(Permission::Owner));
 	}
 
+	public function testWhoMayOnlyLookSeesOfWhatWasLoggedOnlyTheirOwn(): void {
+		$viewer = new Viewer(
+			'alice',
+			self::row(1, 'alice'),
+			[self::grant(10, 2, Permission::View), self::grant(11, 3, Permission::Edit)],
+			[2 => self::row(2, 'bob'), 3 => self::row(3, 'carol')],
+		);
+
+		foreach ([1 => true, 2 => false, 3 => true] as $id => $sees) {
+			$access = $viewer->wardrobe($id);
+			self::assertNotNull($access);
+			self::assertSame([$sees, $sees, true], [$viewer->history($access), $viewer->history($access, 'dave'), $viewer->history($access, 'alice')], "wardrobe $id");
+		}
+	}
+
 	public function testAGrantOnTheOwnWardrobeChangesNothing(): void {
 		$viewer = new Viewer('alice', self::row(1, 'alice'), [self::grant(10, 1, Permission::View, true)], [1 => self::row(1, 'alice')]);
 

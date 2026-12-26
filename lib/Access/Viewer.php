@@ -116,6 +116,19 @@ final class Viewer {
 	}
 
 	/**
+	 * Whether the viewer may see what was logged in a wardrobe, or about
+	 * an item of it: that something was worn or cared for, when and by
+	 * whom. Who may edit is a co-owner and sees all of it. Who may only
+	 * look borrows: they see what they logged themselves, and of the rest
+	 * what the item says (docs/decisions/0014).
+	 *
+	 * @param ?string $loggedBy who logged it, or null for what others did
+	 */
+	public function history(WardrobeAccess $access, ?string $loggedBy = null): bool {
+		return $access->permission->allows(Permission::Edit) || $loggedBy === $this->userId;
+	}
+
+	/**
 	 * @return list<AppliedGrant>
 	 */
 	public function grants(): array {

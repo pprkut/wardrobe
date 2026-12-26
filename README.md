@@ -48,6 +48,9 @@ yours to rename, extend or delete.
   "Only my own" in the navigation leaves it out. If you would rather see
   someone's things among your own, tick "Among my own" for their
   wardrobe: only you see that choice.
+  Whom you let look can borrow: they see your things and whether they need
+  care, and can log that they wore or washed something. Whom you let
+  change things owns them with you: they also see who wore what, and when.
 - **Your data.** Photos are ordinary files in your Nextcloud, in the
   folder named under "Settings" (`Wardrobe` unless you change it), one
   folder per item. "Export my wardrobe" gives you one ZIP archive with

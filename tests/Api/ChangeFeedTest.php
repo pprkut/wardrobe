@@ -339,6 +339,65 @@ final class ChangeFeedTest extends ApiTestCase {
 		}
 	}
 
+	/**
+	 * One person with two accounts, alice and bob, who own things together,
+	 * and carol, who may borrow: she must not learn of bob
+	 * (docs/decisions/0014).
+	 */
+	public function testWhoMayOnlyLookNeverLearnsWhoElseUsesAWardrobe(): void {
+		$bob = self::as('bob');
+		$carol = self::as('carol');
+		$alices = self::wardrobeId('alice');
+		$category = self::make('/categories', ['name' => 'Coats', 'wears_before_care' => 1]);
+		$coat = self::item(['name' => 'A coat', 'category' => $category]);
+		$scarf = self::item(['name' => 'A scarf'], 'bob');
+		$kind = self::make('/care-kinds', ['name' => 'Aired', 'resets_wear_counter' => true]);
+		self::grant('alice', 'user', 'bob', 'edit');
+		self::grant('bob', 'user', 'alice', 'edit');
+		self::grant('alice', 'user', 'carol', 'view');
+		$follower = new SyncClient($carol, 500);
+		$follower->sync();
+
+		// In his own wardrobe, in alice's, a plan, and care.
+		$worn = [['item' => $coat, 'item_wardrobe' => $alices], ['item' => $scarf, 'item_wardrobe' => self::wardrobeId('bob')]];
+		$events = [
+			['wear-events', self::make('/wear-events', ['date' => '2026-03-01', 'items' => $worn], 'bob')],
+			['wear-events', self::make('/wear-events', ['wardrobe' => $alices, 'date' => '2026-03-02', 'items' => $worn, 'occasion' => 'Opera'], 'bob')],
+			['wear-events', self::make('/wear-events', ['wardrobe' => $alices, 'date' => '2026-03-09', 'status' => 'planned', 'items' => $worn], 'bob')],
+			['care-events', self::make('/care-events', ['items' => [$coat], 'kind' => $kind, 'date' => '2026-03-03'], 'bob')],
+		];
+		$nothing = function (string $when) use ($carol, $follower, $events, $scarf): void {
+			foreach (Wall::survey($carol) as $path => $answer) {
+				foreach (['bob', self::wardrobeId('bob'), $scarf, 'Opera', ...array_column($events, 1)] as $hidden) {
+					self::assertStringNotContainsString($hidden, $answer, "$path tells carol $when.");
+				}
+			}
+			$follower->sync();
+			self::assertSameState(SyncClient::fetchAll($carol), $follower->state, $when);
+			self::assertSame(0, $follower->resets, $when);
+		};
+		$nothing('after bob used the coat');
+		// What she needs to know: how often it was worn, and whether it is ready.
+		$seen = $follower->state["item $alices $coat"];
+		self::assertSame([2, '2026-03-02', false], [$seen['wear_count'], $seen['last_worn'], $seen['care_due']]);
+		// alice sees all of it, and who it was.
+		self::assertCount(3, self::all(self::as('alice'), '/wear-events'));
+		self::assertSame(['bob'], array_column(self::all(self::as('alice'), '/care-events'), 'logged_by'));
+
+		// carol sees what she logs herself, and learns when alice takes it away.
+		$hers = self::make('/care-events', ['items' => [$coat], 'kind' => $kind, 'date' => '2026-03-05'], 'carol');
+		$nothing('with an event of her own');
+		self::assertSame([$hers], self::ids(self::all($carol, '/care-events')));
+		self::assertSame(204, self::as('alice')->delete("/care-events/$hers")->status);
+		$nothing('after her own is gone');
+		self::assertArrayNotHasKey("care_event $alices $hers", $follower->state);
+
+		foreach ($events as [$path, $id]) {
+			self::assertSame(204, $bob->delete("/$path/$id")->status);
+		}
+		$nothing('after bob deleted what he logged');
+	}
+
 	public function testAGrantMadeChangedOrRemovedGivesResetAndNeverLeaks(): void {
 		$alice = self::as('alice');
 		$bob = self::as('bob');

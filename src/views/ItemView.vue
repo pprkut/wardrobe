@@ -91,7 +91,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<div>
 					<h3>{{ t('wardrobe', 'Worn') }}</h3>
 					<p v-if="wears.length === 0" class="wdr-hint">
-						{{ t('wardrobe', 'Not worn yet.') }}
+						{{ store.canEdit(item.wardrobe) ? t('wardrobe', 'Not worn yet.') : t('wardrobe', 'Nothing logged by you.') }}
 					</p>
 					<ul class="wdr-list">
 						<li v-for="wear in wears" :key="wear.wardrobe + wear.id">
@@ -110,7 +110,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<div>
 					<h3>{{ t('wardrobe', 'Care') }}</h3>
 					<p v-if="cares.length === 0" class="wdr-hint">
-						{{ t('wardrobe', 'No care recorded.') }}
+						{{ store.canEdit(item.wardrobe) ? t('wardrobe', 'No care recorded.') : t('wardrobe', 'Nothing logged by you.') }}
 					</p>
 					<ul class="wdr-list">
 						<li v-for="care in cares" :key="care.id">

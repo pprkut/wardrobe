@@ -385,8 +385,13 @@ grantee's choice alone, is off by default, and the owner can't see it.
   sees the item, so that they know whether they can wear it themselves.
   They may log care for it too, and change or delete the care they
   logged, but not what others did.
-- **A wear event is shown per item.** Someone who may see an item, but not
-  the wardrobe the event is in, sees that it was worn, when, and by whom.
+- **Who may only look borrows, who may edit co-owns.** Of wearing and care,
+  who may only look sees what they logged themselves; what others did
+  shows only in the numbers of the item. Who may edit sees all of it, and
+  who it was (decision 0014).
+- **A wear event is shown per item.** Someone who may edit the wardrobe of
+  an item, but not see the event as a whole, sees that the item was worn,
+  when, and by whom.
   They see the outfit only if that outfit is visible to them, and the
   other items of the event only as far as each is visible to them. That an
   item is planned to be worn is shown in the same way, but only to the

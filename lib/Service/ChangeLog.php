@@ -26,8 +26,11 @@ class ChangeLog {
 	public const GONE_NOBODY = 0;
 	/** the owner of the wardrobe the row is for, */
 	public const GONE_OWNER = 1;
-	/** or everyone who sees that wardrobe. */
+	/** or everyone who may edit that wardrobe. */
 	public const GONE_ALL = 2;
+
+	/** The kinds of entities that someone logged, and that not everyone who sees the wardrobe sees. */
+	private const LOGGED = ['wear_event' => Tables::WEARS, 'care_event' => Tables::CARES];
 
 	public function __construct(
 		private readonly Db $db,
@@ -72,7 +75,12 @@ class ChangeLog {
 			$where = ['wardrobe_id' => $wardrobeId, 'kind' => $kind, 'uuid' => $uuid, 'home' => $home];
 			$before = $this->db->selectOne(Tables::CHANGES, $where);
 			$needs = null;
-			if ($kind === 'combo') {
+			if ($home === null && isset(self::LOGGED[$kind])) {
+				// Who logged it may have seen it, and so is told when it is
+				// gone. A row that is deleted already is known from before.
+				$event = $this->db->selectOne(self::LOGGED[$kind], ['wardrobe_id' => $wardrobeId, 'uuid' => $uuid]);
+				$needs = $event === null ? ($before['needs'] ?? null) : (string)$event['logged_by'];
+			} elseif ($kind === 'combo') {
 				$needs = $this->needs($before, $wardrobeId, $uuid, $deleted, $home);
 			} elseif ($home !== null) {
 				// Who may have seen it once may have it still.
@@ -100,6 +108,16 @@ class ChangeLog {
 	 */
 	public static function gone(array $row): int {
 		return $row['needs'] === null ? self::GONE_ALL : (int)$row['needs'];
+	}
+
+	/**
+	 * Who logged the wear or care event that a row of its own wardrobe is
+	 * about, or null if that isn't known.
+	 *
+	 * @param array<string, mixed> $row
+	 */
+	public static function loggedBy(array $row): ?string {
+		return $row['needs'] === null ? null : (string)$row['needs'];
 	}
 
 	/**
