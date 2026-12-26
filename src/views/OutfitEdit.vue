@@ -146,10 +146,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script setup lang="ts">
 import type { Combo, ComboMember, Item } from '../api/types.ts'
 
-import { t } from '@nextcloud/l10n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import { t } from '../l10n.ts'
 import { tree, useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { itemName } from '../text.ts'

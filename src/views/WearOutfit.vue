@@ -106,10 +106,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Item, WearEvent } from '../api/types.ts'
 import type { Outfit } from '../outfit/load.ts'
 
-import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import { n, t } from '../l10n.ts'
 import { loadOutfit } from '../outfit/load.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'

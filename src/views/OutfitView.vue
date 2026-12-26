@@ -105,12 +105,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Combo, Placement } from '../api/types.ts'
 import type { Outfit } from '../outfit/load.ts'
 
-import { t } from '@nextcloud/l10n'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import OutfitPicture from '../components/OutfitPicture.vue'
+import { t } from '../l10n.ts'
 import { buildOutfit, loadOutfit } from '../outfit/load.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'

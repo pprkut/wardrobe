@@ -90,10 +90,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Photo } from '../api/types.ts'
 import type { Stroke } from '../outfit/mask.ts'
 
-import { t } from '@nextcloud/l10n'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import { t } from '../l10n.ts'
 import { Drawing, maskToKept, paintKept, renderMask } from '../outfit/mask.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
