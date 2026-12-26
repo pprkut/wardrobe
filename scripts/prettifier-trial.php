@@ -31,7 +31,7 @@ use OCP\Server;
 if (PHP_SAPI !== 'cli') {
 	exit(1);
 }
-[, $picture, $result, $hint] = $argv + [null, null, null, null];
+[, $picture, $result, $hint] = ($_SERVER['argv'] ?? []) + [null, null, null, null];
 if (!is_string($picture) || !is_string($result)) {
 	fwrite(STDERR, "usage: prettifier-trial.php <picture> <result.png> [hint]\n");
 	exit(2);
