@@ -334,7 +334,8 @@ class PhotoService extends EntityService {
 	}
 
 	/**
-	 * Makes an image the pretty image of a photo (docs/spec.md §7).
+	 * Makes an image the pretty image of a photo (docs/spec.md §7). For
+	 * the owner only, as everything about pretty images.
 	 *
 	 * @param string $image a PNG without metadata
 	 * @param ?string $attempt the id of the attempt it came from
@@ -342,7 +343,7 @@ class PhotoService extends EntityService {
 	 * @return array<string, mixed> the photo
 	 */
 	public function setPretty(Viewer $viewer, string $uuid, mixed $wardrobeUuid, string $image, ?string $attempt, bool $stale): array {
-		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid);
+		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid, Permission::Owner);
 		if ($row['original_file'] === null) {
 			throw new ApiException(Http::STATUS_CONFLICT, 'no_original', 'The photo has no original.');
 		}
@@ -362,7 +363,7 @@ class PhotoService extends EntityService {
 	 * @return array<string, mixed> the photo
 	 */
 	public function removePretty(Viewer $viewer, string $uuid, mixed $wardrobeUuid): array {
-		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid);
+		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid, Permission::Owner);
 		if ($row['pretty_file'] !== null) {
 			$this->files->delete($wardrobe->owner, [$row['pretty_file']]);
 			$row = $this->change($row, ['pretty_file' => null, 'pretty_attempt' => null, 'pretty_stale' => false]);
@@ -376,7 +377,7 @@ class PhotoService extends EntityService {
 	 * @return array<string, mixed> the photo
 	 */
 	public function keepPretty(Viewer $viewer, string $uuid, mixed $wardrobeUuid): array {
-		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid);
+		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid, Permission::Owner);
 		if ($row['pretty_file'] !== null && (bool)$row['pretty_stale']) {
 			$row = $this->change($row, ['pretty_stale' => false]);
 		}
@@ -452,13 +453,13 @@ class PhotoService extends EntityService {
 
 	/**
 	 * A photo for someone who wants to change it: found through the
-	 * access check, and refused to who may only look.
+	 * access check, and refused to whoever has not the permission needed.
 	 *
 	 * @return array{0: array<string, mixed>, 1: WardrobeAccess}
 	 */
-	public function forWriting(Viewer $viewer, string $uuid, mixed $wardrobeUuid): array {
+	public function forWriting(Viewer $viewer, string $uuid, mixed $wardrobeUuid, Permission $needed = Permission::Edit): array {
 		[$row, $wardrobe] = $this->find($viewer, $uuid, $wardrobeUuid) ?? throw ApiException::notFound();
-		AccessService::need($wardrobe, Permission::Edit);
+		AccessService::need($wardrobe, $needed);
 		return [$row, $wardrobe];
 	}
 }

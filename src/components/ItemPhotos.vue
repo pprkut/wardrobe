@@ -46,7 +46,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 							{{ t('wardrobe', 'Cut out') }}
 						</NcButton>
 						<NcButton
-							v-if="photo.has_original && !photo.missing"
+							v-if="photo.has_original && !photo.missing && photo.wardrobe === store.own?.id"
 							:to="{ name: 'photo-pretty', params: { wardrobe: photo.wardrobe, id: photo.id } }"
 							:aria-label="t('wardrobe', 'Pretty image of photo {number}', { number: index + 1 })">
 							{{ t('wardrobe', 'Pretty image') }}

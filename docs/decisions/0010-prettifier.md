@@ -100,12 +100,14 @@ ambiguous.
 
 ### Who may ask, and who sees attempts
 
-Who may edit the wardrobe of the photo. An attempt is found through its
+The owner of the photo's wardrobe, and nobody else, also not who may
+edit it. The maintainer decided this in the review (2026-12-26; before,
+who may edit could ask as well): how an item looks is its owner's
+choice, and each attempt is paid for. An attempt is found through its
 photo, and the photo through `PhotoService`, so the access check
-decides; for everyone else an attempt does not exist (404), and the
-list of a photo they may only look at is refused (403), as a write to
-it is. A grantee who may edit asks at their own cost: the limit counts
-per user who asked, in whoever's wardrobe.
+decides; for everyone else an attempt does not exist (404), and asking
+for one, listing those of a photo they may see, taking the pretty image
+away or dismissing its mark is refused (403).
 
 The accepted pretty image is a file of the photo like the others, in
 the owner's files (`<photo>.pretty.png`), served through the same
@@ -113,8 +115,9 @@ route, to whoever may see the item.
 
 An item that moves to another wardrobe takes its photos' pretty images
 and attempts along: the image becomes a file of the new owner, and the
-attempts are found where the photo is. They still count for whoever
-asked.
+attempts are found where the photo is, by the new owner. They still
+count for whoever asked. One that was not worked on yet fails as
+`photo_gone`, at no cost: who asked is not the owner any more.
 
 ### The limit counts what was sent, per user and UTC month
 
@@ -144,7 +147,7 @@ than five minutes is taken to have died, and after three tries the
 attempt fails.
 
 The work acts as the user who asked, through the same services as a
-request: if the grant ended or the photo went in the meantime, nothing
+request: if the photo went or moved in the meantime, nothing
 is sent and the attempt fails as `photo_gone`. It sends the cut-out as
 it is at that moment, and records that, so an attempt is `stale` only
 if the mask changed after its image was made.

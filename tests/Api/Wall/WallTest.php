@@ -77,10 +77,12 @@ final class WallTest extends WallTestCase {
 		foreach ($this->thingsOfPart($part) as [$kind, $id]) {
 			Wall::assertAsIfUnknown(self::as($asking), $kind, $id, ['wardrobe' => $this->wardrobe]);
 		}
-		// The attempts of the prettifier are there for who may edit.
-		foreach ([self::OWNER, self::EDITOR] as $insider) {
-			self::assertCount(2, self::as($insider)->get('/pretty-attempts', ['photo' => $this->things['photo'][0]])->json()['items'], $insider);
-			self::assertSame(200, self::as($insider)->get('/pretty-attempts/' . $this->things['pretty_attempt'][0] . '/image')->status, $insider);
+		// The attempts of the prettifier are there, for the owner alone.
+		self::assertCount(2, self::as(self::OWNER)->get('/pretty-attempts', ['photo' => $this->things['photo'][0]])->json()['items']);
+		self::assertSame(200, self::as(self::OWNER)->get('/pretty-attempts/' . $this->things['pretty_attempt'][0] . '/image')->status);
+		foreach ([self::VIEWER, self::EDITOR] as $insider) {
+			self::assertSame(403, self::as($insider)->get('/pretty-attempts', ['photo' => $this->things['photo'][0]])->status, $insider);
+			self::assertSame(404, self::as($insider)->get('/pretty-attempts/' . $this->things['pretty_attempt'][0] . '/image')->status, $insider);
 		}
 		foreach (self::OUTSIDERS as $outsider) {
 			// Asking for an attempt of the owner's photo is asking for

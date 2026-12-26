@@ -23,7 +23,10 @@ Within `v1`, changes only add.
   `pretty`. New error codes: `prettifier_not_configured`, `no_cutout`,
   `prettifier_limit_reached` (with `limit` and `used`),
   `attempt_not_done`. `capabilities.prettifier` is now true where it is
-  set up, and carries `attempts_left`.
+  set up, and carries `attempts_left`. All of it is for the owner of
+  the photo's wardrobe: with the permission to edit, asking, listing and
+  taking away answer 403, and an attempt by its id 404. Whoever may see
+  the photo sees its pretty image.
 - An item's `photo` says `has_mask`: a picture that puts items on top of
   each other draws `/photos/{id}/cutout` then, not `displayed`, which
   may be a pretty image with a background.

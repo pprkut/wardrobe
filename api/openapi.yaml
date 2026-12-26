@@ -2508,7 +2508,8 @@ paths:
       summary: Take the pretty image away
       description: >
         The photo is displayed with its cut-out or its original again. The
-        attempt the image came from stays, until it is discarded.
+        attempt the image came from stays, until it is discarded. For the
+        owner of the wardrobe only.
       responses:
         "200":
           description: The photo as it is now.
@@ -2535,6 +2536,7 @@ paths:
     delete:
       operationId: keepPhotoPretty
       summary: Dismiss the mark that the pretty image is older than the cut-out
+      description: For the owner of the wardrobe only.
       responses:
         "200":
           description: The photo as it is now.
@@ -2575,8 +2577,8 @@ paths:
       operationId: listPrettyAttempts
       summary: The attempts to make a pretty image of one photo
       description: >
-        The newest first. For those who may edit the wardrobe of the
-        photo: attempts are working material, and each cost something.
+        The newest first. For the owner of the photo's wardrobe only:
+        attempts are working material, and each cost something.
       parameters:
         - name: photo
           in: query
@@ -2633,7 +2635,8 @@ paths:
       operationId: putPrettyAttempt
       summary: Ask for a pretty image of a photo
       description: >
-        One attempt, with an id the client makes, so that a request that
+        For the owner of the photo's wardrobe only, also where others may
+        edit it. One attempt, with an id the client makes, so that a request that
         is sent again asks for nothing twice: an id that is an attempt
         already answers with that attempt. The cut-out of the photo is
         sent to the provider the administrator chose, with a fixed

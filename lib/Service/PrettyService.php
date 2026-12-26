@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Wardrobe\Service;
 
 use OCA\Wardrobe\Access\AccessService;
+use OCA\Wardrobe\Access\Permission;
 use OCA\Wardrobe\Access\Viewer;
 use OCA\Wardrobe\Access\WardrobeAccess;
 use OCA\Wardrobe\Db\Db;
@@ -28,9 +29,9 @@ use Psr\Log\LoggerInterface;
 /**
  * The attempts to make a pretty image of a photo (docs/spec.md §7).
  *
- * An attempt hangs on a photo, and is for those who may change that
- * photo: every way to one leads through PhotoService, which asks the
- * access check. That holds for the work after the answer too, which
+ * An attempt hangs on a photo, and is for the owner of that photo's
+ * wardrobe alone: how their things look is theirs to decide. Every way
+ * to one leads through PhotoService, which asks the access check. That holds for the work after the answer too, which
  * acts as the user who asked.
  *
  * What a provider answers, and the key, never get into an attempt, an
@@ -87,7 +88,7 @@ class PrettyService {
 		if (!is_string($photoUuid) || !Uuid::isValid($photoUuid)) {
 			throw ApiException::badRequest('photo must be the id of a photo.');
 		}
-		[$photo, $wardrobe] = $this->photos->forWriting($viewer, $photoUuid, $wardrobeUuid);
+		[$photo, $wardrobe] = $this->photos->forWriting($viewer, $photoUuid, $wardrobeUuid, Permission::Owner);
 		$rows = $this->db->select(
 			Tables::PRETTY,
 			['photo_id' => (int)$photo['id'], 'deleted_at' => null],
@@ -123,7 +124,7 @@ class PrettyService {
 		}
 		$input->check();
 
-		[$photo, $wardrobe] = $this->photos->forWriting($viewer, (string)$photoUuid, $body['wardrobe'] ?? null);
+		[$photo, $wardrobe] = $this->photos->forWriting($viewer, (string)$photoUuid, $body['wardrobe'] ?? null, Permission::Owner);
 		$existing = $this->db->selectOne(Tables::PRETTY, ['wardrobe_id' => $wardrobe->id, 'uuid' => $uuid]);
 		if ($existing !== null) {
 			if ($existing['deleted_at'] !== null || (int)$existing['photo_id'] !== (int)$photo['id']) {
@@ -266,11 +267,11 @@ class PrettyService {
 			return;
 		}
 		try {
-			// As the user who asked, and through the access check: a
-			// grant that ended in the meantime ends the attempt.
+			// As the user who asked, and through the access check: an
+			// item that moved to someone else ends the attempt.
 			$viewer = $this->access->viewerFor((string)$row['user_id']);
 			[, $photo, $wardrobe] = $this->located($viewer, $row);
-			$this->photos->forWriting($viewer, (string)$photo['uuid'], $wardrobe->uuid);
+			$this->photos->forWriting($viewer, (string)$photo['uuid'], $wardrobe->uuid, Permission::Owner);
 			$cutout = $this->photos->file($viewer, (string)$photo['uuid'], $wardrobe->uuid, 'cutout')['data'];
 		} catch (ApiException) {
 			$this->finish($row, 'photo_gone');
@@ -396,7 +397,7 @@ class PrettyService {
 
 	/**
 	 * An attempt the viewer may see, with its photo and wardrobe: one of
-	 * a photo they may change. Anything else is not found.
+	 * a photo in their own wardrobe. Anything else is not found.
 	 *
 	 * @return array{0: array<string, mixed>, 1: array<string, mixed>, 2: WardrobeAccess}
 	 */
@@ -410,7 +411,7 @@ class PrettyService {
 			$rows[(int)$row['wardrobe_id']] = $row;
 		}
 		foreach ($viewer->wardrobes() as $wardrobe) {
-			if (!isset($rows[$wardrobe->id]) || !$wardrobe->canEdit()) {
+			if (!isset($rows[$wardrobe->id]) || !$wardrobe->isOwn()) {
 				continue;
 			}
 			try {
