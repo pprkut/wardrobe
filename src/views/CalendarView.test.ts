@@ -49,6 +49,7 @@ test('a month shows what was worn and what is planned, day by day', async () => 
 	expect(links.map((link) => link.text())).toEqual(['Striped shirt and 2 more', 'Walk in the rain', 'Striped shirt'])
 	expect(links[1]!.attributes('href')).toBe(`/calendar/${OWN}/${worn.id}`)
 	expect(wrapper.findAll('.wdr-calendar__events .wdr-badge').map((badge) => badge.text())).toEqual(['Planned'])
+	expect(wrapper.find('.wdr-calendar').text()).not.toContain('by alice')
 	// Each day has a way to log or plan for it.
 	expect(button(wrapper, 'Log or plan for Mar 20, 2026').attributes('href')).toBe('/calendar/new?date=2026-03-20')
 
@@ -112,7 +113,7 @@ test('a week is a list of its days, and the calendar moves by weeks and months',
 
 test('an event that is only known by an item is shown, and can\'t be opened or marked', async () => {
 	const w = dressed()
-	w.server.seed('wear-events', { wardrobe: '00000000-0000-4000-8000-000000000002', date: '2026-03-12', status: 'planned', partial: true, items: [{ item: w.shirt.id, item_wardrobe: OWN }] })
+	w.server.seed('wear-events', { wardrobe: '00000000-0000-4000-8000-000000000002', date: '2026-03-12', status: 'planned', partial: true, logged_by: 'bob', items: [{ item: w.shirt.id, item_wardrobe: OWN }] })
 	const { wrapper, router } = await show(App, w.server)
 	w.server.fail('GET', /^\/wear-events$/, 500, { code: 'internal', message: '' })
 	await router.push('/calendar')
@@ -122,6 +123,8 @@ test('an event that is only known by an item is shown, and can\'t be opened or m
 	await router.push('/calendar?view=week')
 	await flushPromises()
 	expect(wrapper.find('.wdr-calendar__events').text()).toContain('Striped shirt')
+	// Whose it is is said, as it isn't the user's own.
+	expect(wrapper.find('.wdr-calendar__events').text()).toContain('by bob')
 	expect(wrapper.find('.wdr-calendar__events a').exists()).toBe(false)
 	expect(wrapper.find('.wdr-calendar__events button').exists()).toBe(false)
 })

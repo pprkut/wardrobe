@@ -12,6 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<RouterLink v-else :to="{ name: 'wear-edit', params: { wardrobe: event.wardrobe, id: event.id } }">
 				{{ name(event) }}
 			</RouterLink>
+			<span v-if="event.logged_by !== store.own?.owner" class="wdr-hint">{{ t('wardrobe', 'by {user}', { user: event.logged_by }) }}</span>
 			<span v-if="event.status === 'planned'" class="wdr-badge">{{ t('wardrobe', 'Planned') }}</span>
 			<NcButton
 				v-if="event.status === 'planned' && !event.partial && store.canEdit(event.wardrobe)"
