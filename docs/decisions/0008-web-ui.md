@@ -47,11 +47,16 @@ version behind the user's back would let the second try overwrite it.
 
 ### Dragging is a second way, never the only one
 
-Categories are ordered by dragging, with pointer events and no library.
+Categories and attributes are ordered by dragging, with pointer events and no library.
 The browser's own drag and drop was tried first: it knows no touch, and
 Firefox doesn't start it on a button, which is what a category's name is.
-A keyboard can't drag, so the form of a category has buttons that move it
-by one, and "Below" puts it elsewhere in the tree.
+A keyboard can't drag: there, Alt with the arrow up or down moves an entry
+by one, and "Below" puts a category elsewhere in the tree. Buttons for it
+in the form were tried and dropped: they took room next to a drag that
+does the same.
+
+An attribute is a form, so only its handle drags. `src/drag.ts` is the
+dragging and `src/moves.ts` the writing, for every list that is ordered.
 
 The line starts at the level the category lands at. Lines of one length
 left that open, and "after" a category with others below it was marked

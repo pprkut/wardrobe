@@ -577,8 +577,8 @@ Fixed in the maintainer's review:
   with the search and the order always in sight; the pages use the width
   of the window, and labels and controls of a row line up.
 - Categories are ordered by dragging them, next to another one or into
-  it, or with buttons for one place up or down. Their position is no
-  longer typed, and neither is that of a kind of care: those stay in the
+  it, and attributes by their handle; Alt with the arrow keys does it on
+  the keyboard. No position is typed any more. Kinds of care stay in the
   order they were made in.
 - The number of wears of a category is labelled as what it is: the usual
   one, for items without their own.

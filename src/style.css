@@ -369,6 +369,7 @@ fieldset.wdr-row {
 .wdr-tree__entry {
 	display: flex;
 	padding-block: 6px;
+	position: relative;
 	align-items: center;
 	gap: calc(var(--default-grid-baseline) * 2);
 }
@@ -376,7 +377,11 @@ fieldset.wdr-row {
 .wdr-tree__entry--movable {
 	cursor: grab;
 	user-select: none;
-	position: relative;
+}
+
+.wdr-tree__entry > form {
+	flex: 1;
+	min-width: 0;
 }
 
 .wdr-tree__entry--dragged > * {
@@ -387,6 +392,13 @@ fieldset.wdr-row {
 	color: var(--color-text-maxcontrast);
 	padding-inline: calc(var(--default-grid-baseline) * 2);
 	touch-action: none;
+}
+
+button.wdr-tree__handle {
+	margin: 0;
+	border: none;
+	background: none;
+	cursor: grab;
 }
 
 /* The line starts, with a dot, at the level that is dropped at. */

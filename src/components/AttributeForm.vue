@@ -53,15 +53,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<input :id="`${prefix}-unit`" v-model.trim="draft.unit" type="text">
 				<span v-if="errors.unit" class="wdr-error">{{ errors.unit }}</span>
 			</div>
-			<div v-if="!create" class="wdr-field">
-				<label :for="`${prefix}-position`">{{ t('wardrobe', 'Position') }}</label>
-				<input
-					:id="`${prefix}-position`"
-					v-model.number="draft.position"
-					type="number"
-					min="0"
-					step="1">
-			</div>
 		</fieldset>
 		<fieldset v-if="draft.type === 'choice' || draft.type === 'choices'" class="wdr-field" :disabled="!editable">
 			<legend>{{ t('wardrobe', 'What can be chosen') }}</legend>

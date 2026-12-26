@@ -47,7 +47,7 @@ test('the categories are a tree, and each can be changed', async () => {
 		icon: null,
 	})
 	expect(wrapper.find('[role="status"]').text()).toBe('Saved.')
-	expect(wrapper.findAll('.wdr-tree__entry button').map((entry) => entry.text())).toEqual(['Clothing', 'Shoes', 'Shirts'])
+	expect(wrapper.findAll('[data-category] button').map((entry) => entry.text())).toEqual(['Clothing', 'Shoes', 'Shirts'])
 })
 
 test('a category is made, and deleted unless it is in use', async () => {
@@ -129,12 +129,10 @@ test('attributes of every type are defined, changed and deleted', async () => {
 	expect(stored.find('[id$="-type"]').attributes('disabled')).toBeDefined()
 	await stored.find('[id$="-label"]').setValue('Sole material')
 	await stored.find('[id$="option-label-1"]').setValue('Natural rubber')
-	await stored.find('[id$="-position"]').setValue('4')
 	await stored.trigger('submit')
 	await flushPromises()
 	expect(w.server.rows.attributes.find((attribute) => attribute.key === 'sole')).toMatchObject({
 		label: 'Sole material',
-		position: 4,
 		options: [{ value: 'leather', label: 'Leather' }, { value: 'rubber', label: 'Natural rubber' }],
 	})
 
@@ -258,23 +256,27 @@ test('a press is no drag, and Escape ends one', async () => {
 	expect(w.server.writes).toEqual([])
 })
 
-test('buttons move a category too, and what is typed in its form stays', async () => {
+test('Alt and the arrow keys move a category too, and what is typed in its form stays', async () => {
 	const w = world()
 	const { wrapper } = await show(CategoriesView, w.server)
 	await button(wrapper, 'Shoes').trigger('click')
 	await field(wrapper, 'Name').setValue('Footwear')
-	expect(button(wrapper, 'Move down').attributes('disabled')).toBeDefined()
-	await button(wrapper, 'Move up').trigger('click')
+	const press = (key: string) => button(wrapper, 'Shoes').trigger('keydown', { key, altKey: true })
+	expect(button(wrapper, 'Shoes').attributes('aria-keyshortcuts')).toBe('Alt+ArrowUp Alt+ArrowDown')
+	await press('ArrowDown')
 	await flushPromises()
-	expect(wrapper.findAll('.wdr-tree__entry button').map((entry) => entry.text())).toEqual(['Shoes', 'Clothing', 'Tops'])
-	expect(button(wrapper, 'Move up').attributes('disabled')).toBeDefined()
+	expect(w.server.writes).toEqual([])
+	await press('ArrowUp')
+	await flushPromises()
+	expect(document.activeElement).toBe(button(wrapper, 'Shoes').element)
+	expect(wrapper.findAll('[data-category] button').map((entry) => entry.text())).toEqual(['Shoes', 'Clothing', 'Tops'])
 	expect(field(wrapper, 'Name').element.value).toBe('Footwear')
 
 	// The own move is no change of someone else.
 	await wrapper.find('form').trigger('submit')
 	await flushPromises()
 	expect(wrapper.find('[role="status"]').text()).toBe('Saved.')
-	expect(wrapper.findAll('.wdr-tree__entry button').map((entry) => entry.text())).toEqual(['Footwear', 'Clothing', 'Tops'])
+	expect(wrapper.findAll('[data-category] button').map((entry) => entry.text())).toEqual(['Footwear', 'Clothing', 'Tops'])
 })
 
 test('a move that fails says so', async () => {
@@ -282,8 +284,54 @@ test('a move that fails says so', async () => {
 	const { wrapper } = await show(CategoriesView, w.server)
 	await button(wrapper, 'Shoes').trigger('click')
 	w.server.fail('PUT', /^\/categories\//, 0, {})
-	await button(wrapper, 'Move up').trigger('click')
+	await button(wrapper, 'Shoes').trigger('keydown', { key: 'ArrowUp', altKey: true })
 	await flushPromises()
 	expect(wrapper.find('[role="status"]').text()).toBe('The server can\'t be reached. Check the connection and try again.')
-	expect(wrapper.findAll('.wdr-tree__entry button').map((entry) => entry.text())).toEqual(['Clothing', 'Tops', 'Shoes'])
+	expect(wrapper.findAll('[data-category] button').map((entry) => entry.text())).toEqual(['Clothing', 'Tops', 'Shoes'])
+})
+
+test('attributes are ordered by dragging, and what is typed stays', async () => {
+	const w = world()
+	const { wrapper } = await show(CategoriesView, w.server)
+	await button(wrapper, 'Clothing › Tops').trigger('click')
+	const rows = () => wrapper.findAll('[data-attribute]')
+	const names = () => rows().map((row) => row.find('form').attributes('aria-label'))
+	const stored = () => w.server.rows.attributes.filter((attribute) => attribute.category === w.tops.id)
+		.sort((a, b) => Number(a.position) - Number(b.position)).map((attribute) => attribute.label)
+	expect(names()).toEqual(['Sleeve length', 'Lined', 'Care symbols', 'Model', 'Made on', 'Pockets'])
+	expect(wrapper.find('[id$="-position"]').exists()).toBe(false)
+	expect(unnamed(wrapper)).toEqual([])
+	await wrapper.find('form[aria-label="Lined"] [id$="-label"]').setValue('With lining')
+
+	const drag = async (from: number, grip: string, onto: number, part: number) => {
+		const target = rows()[onto]!
+		target.element.getBoundingClientRect = () => ({ top: 200, left: 0, height: 100 }) as DOMRect
+		document.elementFromPoint = () => target.element
+		await rows()[from]!.find(grip).trigger('pointerdown', { clientX: 10, clientY: 0, button: 0 })
+		await target.trigger('pointermove', { clientX: 10, clientY: 200 + 100 * part })
+		const mark = target.classes().find((name) => /--(before|inside|after)$/.test(name))
+		await target.trigger('pointerup')
+		await flushPromises()
+		return mark
+	}
+	// The fields are for typing, and only the handle drags.
+	expect(await drag(1, 'input', 0, 0.2)).toBeUndefined()
+	expect(w.server.writes).toEqual([])
+	expect(await drag(1, '.wdr-tree__handle', 0, 0.4)).toBe('wdr-tree__entry--before')
+	expect(wrapper.find('[role="status"]').text()).toBe('Moved.')
+	expect(stored()).toEqual(['Lined', 'Sleeve length', 'Care symbols', 'Model', 'Made on', 'Pockets'])
+	expect(await drag(1, '.wdr-tree__handle', 5, 0.6)).toBe('wdr-tree__entry--after')
+	expect(stored()).toEqual(['Lined', 'Care symbols', 'Model', 'Made on', 'Pockets', 'Sleeve length'])
+	await button(wrapper, 'Move Sleeve length').trigger('keydown', { key: 'ArrowUp', altKey: true })
+	await flushPromises()
+	expect(stored()).toEqual(['Lined', 'Care symbols', 'Model', 'Made on', 'Sleeve length', 'Pockets'])
+	expect(document.activeElement).toBe(button(wrapper, 'Move Sleeve length').element)
+
+	// What was typed before is still there, and is no change of someone else.
+	const lined = rows()[0]!.find('form')
+	expect((lined.find('[id$="-label"]').element as HTMLInputElement).value).toBe('With lining')
+	await lined.trigger('submit')
+	await flushPromises()
+	expect(wrapper.find('[role="status"]').text()).toBe('Saved.')
+	expect(stored()).toEqual(['With lining', 'Care symbols', 'Model', 'Made on', 'Sleeve length', 'Pockets'])
 })
