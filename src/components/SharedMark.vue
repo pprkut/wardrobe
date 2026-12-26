@@ -9,8 +9,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
 import { computed } from 'vue'
+import { t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 
 const props = defineProps<{

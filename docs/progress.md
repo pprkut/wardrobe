@@ -963,6 +963,20 @@ Built:
   list, leaves it out, merges it and takes that back, and reads the
   export into their own, empty wardrobe.
 
+Fixed in the maintainer's review:
+
+- The German of the texts the review changed or added in milestones 4 to
+  10 (549 texts now), and the texts it removed.
+- Names in the sharing view, the marks and the pickers are shown as they
+  were typed, and sharing works on plain http (`newId`).
+- The table of an import has no row for layers, which the web UI doesn't
+  show as things; the README no longer says they can be renamed, and
+  names the Exif extension as a requirement.
+- The calendar doesn't say who logged an entry twice, by name and by the
+  mark.
+- Still open: the pictures in `docs/pictures/` show the web UI before
+  the review. They are made anew after its rework.
+
 Fixed on the way, from earlier milestones:
 
 - The web UI took a wardrobe's `owner` for a string; the contract has

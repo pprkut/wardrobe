@@ -168,11 +168,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script setup lang="ts">
 import type { Grant, Grantee, ReceivedGrant } from '../api/types.ts'
 
-import { t } from '@nextcloud/l10n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import { t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
+import { newId } from '../uuid.ts'
 
 const PERMISSIONS = ['view', 'edit'] as const
 type Permission = typeof PERMISSIONS[number]
@@ -233,7 +234,7 @@ async function suggest(): Promise<void> {
 async function share(): Promise<void> {
 	done.value = ''
 	const made = await task.run(async () => {
-		const grant = await store.api.put<Grant>(`/grants/${crypto.randomUUID()}`, {
+		const grant = await store.api.put<Grant>(`/grants/${newId()}`, {
 			scope: 'wardrobe',
 			grantee: { type: fresh.type, id: fresh.id },
 			permission: fresh.permission,

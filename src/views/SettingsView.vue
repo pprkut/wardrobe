@@ -119,9 +119,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script setup lang="ts">
 import type { ImportResult, Settings } from '../api/types.ts'
 
-import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import { n, t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 
@@ -145,9 +145,8 @@ const status = computed(() => {
 	return loaded.value ? done.value : t('wardrobe', 'Loading …')
 })
 
-/** The lists of an archive (docs/export-format.md), in the user's words. */
+/** The lists of an archive (docs/export-format.md), in the user's words. Layers have none: the web UI doesn't show them as things. */
 const lists = computed<Record<string, string>>(() => ({
-	layers: t('wardrobe', 'Layers'),
 	storage_places: t('wardrobe', 'Storage places'),
 	care_kinds: t('wardrobe', 'Kinds of care'),
 	categories: t('wardrobe', 'Categories'),
@@ -168,6 +167,7 @@ const rows = computed(() => {
 	}
 	const names = [...new Set([...Object.keys(read.created), ...Object.keys(read.replaced), ...Object.keys(read.skipped)])]
 	return names
+		.filter((list) => list !== 'layers')
 		.map((list) => ({ list, name: lists.value[list] ?? list, created: read.created[list] ?? 0, replaced: read.replaced[list] ?? 0, skipped: read.skipped[list] ?? 0 }))
 		.filter((row) => row.created + row.replaced + row.skipped > 0)
 })

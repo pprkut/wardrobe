@@ -59,7 +59,7 @@ test('the wardrobe is exported as a file for the browser to keep', async () => {
 
 test('an archive is imported with a choice for what is there already, and what was read is shown', async () => {
 	const w = world()
-	w.server.importResult = { empty: false, created: { items: 3, photos: 2, layers: 0 }, replaced: { items: 1 }, skipped: { categories: 4 }, dropped_references: 2 }
+	w.server.importResult = { empty: false, created: { items: 3, photos: 2, layers: 5 }, replaced: { items: 1 }, skipped: { categories: 4 }, dropped_references: 2 }
 	const { wrapper, store } = await show(SettingsView, w.server)
 	const picker = field(wrapper, 'Archive')
 	const archive = new File(['zip'], 'wardrobe.zip', { type: 'application/zip' })

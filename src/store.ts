@@ -5,8 +5,8 @@ import type { InjectionKey } from 'vue'
 import type { Api } from './api/api.ts'
 import type { Attribute, CareKind, Category, Entity, Layer, StoragePlace, Wardrobe } from './api/types.ts'
 
-import { t } from '@nextcloud/l10n'
 import { inject, reactive } from 'vue'
+import { t } from './l10n.ts'
 
 export type Scope = 'all' | 'mine'
 
