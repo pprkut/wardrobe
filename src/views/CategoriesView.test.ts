@@ -24,7 +24,7 @@ test('the categories are a tree, and each can be changed', async () => {
 	expect(field(wrapper, 'Name').element.value).toBe('Tops')
 	expect(field(wrapper, 'Below').element.value).toBe(w.clothing.id)
 	expect(field(wrapper, 'Where it is worn').element.value).toBe('top')
-	expect(field(wrapper, 'Wears before care is due').element.value).toBe('2')
+	expect(field(wrapper, 'Usual wears before care').element.value).toBe('2')
 	expect(field(wrapper, 'Icon (its name)').element.value).toBe('tshirt-crew')
 	// A category can't be put below itself.
 	expect(field(wrapper, 'Below').findAll('option').map((option) => option.text())).toEqual(['Nothing: at the top', 'Clothing', 'Shoes'])
@@ -34,7 +34,7 @@ test('the categories are a tree, and each can be changed', async () => {
 	await field(wrapper, 'Name').setValue('Shirts')
 	await field(wrapper, 'Below').setValue(w.shoes.id)
 	await field(wrapper, 'Where it is worn').setValue('whole')
-	await field(wrapper, 'Wears before care is due').setValue('')
+	await field(wrapper, 'Usual wears before care').setValue('')
 	await field(wrapper, 'Icon (its name)').setValue('')
 	await wrapper.find('form').trigger('submit')
 	await flushPromises()

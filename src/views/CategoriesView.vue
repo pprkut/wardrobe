@@ -104,14 +104,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 								</select>
 							</div>
 							<div class="wdr-field">
-								<label for="wdr-category-care">{{ t('wardrobe', 'Wears before care is due') }}</label>
+								<label for="wdr-category-care">{{ t('wardrobe', 'Usual wears before care') }}</label>
 								<input
 									id="wdr-category-care"
 									v-model="form.wears_before_care"
 									type="number"
 									min="1"
 									step="1"
+									aria-describedby="wdr-category-care-hint"
 									:aria-invalid="errors.wears_before_care !== undefined">
+								<span id="wdr-category-care-hint" class="wdr-hint">{{ t('wardrobe', 'For its items without a number of their own.') }}</span>
 								<span v-if="errors.wears_before_care" class="wdr-error">{{ errors.wears_before_care }}</span>
 							</div>
 							<div class="wdr-field">
