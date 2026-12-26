@@ -41,7 +41,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 					</li>
 				</ul>
 				<p v-if="editable" class="wdr-hint">
-					{{ t('wardrobe', 'Drag a category to put it elsewhere. The line starts at the level it goes to: at the end of a branch, drag to the left to go further out.') }}
+					{{ t('wardrobe', 'Drag a category to put it elsewhere. At the end of a branch, further left is further out.') }}
 				</p>
 				<NcButton v-if="editable" @click="open('')">
 					{{ t('wardrobe', 'New category') }}

@@ -351,6 +351,11 @@ fieldset.wdr-row {
 		gap: calc(var(--default-grid-baseline) * 8);
 	}
 
+	/* The first column is as wide as its list, not as this text. */
+	.wdr-columns > :first-child > .wdr-hint {
+		contain: inline-size;
+	}
+
 	.wdr-columns h3:first-child {
 		margin-block-start: 0;
 	}
