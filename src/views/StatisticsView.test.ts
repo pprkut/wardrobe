@@ -52,7 +52,6 @@ test('the numbers are shown as tables, for the wardrobe and the period that are 
 		'Lowest cost per wear': [['Striped shirt', '€6.00']],
 		'Highest cost per wear': [['Rain jacket', '€40.00']],
 		'Wears by category': [['Tops', '6', '67 %'], ['Jackets', '3', '33 %']],
-		'Wears by layer': [['Main', '8', '89 %'], ['No layer', '1', '11 %']],
 		Care: [['Washed', '3', '100 %']],
 	})
 	// A table is named by its heading, and an item leads to its page.
@@ -77,7 +76,7 @@ test('with nothing logged the tables say so, and an error is said', async () => 
 	// One wardrobe: nothing to choose between.
 	expect(wrapper.find('#wdr-stats-wardrobe').exists()).toBe(false)
 	expect(wrapper.findAll('section table')).toHaveLength(0)
-	expect(wrapper.findAll('section .wdr-hint').map((hint) => hint.text())).toEqual(Array.from({ length: 8 }, () => 'Nothing to show.'))
+	expect(wrapper.findAll('section .wdr-hint').map((hint) => hint.text())).toEqual(Array.from({ length: 7 }, () => 'Nothing to show.'))
 
 	w.server.fail('GET', /^\/statistics$/, 400, { code: 'bad_request', message: 'to can\'t be before from.' })
 	await wrapper.find('form').trigger('submit')

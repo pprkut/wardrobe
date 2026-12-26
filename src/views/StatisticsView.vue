@@ -228,13 +228,6 @@ const countTables = computed(() => {
 			rows: shares(shown.by_category.map((row) => ({ key: `${row.wardrobe}/${row.category}`, name: row.name, count: row.wears }))),
 		},
 		{
-			id: 'wdr-stats-layers',
-			title: t('wardrobe', 'Wears by layer'),
-			first: t('wardrobe', 'Layer'),
-			column: t('wardrobe', 'Times worn'),
-			rows: shares(shown.by_layer.map((row) => ({ key: `${row.wardrobe}/${row.layer}`, name: row.name ?? t('wardrobe', 'No layer'), count: row.wears }))),
-		},
-		{
 			id: 'wdr-stats-care',
 			title: t('wardrobe', 'Care'),
 			first: t('wardrobe', 'Kind of care'),

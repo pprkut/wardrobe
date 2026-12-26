@@ -38,8 +38,8 @@ test('planning a day: an outfit gives its items, and they can be changed', async
 	await button(wrapper, 'Take its items').trigger('click')
 	await flushPromises()
 	expect(wrapper.findAll('.wdr-worn__name').map((name) => name.text())).toEqual(['Striped shirt', 'Grey trousers', 'Rain jacket'])
-	// Each in the layer the outfit has it in.
-	expect(chosen(field(wrapper, 'Layer of Rain jacket'))).toBe(w.outer.id)
+	// Layers are nothing to choose here.
+	expect(wrapper.text()).not.toContain('Layer')
 
 	await button(wrapper, 'Take Grey trousers out').trigger('click')
 	const adding = field(wrapper, 'Something to add')
@@ -47,8 +47,6 @@ test('planning a day: an outfit gives its items, and they can be changed', async
 	expect(adding.findAll('option').map((option) => option.text())).toEqual(['Choose\u00a0…', 'Grey trousers', 'Plain shirt', 'Walking boots'])
 	await adding.setValue(`${OWN}/${w.pair.id}`)
 	await button(wrapper, 'Add').trigger('click')
-	await field(wrapper, 'Layer of Walking boots').setValue(w.outer.id)
-	await field(wrapper, 'Layer of Rain jacket').setValue('')
 	await field(wrapper, 'Occasion').setValue(' Dinner ')
 	expect(unnamed(wrapper)).toEqual([])
 	await wrapper.find('form').trigger('submit')
@@ -66,10 +64,12 @@ test('planning a day: an outfit gives its items, and they can be changed', async
 		occasion: 'Dinner',
 		rating: null,
 		note: null,
+		// Each in the layer the outfit has it in; the server knows the
+		// usual one of what was added.
 		items: [
 			{ item: w.shirt.id, item_wardrobe: OWN, layer: w.main.id },
-			{ item: w.jacket.id, item_wardrobe: OWN, layer: null },
-			{ item: w.pair.id, item_wardrobe: OWN, layer: w.outer.id },
+			{ item: w.jacket.id, item_wardrobe: OWN, layer: w.outer.id },
+			{ item: w.pair.id, item_wardrobe: OWN, layer: null },
 		],
 	})
 	// Back at the day in the calendar.
@@ -85,7 +85,6 @@ test('what was planned is changed, said to have been worn, or deleted', async ()
 	expect(wrapper.find('h2').text()).toBe('What is worn on Mar 13, 2026')
 	expect([chosen(field(wrapper, 'Time (optional)')), chosen(field(wrapper, 'Status')), chosen(field(wrapper, 'Occasion')), chosen(field(wrapper, 'Note'))])
 		.toEqual(['19:00', 'planned', 'Concert', 'If it is dry.'])
-	expect(chosen(field(wrapper, 'Layer of Striped shirt'))).toBe(w.main.id)
 
 	// The server says what is wrong; nothing is lost.
 	w.server.fail('PUT', /^\/wear-events\//, 422, { code: 'validation_failed', message: 'Invalid.', fields: { date: 'Must be a date.' } })

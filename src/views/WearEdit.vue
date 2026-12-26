@@ -69,17 +69,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 					<ul class="wdr-list">
 						<li v-for="(row, index) in rows" :key="row.key" class="wdr-row">
 							<span class="wdr-worn__name">{{ row.name }}</span>
-							<div class="wdr-field">
-								<label :for="`wdr-wear-layer-${index}`">{{ t('wardrobe', 'Layer of {name}', { name: row.name }) }}</label>
-								<select :id="`wdr-wear-layer-${index}`" v-model="row.layer">
-									<option value="">
-										{{ t('wardrobe', 'The usual one') }}
-									</option>
-									<option v-for="layer in layers" :key="layer.id" :value="layer.id">
-										{{ layer.name }}
-									</option>
-								</select>
-							</div>
 							<NcButton :aria-label="t('wardrobe', 'Take {name} out', { name: row.name })" @click="rows.splice(index, 1)">
 								{{ t('wardrobe', 'Take out') }}
 							</NcButton>
@@ -177,8 +166,8 @@ interface Row {
 	/** The item, as `wardrobe/id`. */
 	key: string
 	name: string
-	/** A layer of the event's wardrobe, or nothing for the usual one. */
-	layer: string
+	/** The layer it has in the event or the outfit, which is kept; not shown. */
+	layer: string | null
 }
 
 const props = defineProps<{ wardrobe?: string, id?: string }>()
@@ -210,7 +199,6 @@ const errors = computed(() => task.fields.value)
 /** The wardrobe the event is in: a new one is the user's own. */
 const home = computed(() => existing.value?.wardrobe ?? store.own?.id ?? '')
 const editable = computed(() => (existing.value === null ? store.own !== undefined : !existing.value.partial && store.canEdit(existing.value.wardrobe)))
-const layers = computed(() => store.layers.filter((layer) => layer.wardrobe === home.value).sort((a, b) => a.position - b.position))
 /** What can still be added: what is not retired and not in it yet. */
 const addable = computed(() => items.value.filter((item) => item.state !== 'retired' && item.state !== 'wanted' && !rows.value.some((row) => row.key === keyOf(item))))
 const back = computed(() => ({ name: 'calendar', query: { day: form.date } }))
@@ -233,11 +221,11 @@ function itemLabel(item: Item): string {
  * A row for an item, if the user sees it.
  *
  * @param key the item, as `wardrobe/id`
- * @param layer the layer it is worn in, if it is one of the event's wardrobe
+ * @param layer the layer of the event's wardrobe it is worn in, or null for its usual one
  */
 function rowFor(key: string, layer: string | null): Row | null {
 	const item = items.value.find((candidate) => keyOf(candidate) === key)
-	return item === undefined ? null : { key, name: itemLabel(item), layer: layer !== null && layers.value.some((candidate) => candidate.id === layer) ? layer : '' }
+	return item === undefined ? null : { key, name: itemLabel(item), layer }
 }
 
 /**
@@ -284,7 +272,7 @@ async function save(): Promise<void> {
 			note: form.note.trim() === '' ? null : form.note,
 			items: rows.value.map((row) => {
 				const [wardrobe, item] = row.key.split('/')
-				return { item, item_wardrobe: wardrobe, layer: row.layer === '' ? null : row.layer }
+				return { item, item_wardrobe: wardrobe, layer: row.layer }
 			}),
 		}, existing.value?.etag ?? null)
 	})
