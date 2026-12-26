@@ -830,9 +830,13 @@ Built:
   list of days) with what was worn and what is planned, a way to log or
   plan for each day, "worn" on what is planned; a form for a wear event
   (day, time, status, an outfit whose items can be taken over, items
-  with their layers, occasion, rating, note; delete); the packing lists
+  with occasion, rating, note; delete); the packing lists
   and a list (tick, add an item or an outfit, take off, name, days,
-  note, delete); the statistics as tables.
+  note, delete); the statistics as tables. After the review: layers
+  are not shown in the form and the statistics, the calendar says who
+  logged what isn't the user's own, and a packing list is told of a
+  hidden combo only to those who see it (it got a new etag for
+  everyone).
 - `just web-smoke` plans a day with an outfit, marks it as worn in the
   week view, opens it, makes and packs a list, and opens the statistics.
 

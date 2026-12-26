@@ -24,7 +24,6 @@ class ComboMembers {
 		private readonly Db $db,
 		private readonly ChangeLog $changes,
 		private readonly Time $time,
-		private readonly PackingMembers $packing,
 	) {
 	}
 
@@ -101,7 +100,7 @@ class ComboMembers {
 			return;
 		}
 		$causes = [(int)$combo['wardrobe_id']];
-		$this->tellWears($comboId, $causes);
+		$this->tellUsers($comboId, $causes);
 		$this->tell(array_values(array_diff($this->with([$comboId]), [$comboId])), $causes, true);
 	}
 
@@ -123,26 +122,32 @@ class ComboMembers {
 			}
 			$this->tellOf($combo, 'combo', $causes);
 			if ($visibility) {
-				$this->tellWears($comboId, $causes);
+				$this->tellUsers($comboId, $causes);
 			}
 		}
 	}
 
 	/**
-	 * A wear event names the outfit it started from only to those the
-	 * outfit exists for, and that may have changed with the outfit.
+	 * A wear event names the outfit it started from, and a packing list
+	 * the combos on it, only to those they exist for, and that may have
+	 * changed with the combo.
 	 *
 	 * @param list<int> $causes
 	 */
-	private function tellWears(int $comboId, array $causes): void {
-		$this->packing->comboChanged($comboId);
+	private function tellUsers(int $comboId, array $causes): void {
 		foreach ($this->db->select(Tables::WEARS, ['combo_id' => $comboId]) as $wear) {
 			$this->tellOf($wear, 'wear_event', $causes);
+		}
+		foreach ($this->db->select(Tables::PACKING_MEMBERS, ['combo_id' => $comboId]) as $member) {
+			$list = $this->db->selectOne(Tables::PACKING, ['id' => (int)$member['packing_id']]);
+			if ($list !== null) {
+				$this->tellOf($list, 'packing_list', $causes);
+			}
 		}
 	}
 
 	/**
-	 * @param array<string, mixed> $row of the combo or the wear event
+	 * @param array<string, mixed> $row of the combo, the wear event or the packing list
 	 * @param list<int> $causes
 	 */
 	private function tellOf(array $row, string $kind, array $causes): void {

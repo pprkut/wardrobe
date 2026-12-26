@@ -15,6 +15,7 @@ use OCA\Wardrobe\Access\WardrobeAccess;
 use OCA\Wardrobe\Db\Db;
 use OCA\Wardrobe\Db\Refs;
 use OCA\Wardrobe\Db\Tables;
+use OCA\Wardrobe\Http\ApiException;
 use OCA\Wardrobe\Util\Input;
 use OCA\Wardrobe\Util\Time;
 use OCA\Wardrobe\Util\Uuid;
@@ -202,6 +203,31 @@ class PackingService extends EntityService {
 			'note' => $row['note'] === null ? null : (string)$row['note'],
 			'members' => $members,
 		];
+	}
+
+	/**
+	 * Who doesn't see all that is on a list has another version of it,
+	 * which changes when a combo comes to exist for them or ceases to.
+	 * So nothing is written to the list then: that would tell its other
+	 * readers of something that is hidden from them.
+	 */
+	#[\Override]
+	protected function etag(array $row): string {
+		$viewer = $this->access->viewer();
+		$wardrobe = $viewer->wardrobe((int)$row['wardrobe_id']);
+		if ($wardrobe === null) {
+			throw ApiException::notFound();
+		}
+		$shown = [];
+		$hidden = false;
+		foreach ($this->membersOf((int)$row['id']) as $member) {
+			if ($this->shown($viewer, $member, $wardrobe) === null) {
+				$hidden = true;
+			} else {
+				$shown[] = (string)$member['uuid'];
+			}
+		}
+		return $hidden ? md5($row['etag'] . ' ' . implode(' ', $shown)) : (string)$row['etag'];
 	}
 
 	/**

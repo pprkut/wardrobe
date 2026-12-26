@@ -275,6 +275,7 @@ final class ChangeFeedTest extends ApiTestCase {
 		$outfit = self::make('/combos', ['name' => 'Outfit', 'members' => [['type' => 'item', 'item' => $hat], ['type' => 'combo', 'combo' => $basics]]]);
 		$outer = self::make('/combos', ['name' => 'Outer', 'members' => [['type' => 'combo', 'combo' => $outfit]]]);
 		self::make('/wear-events', ['date' => '2026-03-01', 'status' => 'planned', 'outfit' => $outer]);
+		self::make('/packing-lists', ['name' => 'A trip', 'members' => [['type' => 'combo', 'combo' => $outer]]]);
 		$follower = new SyncClient($alice, 500);
 		$follower->sync();
 		$state = static fn (string $state): array => ['state' => $state] + $carol->get("/items/$hat")->json();

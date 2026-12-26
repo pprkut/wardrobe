@@ -185,7 +185,13 @@ final class PackingTest extends ApiTestCase {
 		self::assertSame($imagined->body, $real->body);
 
 		// Once the hat is out of the combo, it is on the list for her too.
+		// Her version of the list is another one then, and alice's isn't.
+		$hers = self::listAs('carol', $id)['etag'];
+		$his = self::listAs('alice', $id)['etag'];
 		self::assertSame(200, self::as('alice')->put("/combos/$hidden", ['name' => 'Without the hat', 'members' => [['type' => 'item', 'item' => $shirt]]])->status);
 		self::assertSame([$hidden, null, $open], array_column(self::listAs('carol', $id)['members'], 'combo'));
+		self::assertNotSame($hers, self::listAs('carol', $id)['etag']);
+		self::assertSame($his, self::listAs('alice', $id)['etag']);
+		self::assertError(412, 'etag_mismatch', self::as('carol')->put("/packing-lists/$id", $carols, ['If-Match' => '"' . $hers . '"']));
 	}
 }

@@ -260,6 +260,7 @@ class ChangeFeed {
 		$service = match ((string)$row['kind']) {
 			'combo' => $this->combos,
 			'wear_event' => $this->wears,
+			'packing_list' => $this->packing,
 			default => null,
 		};
 		if ($service === null || (bool)$row['deleted']) {

@@ -49,8 +49,10 @@ that holds an item of a third wardrobe doesn't exist for a grantee.
 Such a member is left out of what the grantee is shown, and **kept
 when they write the list**, where it was — as a wear event keeps items
 its writer can't see (decision 0006). When the combo changes so that
-it exists for them, the list is logged as changed, so that the feed
-sends it again.
+it exists for them, the feed sends them the list again. Nothing is
+written to the list for that: a reader who doesn't see all of it has an
+etag of their own, and what happens to something hidden is told only to
+those who see where it happened (decision 0007), as for wear events.
 
 An item or a combo is on a list once. An item that is deleted, or
 moved to another wardrobe, leaves the lists it is on, and so does a
@@ -132,6 +134,11 @@ takes 71 ms there.
 
 - The web UI shows the statistics as tables, with a bar for a share.
   No charting library was added.
+- Layers have no names in the web UI (decision 0008), so it neither
+  shows `by_layer` nor asks for a layer when a wear is logged; what an
+  outfit says about its layers is kept in the event. The API has both.
+- The calendar shows the events of every wardrobe the user sees, and
+  says who logged those that aren't the user's own.
 - A packing list across wardrobes, if it is wanted, needs the rules of
   combos and a new record.
 - Statistics per user ("what did I wear" in a wardrobe several people
