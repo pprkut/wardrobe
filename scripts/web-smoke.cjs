@@ -220,10 +220,10 @@ async function outfits(page, shot, loaded) {
 	await part('outfit-rainy-day')
 	await shot('outfit')
 	// Without the outer layer, what is under the jacket.
-	await page.uncheck('label:has-text("Outerwear") input')
+	await page.uncheck('label:has-text("Layer 2") input')
 	expect(await page.locator('.wdr-outfit__member').count() === 4, 'Switching a layer off hid nothing.')
 	await part('outfit-rainy-day-without-outerwear')
-	await page.check('label:has-text("Outerwear") input')
+	await page.check('label:has-text("Layer 2") input')
 
 	// Arranging: the jacket is dragged aside, the cap moved by keyboard.
 	await page.click('button:has-text("Arrange the picture")')
@@ -283,6 +283,28 @@ async function outfits(page, shot, loaded) {
 	await pictures()
 	await part('outfit-weekend-block-moved')
 	await page.click('button:has-text("Arrange everything automatically")')
+
+	// The editor: the scarf is dropped between the jacket and the cap,
+	// which makes a layer.
+	await page.goto(`${base}/index.php/apps/wardrobe/#/outfits/${made.wardrobe}/${made.weekend}/edit`)
+	await page.waitForSelector('.wdr-levels')
+	await page.setViewportSize({ width: 1280, height: 1000 })
+	await page.locator('button[aria-label="Move Scarf"]').scrollIntoViewIfNeeded()
+	const grip = await page.locator('button[aria-label="Move Scarf"]').boundingBox()
+	const between = await page.locator('[data-piece="new:2"]').boundingBox()
+	await page.mouse.move(grip.x + 5, grip.y + 5)
+	await page.mouse.down()
+	await page.mouse.move(between.x + 60, between.y + between.height / 2, { steps: 8 })
+	await page.screenshot({ path: `${out}/outfit-layers-dragging.png` })
+	await page.mouse.up()
+	const levels = await page.$$eval('.wdr-levels section', (sections) => sections.map((section) => [...section.querySelectorAll('.wdr-levels__name')].map((name) => name.textContent.trim()).join(', ')))
+	expect(levels[2] === 'Scarf' && levels[3] === 'Cap, Tote bag', `The layers are ${JSON.stringify(levels)}.`)
+	await shot('outfit-layers')
+	await page.click('button[type="submit"]')
+	await page.waitForSelector('.wdr-outfit')
+	const layered = await page.$$eval('.wdr-level', (all) => all.map((level) => [...level.querySelectorAll('li')].map((piece) => piece.textContent.trim()).join(', ')))
+	expect(layered[2] === 'Scarf', `The stored layers are ${JSON.stringify(layered)}.`)
+	await shot('outfit-layered')
 
 	await page.goto(`${base}/index.php/apps/wardrobe/#/outfits`)
 	await page.waitForFunction(() => document.querySelectorAll('.wdr-card').length === 3)

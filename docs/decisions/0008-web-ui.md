@@ -79,8 +79,8 @@ add a layer when there is one more. So the web UI has no list of layers
 and no such field. The server keeps both: the arrangement of the outfit's
 picture, the flattened list and the Android app use them, and a coat
 starts further out than a shirt because of them. A category made here
-takes the layer of the one above it. The editor of outfits follows in
-milestone 8.
+takes the layer of the one above it. The editor of outfits makes
+layers when they are needed (decision 0009).
 
 ### One store for the lists, no state library
 

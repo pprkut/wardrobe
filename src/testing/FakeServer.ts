@@ -229,6 +229,7 @@ export class FakeServer implements Transport {
 		}
 		if (collection === 'combos') {
 			row.members = (row.members as Array<Record<string, unknown>>).map((member) => ({
+				missing: false,
 				item: null,
 				item_wardrobe: null,
 				combo: null,
@@ -267,18 +268,21 @@ export class FakeServer implements Transport {
 	private flat(combo: Row) {
 		const items: Array<Record<string, unknown>> = []
 		const slots: Array<Record<string, unknown>> = []
+		const missing: Array<Record<string, unknown>> = []
 		const ref = (layer: unknown) => {
 			const found = this.rows.layers.find((row) => row.id === layer)
 			return found === undefined ? null : { id: found.id, wardrobe: found.wardrobe, name: found.name, position: found.position }
 		}
 		const usual = (category: unknown): unknown => {
 			const found = this.rows.categories.find((row) => row.id === category)
-			return found === undefined ? null : found.default_layer ?? usual(found.parent)
+			return found === undefined ? null : found.default_layer
 		}
 		const walk = (members: Array<Record<string, unknown>>, path: string[], forced: unknown, seen: string[]) => {
 			for (const member of members) {
 				const here = [...path, String(member.id)]
-				if (member.type === 'item') {
+				if (member.missing === true) {
+					missing.push({ layer: ref(forced ?? member.layer), path: here })
+				} else if (member.type === 'item') {
 					const item = this.rows.items.find((row) => row.id === member.item)
 					if (item !== undefined && !items.some((entry) => entry.item === item.id)) {
 						items.push({ item: item.id, wardrobe: item.wardrobe, state: item.state, layer: ref(forced ?? member.layer ?? usual(item.category)), path: here })
@@ -294,12 +298,13 @@ export class FakeServer implements Transport {
 			}
 		}
 		walk(combo.members as Array<Record<string, unknown>>, [], null, [combo.id])
-		return { items, slots }
+		return { items, slots, missing }
 	}
 
 	private present(collection: Collection, row: Row): Row {
 		if (collection === 'combos') {
-			return { ...row, unavailable_items: this.flat(row).items.filter((entry) => entry.state === 'retired').length }
+			const flat = this.flat(row)
+			return { ...row, unavailable_items: flat.items.filter((entry) => entry.state === 'retired').length + flat.missing.length }
 		}
 		if (collection !== 'items') {
 			return row

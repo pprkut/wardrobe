@@ -476,7 +476,102 @@ button.wdr-tree__handle {
 	}
 }
 
-.wdr-members > li {
-	padding-block: calc(var(--default-grid-baseline) * 2);
-	border-bottom: 1px solid var(--color-border);
+.wdr-level {
+	padding-block: 4px;
+}
+
+.wdr-level > strong,
+.wdr-level > .wdr-check {
+	min-height: 0;
+}
+
+.wdr-level__pieces {
+	padding-inline-start: 28px;
+}
+
+.wdr-level__pieces > li {
+	padding-block: 2px;
+}
+
+/* What it is made of stays in sight while something is added. */
+.wdr-outfit-edit {
+	display: grid;
+	gap: calc(var(--default-grid-baseline) * 4) calc(var(--default-grid-baseline) * 8);
+	align-items: start;
+}
+
+@media (width >= 1100px) {
+	.wdr-outfit-edit {
+		grid-template-columns: minmax(300px, 440px) minmax(0, 800px);
+	}
+
+	.wdr-outfit-edit__pieces {
+		grid-row: 1 / span 2;
+		grid-column: 2;
+	}
+}
+
+.wdr-outfit-edit .wdr-group .wdr-row > .wdr-field {
+	flex: 1;
+}
+
+.wdr-outfit-edit .wdr-form .wdr-field > input:not([type='checkbox']),
+.wdr-outfit-edit .wdr-group .wdr-row select {
+	width: 100%;
+}
+
+.wdr-outfit-edit .wdr-group .wdr-row {
+	align-items: end;
+}
+
+/* The layers of an outfit, from the body outwards. */
+.wdr-levels {
+	border: 1px solid var(--color-border);
+	border-radius: var(--border-radius-large);
+}
+
+.wdr-levels__head {
+	display: block;
+	padding: 2px 8px;
+}
+
+/* Between two layers: where a new one is made. */
+/* Always as high, so that nothing moves away under the pointer. */
+.wdr-levels__new {
+	height: 22px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin-inline: 8px;
+	font-size: var(--font-size-small, 13px);
+	color: var(--color-text-maxcontrast);
+	border: 1px dashed transparent;
+	border-radius: var(--border-radius-large);
+}
+
+.wdr-levels__new--open {
+	border-color: var(--color-border-maxcontrast);
+}
+
+.wdr-levels__new.wdr-tree__entry--inside {
+	color: var(--color-primary-element-light-text);
+	border-color: var(--color-primary-element);
+}
+
+.wdr-levels .wdr-tree__entry {
+	padding-block: 0;
+}
+
+.wdr-levels .wdr-tree__handle {
+	min-height: 0;
+}
+
+.wdr-levels > section > .wdr-hint {
+	padding: 0 8px 6px;
+}
+
+.wdr-levels__name {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
 }

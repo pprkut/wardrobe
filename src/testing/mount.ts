@@ -46,7 +46,9 @@ export function world() {
 export function dressed() {
 	const w = world()
 	const { server } = w
-	const bottoms = server.seed('categories', { name: 'Bottoms', parent: w.clothing.id, body_zone: 'bottom' })
+	// A category has a layer or none; it takes none from the one above.
+	w.tops.default_layer = w.main.id
+	const bottoms = server.seed('categories', { name: 'Bottoms', parent: w.clothing.id, body_zone: 'bottom', default_layer: w.main.id })
 	const jackets = server.seed('categories', { name: 'Jackets', parent: w.clothing.id, body_zone: 'top', default_layer: w.outer.id })
 	// Without a zone of its own: it has the one of the category above.
 	const boots = server.seed('categories', { name: 'Boots', parent: w.shoes.id })

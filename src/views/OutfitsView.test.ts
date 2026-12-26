@@ -21,7 +21,7 @@ test('the outfits are listed as pictures, and the building blocks on request', a
 	expect(cards[0]!.findAll('.wdr-outfit__member')).toHaveLength(4)
 	expect(cards[0]!.find('img').attributes('src')).toContain('size=256')
 	expect(cards[0]!.find('.wdr-badge').exists()).toBe(false)
-	expect(cards[1]!.find('.wdr-badge').text()).toBe('1 item retired')
+	expect(cards[1]!.find('.wdr-badge').text()).toBe('1 piece can\'t be worn')
 	expect(wrapper.find('[role="status"]').text()).toBe('2 found')
 	expect(button(wrapper, 'New outfit').attributes('href')).toBe('/outfits/new')
 	expect(unnamed(wrapper)).toEqual([])

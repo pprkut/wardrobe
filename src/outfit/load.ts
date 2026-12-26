@@ -26,8 +26,11 @@ export interface Outfit {
 	members: Member[]
 	/** By path, joined with `/`. */
 	leaves: Record<string, Leaf>
-	/** The layers that anything of the outfit is in, innermost first. */
-	layers: LayerRef[]
+	/**
+	 * Where the layers are that anything of the outfit is in, innermost
+	 * first. Layers of two wardrobes in the same place are one.
+	 */
+	layers: number[]
 	flat: FlatCombo
 }
 
@@ -121,13 +124,8 @@ export async function buildOutfit(api: Api, store: Store, combo: Combo, flat: Fl
 		}
 	}
 	order(members, [])
-	const layers = new Map<string, LayerRef>()
-	for (const leaf of Object.values(leaves)) {
-		if (leaf.layer !== null) {
-			layers.set(leaf.layer.id, leaf.layer)
-		}
-	}
-	return { combo, members, leaves, layers: [...layers.values()].sort((a, b) => a.position - b.position), flat }
+	const layers = new Set(Object.values(leaves).flatMap((leaf) => (leaf.layer === null ? [] : [leaf.layer.position])))
+	return { combo, members, leaves, layers: [...layers].sort((a, b) => a - b), flat }
 }
 
 /**

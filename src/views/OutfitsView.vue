@@ -52,7 +52,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 					{{ outfit.combo.name }}
 				</RouterLink>
 				<span v-if="outfit.combo.unavailable_items > 0" class="wdr-badges">
-					<span class="wdr-badge">{{ n('wardrobe', '%n item retired', '%n items retired', outfit.combo.unavailable_items) }}</span>
+					<span class="wdr-badge">{{ n('wardrobe', '%n piece can\'t be worn', '%n pieces can\'t be worn', outfit.combo.unavailable_items) }}</span>
 				</span>
 			</li>
 		</ul>

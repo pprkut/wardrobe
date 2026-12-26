@@ -280,7 +280,9 @@ A combo's members are, each in a layer:
 The layer of a member defaults to the default layer of the item's
 category, and for a nested combo to the layer most of its items are in. It
 can be set per member. A nested combo may be put into a single layer as a
-whole, or keep the layers of its own members.
+whole, or keep the layers of its own members. The editor makes a layer
+when something is dropped between two others, and shows none that nothing
+is in.
 
 ### The picture
 

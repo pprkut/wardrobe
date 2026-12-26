@@ -66,11 +66,11 @@ test('every piece is drawn where the arrangement puts it: an image with its name
 })
 
 test('a layer that is switched off is not drawn', async () => {
-	const { wrapper, w } = await picture({ hidden: ['no-such-layer'] })
+	const { wrapper, w } = await picture({ hidden: [99] })
 	expect(wrapper.findAll('.wdr-outfit__member')).toHaveLength(4)
-	await wrapper.setProps({ hidden: [w.outer.id] })
+	await wrapper.setProps({ hidden: [w.outer.position] })
 	expect(wrapper.findAll('.wdr-outfit__member').map((piece) => piece.text() || piece.find('img').attributes('alt'))).toEqual(['Striped shirt', 'Grey trousers', 'Any of: Shoes'])
-	await wrapper.setProps({ hidden: [w.outer.id, w.main.id] })
+	await wrapper.setProps({ hidden: [w.outer.position, w.main.position] })
 	expect(wrapper.findAll('.wdr-outfit__member').map((piece) => piece.text())).toEqual(['Any of: Shoes'])
 })
 

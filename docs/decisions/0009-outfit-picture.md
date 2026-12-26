@@ -94,6 +94,30 @@ first it went to the outfit's then, so that the same outfit was logged in
 one place or another depending on a permission. A layer is sent only where
 it is one of the event's wardrobe.
 
+### Layers are made by dropping something between two
+
+The editor first had a select per piece with the names of the wardrobe's
+layers. Nobody names layers any more (decision 0008), and a select says
+nothing about what is over what. Now the pieces are listed layer by layer,
+from the body outwards, each in its usual one, and dragged. Dropped between
+two layers, a piece gets a layer of its own; a layer that nothing is in is
+gone. A nested combo keeps its own layers until it is dropped into one.
+
+`src/outfit/layers.ts` turns that into what the server has, on saving:
+
+- A member names a layer only where it isn't its usual one.
+- A new layer takes one of the wardrobe that lies there and that no
+  category uses, so one made for another outfit. If there is none, it is
+  made, and those further out move by one, which changes the order of
+  nothing. One that a category uses isn't taken: the next hat would land
+  beside what was put over the coat.
+- Layers are matched by position, so borrowed things, whose usual layers
+  are of another wardrobe, share a level with own ones.
+
+Layers that no outfit uses any more stay in the wardrobe, to be taken
+again. What is a gap (decision 0005) is shown as one, and is kept, moved or
+taken out.
+
 ### A new address is a new view
 
 The app shell gives the view the address's path as its key. A view

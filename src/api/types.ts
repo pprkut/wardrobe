@@ -170,6 +170,8 @@ export interface Placement {
 export interface ComboMember {
 	id: string
 	type: 'item' | 'combo' | 'slot'
+	/** Whether it is a gap: something the user may not see any more. */
+	missing: boolean
 	item: string | null
 	item_wardrobe: string | null
 	combo: string | null
@@ -200,6 +202,7 @@ export interface LayerRef {
 export interface FlatCombo {
 	items: Array<{ item: string, wardrobe: string, state: ItemStateName, layer: LayerRef | null, path: string[] }>
 	slots: Array<{ category: string, wardrobe: string, layer: LayerRef | null, path: string[] }>
+	missing: Array<{ layer: LayerRef | null, path: string[] }>
 }
 
 export interface WornItem {

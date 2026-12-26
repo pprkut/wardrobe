@@ -12,6 +12,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<h2>{{ t('wardrobe', 'Wear {name}', { name: outfit.combo.name }) }}</h2>
 			<fieldset class="wdr-group">
 				<legend>{{ t('wardrobe', 'What is worn') }}</legend>
+				<p v-if="outfit.flat.missing.length > 0" class="wdr-hint">
+					{{ n('wardrobe', '%n piece isn\'t shared with you any more and is left out.', '%n pieces aren\'t shared with you any more and are left out.', outfit.flat.missing.length) }}
+				</p>
 				<div v-for="row in rows" :key="row.key" class="wdr-field">
 					<label :for="`wdr-wear-${row.key}`">{{ row.label }}</label>
 					<select :id="`wdr-wear-${row.key}`" v-model="row.chosen">

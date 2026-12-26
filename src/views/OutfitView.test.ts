@@ -14,13 +14,14 @@ test('an outfit is shown with its picture, what it is made of and its layers to 
 	expect(wrapper.find('h2').text()).toBe('Walk in the rain')
 	expect(wrapper.findAll('.wdr-outfit__member')).toHaveLength(4)
 	expect(wrapper.find('.wdr-outfit img').attributes('src')).toContain('size=1024')
-	expect(wrapper.findAll('.wdr-list li').map((entry) => entry.text().replace(/\s+/g, ' '))).toEqual([
-		'Striped shirt · Main',
-		'Grey trousers · Main',
-		'Rain jacket · Outerwear',
-		'Any of: Shoes',
+	// By layer from the body outwards, and the layers have no names.
+	expect(wrapper.findAll('.wdr-level').map((level) => [level.find('strong').text(), ...level.findAll('li').map((entry) => entry.text())])).toEqual([
+		['Layer 1', 'Striped shirt', 'Grey trousers'],
+		['Layer 2', 'Rain jacket'],
+		['In no layer', 'Any of: Shoes'],
 	])
-	expect(wrapper.find('.wdr-list a').attributes('href')).toBe(`/items/${w.shirt.wardrobe}/${w.shirt.id}`)
+	expect(wrapper.text()).not.toContain('Outerwear')
+	expect(wrapper.find('.wdr-level a').attributes('href')).toBe(`/items/${w.shirt.wardrobe}/${w.shirt.id}`)
 	const details = Object.fromEntries(wrapper.findAll('dt').map((term) => [term.text(), term.element.nextElementSibling?.textContent?.trim()]))
 	expect(details).toEqual({ Tags: 'outdoors', Note: 'With an umbrella.' })
 	expect(button(wrapper, 'Wear this').attributes('href')).toBe(`/outfits/${w.outfit.wardrobe}/${w.outfit.id}/wear`)
@@ -28,10 +29,10 @@ test('an outfit is shown with its picture, what it is made of and its layers to 
 	expect(unnamed(wrapper)).toEqual([])
 
 	// Without the outer layer: what is under the jacket.
-	expect((field(wrapper, 'Outerwear').element as HTMLInputElement).checked).toBe(true)
-	await field(wrapper, 'Outerwear').setValue(false)
+	expect((field(wrapper, 'Layer 2').element as HTMLInputElement).checked).toBe(true)
+	await field(wrapper, 'Layer 2').setValue(false)
 	expect(wrapper.findAll('.wdr-outfit__member').map((piece) => piece.text() || piece.find('img').attributes('alt'))).toEqual(['Striped shirt', 'Grey trousers', 'Any of: Shoes'])
-	await field(wrapper, 'Outerwear').setValue(true)
+	await field(wrapper, 'Layer 2').setValue(true)
 	expect(wrapper.findAll('.wdr-outfit__member')).toHaveLength(4)
 })
 
@@ -108,4 +109,17 @@ test('an outfit that is not there is said to be not there', async () => {
 	const w = dressed()
 	const { wrapper } = await show(OutfitView, w.server, { wardrobe: w.outfit.wardrobe, id: 'none' })
 	expect(wrapper.find('[role="status"]').text()).toBe('This doesn\'t exist, or is not shared with you.')
+})
+
+test('what is not shared any more is said, and moving a piece keeps it', async () => {
+	const w = dressed()
+	const gap = { id: '00000000-0000-4000-8000-00000000aaaa', type: 'item', missing: true, item: null, item_wardrobe: null, combo: null, combo_wardrobe: null, category: null, layer: null, keep_layers: true, placement: null }
+	;(w.server.rows.combos.find((row) => row.id === w.outfit.id)!.members as unknown[]).push(gap)
+	const { wrapper } = await show(OutfitView, w.server, { wardrobe: w.outfit.wardrobe, id: w.outfit.id })
+	expect(wrapper.findAll('.wdr-outfit__member')).toHaveLength(4)
+	expect(wrapper.text()).toContain('1 more piece isn\'t shared with you any more.')
+	await button(wrapper, 'Arrange the picture').trigger('click')
+	await wrapper.find('button.wdr-outfit__member').trigger('keydown', { key: 'ArrowLeft' })
+	await flushPromises()
+	expect((w.server.sent('PUT', /^\/combos\//).body.members as unknown[]).at(-1)).toEqual(gap)
 })

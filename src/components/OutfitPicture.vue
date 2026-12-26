@@ -48,8 +48,8 @@ import { useStore } from '../store.ts'
 
 const props = withDefaults(defineProps<{
 	outfit: Outfit
-	/** The ids of the layers that are switched off. */
-	hidden?: string[]
+	/** Where the layers are that are switched off. */
+	hidden?: number[]
 	/** Whether members can be moved. */
 	editable?: boolean
 	/** The longer side of the images to ask for. */
@@ -83,7 +83,7 @@ const members = computed((): Member[] => {
 const drawn = computed((): Drawn[] => layout(members.value).flatMap((placed): Drawn[] => {
 	const key = placed.path.join('/')
 	const leaf = props.outfit.leaves[key]
-	if (leaf === undefined || (leaf.layer !== null && props.hidden.includes(leaf.layer.id))) {
+	if (leaf === undefined || (leaf.layer !== null && props.hidden.includes(leaf.layer.position))) {
 		return []
 	}
 	const photo = leaf.item?.photo ?? null

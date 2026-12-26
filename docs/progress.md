@@ -622,8 +622,11 @@ Built:
 - The outfits as a list of pictures (with search, tags, and the
   building blocks on request), the page of an outfit with its layer
   switches and what it is made of, and the editor of its name, tags,
-  note and members: items, combos and slots, each with its layer, in an
-  order.
+  note and members: items, combos and slots, by layer from the body
+  outwards. Layers have no names; one is made by dropping a piece between
+  two others (review, decision 0009).
+- A piece that isn't shared with the user any more is a gap: said on the
+  page, kept, moved or taken out in the editor, left out when worn.
 - "Wear this": every piece can be swapped for another of its category
   or left out, slots are filled, other items added; day, time, status,
   occasion, rating and note. It is logged in the wardrobe of who wears it.

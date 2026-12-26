@@ -46,7 +46,7 @@ test('an outfit is read with its nested combos, each piece with its name, zone a
 		[slot!.id]: ['slot', 'Shoes', null],
 	})
 	// Only the layers that something is in, the innermost first.
-	expect(outfit.layers.map((layer) => layer.name)).toEqual(['Main', 'Outerwear'])
+	expect(outfit.layers).toEqual([w.main.position, w.outer.position])
 })
 
 test('an item that is in an outfit twice is drawn once, and a combo inside itself ends', async () => {
