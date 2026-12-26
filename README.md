@@ -28,7 +28,7 @@ In English and German.
 
 Wardrobe is in the app menu once an administrator has enabled it. The
 first time you open it, your wardrobe is made with a starting set of
-categories, layers and kinds of care, in your language. All of it is
+categories and kinds of care, in your language. All of it is
 yours to rename, extend or delete.
 
 - **Items.** "New item" asks for a category and whatever else you want
@@ -62,8 +62,8 @@ an outfit say on the page which keys they use.
 
 ### Requirements
 
-- Nextcloud 34 or 35, PHP 8.3 or newer with the GD extension (JPEG, PNG
-  and WebP) and the Zip extension.
+- Nextcloud 34 or 35, PHP 8.3 or newer with the extensions GD (JPEG,
+  PNG and WebP), Exif and Zip.
 - SQLite, MariaDB/MySQL or PostgreSQL. The tests run on SQLite and
   PostgreSQL.
 - Background jobs run by cron. Wardrobe has two: one prunes the record of
