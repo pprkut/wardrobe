@@ -157,6 +157,7 @@ import { t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day, itemName } from '../text.ts'
+import { newId } from '../uuid.ts'
 
 const props = defineProps<{ wardrobe: string, id: string }>()
 
@@ -221,7 +222,7 @@ async function write(change: Partial<PackingList>): Promise<void> {
  */
 async function add(type: PackingMember['type']): Promise<void> {
 	const chosen = type === 'item' ? addingItem : addingCombo
-	const member = { id: crypto.randomUUID(), type, item: type === 'item' ? chosen.value : null, combo: type === 'combo' ? chosen.value : null, packed: false }
+	const member = { id: newId(), type, item: type === 'item' ? chosen.value : null, combo: type === 'combo' ? chosen.value : null, packed: false }
 	await write({ members: [...(list.value?.members ?? []), member] })
 	chosen.value = ''
 }

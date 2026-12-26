@@ -171,6 +171,7 @@ import { n, t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day, itemName, today } from '../text.ts'
+import { newId } from '../uuid.ts'
 
 interface Row {
 	/** The item, as `wardrobe/id`. */
@@ -271,7 +272,7 @@ async function takeOutfit(): Promise<void> {
 async function save(): Promise<void> {
 	const [outfitWardrobe, outfit] = form.outfit === '' ? [null, null] : form.outfit.split('/')
 	const done = await task.run(async () => {
-		await store.api.put<WearEvent>(`/wear-events/${existing.value?.id ?? crypto.randomUUID()}`, {
+		await store.api.put<WearEvent>(`/wear-events/${existing.value?.id ?? newId()}`, {
 			wardrobe: home.value,
 			date: form.date,
 			time: form.time === '' ? null : form.time,

@@ -62,6 +62,7 @@ import { n, t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day } from '../text.ts'
+import { newId } from '../uuid.ts'
 
 const store = useStore()
 const router = useRouter()
@@ -93,7 +94,7 @@ function period(list: PackingList): string {
  * Makes the list and opens it, to put things on it.
  */
 async function make(): Promise<void> {
-	const id = crypto.randomUUID()
+	const id = newId()
 	let made: PackingList | null = null
 	await task.run(async () => {
 		made = await store.api.put<PackingList>(`/packing-lists/${id}`, {
