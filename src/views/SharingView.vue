@@ -64,7 +64,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<form class="wdr-form" @submit.prevent="share">
 				<h4>{{ t('wardrobe', 'Share your wardrobe') }}</h4>
 				<p>
-					{{ t('wardrobe', 'Whoever you share it with sees everything in it: items, photos, outfits, what was worn and when. With "look and change" they can also change all of it, but not share, export or delete it.') }}
+					{{ t('wardrobe', '"Look" is for borrowing: they see your items, photos and outfits, how often something was worn and whether it needs care, and can log that they wore or washed it. "Look and change" is for owning things together: they also see who wore what and when, and can change everything, but not share, export or delete it.') }}
 				</p>
 				<div class="wdr-row">
 					<div class="wdr-field">

@@ -17,6 +17,9 @@ wearing an item of someone else, when a wear counts as "since the last
 care", and what "its history stays attached" means for each kind of
 history when an item moves.
 
+> Changed by [decision 0014](0014-borrowers-and-co-owners.md): only who
+> may edit sees what others logged, and by whom.
+
 ## Decisions
 
 ### A wear event belongs to a wardrobe and is shown in two ways

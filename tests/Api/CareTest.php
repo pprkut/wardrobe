@@ -169,14 +169,16 @@ final class CareTest extends ApiTestCase {
 		self::grant('bob', 'user', 'alice', 'edit');
 		self::assertError(422, 'validation_failed', $alice->put('/care-events/' . self::uuid(), ['items' => [$shirt, $bobs], 'kind' => $kind]));
 
-		// Care is logged where the item is. What others logged is not for
-		// who may only view.
+		// Care is logged where the item is. What others logged is nothing
+		// to who may only view.
 		$carols = self::make('/care-events', ['items' => [$socks], 'kind' => $other], 'carol');
 		$logged = $alice->get("/care-events/$carols")->json();
 		self::assertSame([$wardrobe, 'carol', gmdate('Y-m-d')], [$logged['wardrobe'], $logged['logged_by'], $logged['date']]);
-		self::assertSame($event, $bob->get("/care-events/$id")->json());
+		self::assertSame($event, $carol->get("/care-events/$id")->json());
+		self::assertError(404, 'not_found', $bob->get("/care-events/$id"));
+		self::assertSame([], self::all($bob, '/care-events', ['item' => $shirt]));
 		self::assertError(403, 'forbidden', $bob->put("/care-events/$id", ['note' => 'Mine.'] + $event));
-		self::assertError(403, 'forbidden', $bob->delete("/care-events/$id"));
+		self::assertError(404, 'not_found', $bob->delete("/care-events/$id"));
 
 		self::assertSame([$carols, $id], self::ids(self::all($alice, '/care-events', ['wardrobe' => $wardrobe])));
 		self::assertSame([$id], self::ids(self::all($alice, '/care-events', ['item' => $shirt])));
@@ -218,12 +220,16 @@ final class CareTest extends ApiTestCase {
 		foreach (['alice', 'bob', 'erin'] as $user) {
 			self::assertFalse(self::as($user)->get("/items/$shirt")->json()['care_due'], $user);
 		}
-		// It is his to correct, and that of who may edit; not of others.
+		// It is his to correct, and that of who may edit; others who only
+		// look don't learn of it.
 		self::assertSame(200, $bob->put("/care-events/$id", ['note' => 'At 30 degrees.'] + $made->json())->status);
-		$event = self::as('erin')->get("/care-events/$id")->json();
+		self::assertSame([$id], self::ids(self::all($bob, '/care-events')));
+		self::assertError(404, 'not_found', self::as('erin')->get("/care-events/$id"));
+		self::assertSame([], self::all(self::as('erin'), '/care-events'));
+		$event = self::as('carol')->get("/care-events/$id")->json();
 		self::assertSame('At 30 degrees.', $event['note']);
 		self::assertError(403, 'forbidden', self::as('erin')->put("/care-events/$id", ['note' => 'No.'] + $event));
-		self::assertError(403, 'forbidden', self::as('erin')->delete("/care-events/$id"));
+		self::assertError(404, 'not_found', self::as('erin')->delete("/care-events/$id"));
 		self::assertSame('bob', self::as('carol')->put("/care-events/$id", ['note' => 'At 40 degrees.'] + $event)->json()['logged_by']);
 		// Nothing else in the wardrobe is his to change.
 		self::assertError(403, 'forbidden', $bob->put('/care-kinds/' . self::uuid(), ['wardrobe' => $wardrobe, 'name' => 'Mine']));

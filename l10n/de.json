@@ -426,7 +426,6 @@
     "Stop sharing with {name}": "Nicht mehr mit {name} teilen",
     "Stop sharing": "Nicht mehr teilen",
     "Share your wardrobe": "Deinen Kleiderschrank teilen",
-    "Whoever you share it with sees everything in it: items, photos, outfits, what was worn and when. With \"look and change\" they can also change all of it, but not share, export or delete it.": "Mit wem du ihn teilst, sieht alles darin: Teile, Fotos, Outfits, was wann getragen wurde. Mit „ansehen und ändern“ kann die Person auch alles ändern, aber nicht teilen, exportieren oder löschen.",
     "A user": "Einer Person",
     "A group": "Einer Gruppe",
     "Name of the group": "Name der Gruppe",
@@ -602,7 +601,9 @@
     "_%n piece isn't shared with you any more and is left out._::_%n pieces aren't shared with you any more and are left out._": [
       "%n Teil ist nicht mehr mit dir geteilt und wird weggelassen.",
       "%n Teile sind nicht mehr mit dir geteilt und werden weggelassen."
-    ]
+    ],
+    "Nothing logged by you.": "Von dir ist nichts eingetragen.",
+    "\"Look\" is for borrowing: they see your items, photos and outfits, how often something was worn and whether it needs care, and can log that they wore or washed it. \"Look and change\" is for owning things together: they also see who wore what and when, and can change everything, but not share, export or delete it.": "„Ansehen“ ist zum Ausleihen: Man sieht deine Teile, Fotos und Outfits, wie oft etwas getragen wurde und ob es Pflege braucht, und kann eintragen, dass man es getragen oder gewaschen hat. „Ansehen und ändern“ ist für gemeinsamen Besitz: Man sieht auch, wer was wann getragen hat, und kann alles ändern, aber nicht teilen, exportieren oder löschen."
   },
   "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -22,8 +22,9 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 
 /**
  * Care events (docs/spec.md §8): one or several items of a wardrobe, a
- * kind of care of that wardrobe, and a date. They are seen by whoever
- * may see one of their items, with the items they may see.
+ * kind of care of that wardrobe, and a date. They are seen by who may
+ * edit the wardrobe and by who logged them (Viewer::history()), with the
+ * items they may see.
  */
 class CareService extends EntityService {
 	private const MAX_ITEMS = 200;
@@ -60,7 +61,7 @@ class CareService extends EntityService {
 
 	#[\Override]
 	protected function sees(Viewer $viewer, array $row, WardrobeAccess $wardrobe): bool {
-		return $this->visibleItems($viewer, (int)$row['id']) !== [];
+		return $viewer->history($wardrobe, (string)$row['logged_by']) && $this->visibleItems($viewer, (int)$row['id']) !== [];
 	}
 
 	/**

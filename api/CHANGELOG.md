@@ -10,6 +10,11 @@ Within `v1`, changes only add.
 
 ## Unreleased
 
+- Who may only look at a wardrobe (`permission: view`) no longer gets the
+  wear events and care events others logged, nor their occasions as
+  suggestions. The numbers of the items stay. Who may edit gets them as
+  before. No shape changed; every cursor of `/changes` answers `reset`
+  once.
 - `PUT /grants/{id}` answers 403 with the code `sharing_restricted` when
   the administrator doesn't allow the sharing. `message` says why, in the
   user's language, and is meant to be shown.

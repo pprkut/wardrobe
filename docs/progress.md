@@ -1059,3 +1059,18 @@ is a branch from `master` each.
 - The app needs Nextcloud 34.0.2 now, where the event it asks was added.
 
 Decided: [decision 0013](decisions/0013-sharing-restrictions.md).
+
+### Borrowers and co-owners — `borrowers-history`
+
+- Who may only look at a wardrobe sees the wears and the care they logged
+  themselves; who may edit sees all of it, with who it was. Before, who
+  could only look learned who else used a wardrobe, also from the
+  suggestions for occasions.
+- The change feed tells a borrower nothing of the events of others, and
+  every client starts over once.
+- The sharing view says what the two permissions are for, and the page of
+  an item doesn't claim that nothing was logged when the user just may not
+  see it.
+- Known: who may edit learns of everyone else who logs something.
+
+Decided: [decision 0014](decisions/0014-borrowers-and-co-owners.md).

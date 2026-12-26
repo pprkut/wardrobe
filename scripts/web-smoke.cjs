@@ -505,9 +505,17 @@ async function sharing(browser, page, shot, watch) {
 			throw new Error(`The second user's page is not in German: "${heading}", "${mark}".`)
 		}
 		await picture('shared-items-de')
-		for (const [path, selector] of [['outfits', '.wdr-grid'], ['calendar', 'table.wdr-calendar'], ['packing-lists', '.wdr-packing'], ['statistics', 'table.wdr-totals']]) {
+		for (const [path, selector] of [['outfits', '.wdr-grid'], ['packing-lists', '.wdr-packing'], ['statistics', 'table.wdr-totals']]) {
 			await other.goto(`${base}/index.php/apps/wardrobe/#/${path}`)
 			await other.waitForSelector(`${selector} .wdr-shared, ${selector} ~ * .wdr-shared`)
+		}
+
+		// Who may only look isn't told what the first user wore.
+		await other.goto(`${base}/index.php/apps/wardrobe/#/calendar`)
+		await other.waitForSelector('table.wdr-calendar')
+		await other.waitForLoadState('networkidle')
+		if (await other.$('.wdr-calendar__events li') !== null) {
+			throw new Error('The calendar shows what someone else logged.')
 		}
 
 		// Left out of the lists.

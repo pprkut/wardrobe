@@ -45,14 +45,25 @@ final class WallTest extends WallTestCase {
 			self::assertSame('Northwind', $client->get('/suggestions', ['field' => 'brand'])->json()['items'][0]['value']);
 			self::assertCount(2, self::all($client, '/combos', ['wardrobe' => $this->wardrobe]), $insider);
 			self::assertCount(2, $client->get('/combos/' . $this->things['combo'][1] . '/items')->json()['items']);
-			self::assertCount(2, self::all($client, '/wear-events', ['wardrobe' => $this->wardrobe]), $insider);
-			self::assertCount(1, self::all($client, '/care-events', ['wardrobe' => $this->wardrobe]), $insider);
-			self::assertSame('Commute', $client->get('/suggestions', ['field' => 'occasion'])->json()['items'][0]['value']);
+			$logged = $insider === self::EDITOR;
+			self::assertCount($logged ? 2 : 0, self::all($client, '/wear-events', ['wardrobe' => $this->wardrobe]), $insider);
+			self::assertCount($logged ? 1 : 0, self::all($client, '/care-events', ['wardrobe' => $this->wardrobe]), $insider);
+			self::assertSame($logged ? ['Commute'] : [], array_column($client->get('/suggestions', ['field' => 'occasion'])->json()['items'], 'value'));
 			self::assertSame(1, $client->get('/items/' . $this->things['item'][0])->json()['wear_count']);
 			self::assertCount(2, $client->get('/packing-lists/' . $this->things['packing_list'][0])->json()['members'], $insider);
 			$statistics = $client->get('/statistics', ['wardrobe' => $this->wardrobe])->json();
 			self::assertSame(2, $statistics['totals']['wears'], $insider);
 			self::assertSame('Sport', $statistics['by_category'][0]['name'], $insider);
+		}
+	}
+
+	public function testWhatOthersLoggedIsNothingToWhoMayOnlyLook(): void {
+		foreach (['wear_event' => '/wear-events', 'care_event' => '/care-events'] as $kind => $path) {
+			self::assertNotSame([], $this->things[$kind], $kind);
+			foreach ($this->things[$kind] as $id) {
+				self::assertSame(200, self::as(self::EDITOR)->get("$path/$id")->status, $kind);
+				Wall::assertAsIfUnknown(self::as(self::VIEWER), $kind, $id, ['wardrobe' => $this->wardrobe]);
+			}
 		}
 	}
 
@@ -361,9 +372,17 @@ final class WallTest extends WallTestCase {
 			'date' => '2026-11-03', 'time' => '18:00', 'outfit' => $outfit, 'note' => 'To the concert.', 'rating' => 5, 'occasion' => 'Concert',
 			'items' => [['item' => $hat], ['item' => $jacket]],
 		], 'frank');
-		foreach ($grantees as $grantee) {
+		// Who may only look sees that the jacket was worn, not the event.
+		Wall::assertAsIfUnknown(self::as(self::VIEWER), 'wear_event', $franks, ['wardrobe' => $franksWardrobe]);
+		self::assertSame(2, self::as(self::VIEWER)->get("/items/$jacket")->json()['wear_count']);
+		foreach (Wall::survey(self::as(self::VIEWER)) as $path => $answer) {
+			foreach ([$hat, $outfit, $franks, $franksWardrobe, 'Concert', 'concert', 'borrowed', 'frank'] as $hidden) {
+				self::assertStringNotContainsString($hidden, $answer, "$path tells the viewer about frank.");
+			}
+		}
+		foreach ([self::EDITOR] as $grantee) {
 			$client = self::as($grantee);
-			// The jacket they may see was worn: that, when and by whom.
+			// The jacket was worn: that, when and by whom.
 			$seen = $client->get("/wear-events/$franks");
 			self::assertSame(200, $seen->status, $seen->body);
 			self::assertSame([
@@ -402,11 +421,12 @@ final class WallTest extends WallTestCase {
 			Wall::assertAsIfUnknown(self::as($grantee), 'care_event', $cared, ['wardrobe' => $franksWardrobe]);
 		}
 
-		// In the owner's wardrobe: the jacket with frank's hat. The
-		// grantees see the event, and not the hat in it.
+		// In the owner's wardrobe: the jacket with frank's hat. Who may edit
+		// sees the event, and not the hat in it; who may only look, nothing.
 		$mixed = self::make('/wear-events', ['date' => '2026-11-05', 'note' => 'With the hat.', 'items' => [['item' => $jacket], ['item' => $hat]]]);
 		self::assertCount(2, $owner->get("/wear-events/$mixed")->json()['items']);
-		foreach ($grantees as $grantee) {
+		Wall::assertAsIfUnknown(self::as(self::VIEWER), 'wear_event', $mixed, ['wardrobe' => $this->wardrobe]);
+		foreach ([self::EDITOR] as $grantee) {
 			$client = self::as($grantee);
 			$seen = $client->get("/wear-events/$mixed")->json();
 			self::assertSame([[$jacket], 'With the hat.', false], [array_column($seen['items'], 'item'), $seen['note'], $seen['partial']]);

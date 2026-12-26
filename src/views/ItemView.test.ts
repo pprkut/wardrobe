@@ -248,3 +248,17 @@ test('an item that doesn\'t exist for the user is said to be missing', async () 
 	expect(wrapper.find('[role="status"]').text()).toBe('This doesn\'t exist, or is not shared with you.')
 	expect(wrapper.find('h2').exists()).toBe(false)
 })
+
+test('who may only look is not told that nothing was logged, only that they logged nothing', async () => {
+	const w = one()
+	w.server.rows['wear-events'].length = 0
+	w.server.rows['care-events'].length = 0
+	const { wrapper, store } = await show(ItemView, w.server, { wardrobe: w.item.wardrobe, id: w.item.id }, () => {
+		w.server.wardrobes[0]!.permission = 'view'
+	})
+	expect(store.canEdit(w.item.wardrobe)).toBe(false)
+	const history = wrapper.find('section[aria-label="History"]').text()
+	expect(history).toContain('Nothing logged by you.')
+	expect(history).not.toContain('Not worn yet.')
+	expect(history).not.toContain('No care recorded.')
+})

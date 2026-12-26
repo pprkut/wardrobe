@@ -290,8 +290,12 @@ final class WearTest extends ApiTestCase {
 			self::assertNotSame($before['etag'], $item['etag']);
 		}
 		self::assertSame([$shirt], self::ids(self::all(self::as('carol'), '/items', ['care_due' => 'true'])));
-		// The others see when, and that it was bob.
-		foreach (['alice', 'carol'] as $user) {
+		// The owner, and who may edit, see when, and that it was bob; carol
+		// only sees the numbers.
+		self::grant('alice', 'user', 'dave', 'edit');
+		self::assertSame([], self::all(self::as('carol'), '/wear-events'));
+		self::assertError(404, 'not_found', self::as('carol')->get("/wear-events/$second"));
+		foreach (['alice', 'dave'] as $user) {
 			$events = self::all(self::as($user), '/wear-events');
 			self::assertSame(['2026-06-03', '2026-06-01'], array_column($events, 'date'));
 			self::assertSame(['bob', 'bob'], array_column($events, 'logged_by'));
@@ -325,13 +329,18 @@ final class WearTest extends ApiTestCase {
 		self::assertSame([], self::all(self::as('carol'), '/wear-events', ['item' => $shirt]));
 		self::assertError(404, 'not_found', self::as('carol')->get("/wear-events/$alone"));
 
-		// Once it was worn, whoever sees an item sees that.
+		// Once it was worn, who may edit sees that of the item: carol of
+		// both, alice of her own.
 		self::assertSame(200, $bob->put("/wear-events/$plan", ['status' => 'worn'] + $bob->get("/wear-events/$plan")->json())->status);
-		foreach (['alice', 'carol'] as $user) {
-			self::assertEqualsCanonicalizing([$shirt, $carols], array_column(self::as($user)->get("/wear-events/$plan")->json()['items'], 'item'));
+		foreach (['alice' => [$shirt], 'carol' => [$shirt, $carols]] as $user => $items) {
+			self::assertEqualsCanonicalizing($items, array_column(self::as($user)->get("/wear-events/$plan")->json()['items'], 'item'));
 		}
-		// Who sees bob's wardrobe sees his plans, with the items they may see.
-		self::grant('bob', 'user', 'dave', 'view');
+		// Who may edit bob's wardrobe sees his plans, with the items they
+		// may see; who may only look at it doesn't.
+		self::grant('bob', 'user', 'erin', 'view');
+		self::assertSame([], self::all(self::as('erin'), '/wear-events'));
+		self::assertError(404, 'not_found', self::as('erin')->get("/wear-events/$alone"));
+		self::grant('bob', 'user', 'dave', 'edit');
 		$whole = self::as('dave')->get("/wear-events/$alone")->json();
 		self::assertSame([[], 'bob', false], [$whole['items'], $whole['logged_by'], $whole['partial']]);
 	}
