@@ -62,7 +62,7 @@ an outfit say on the page which keys they use.
 
 ### Requirements
 
-- Nextcloud 34 or 35, PHP 8.3 or newer with the extensions GD (JPEG,
+- Nextcloud 34 (from 34.0.2) or 35, PHP 8.3 or newer with the extensions GD (JPEG,
   PNG and WebP), Exif and Zip.
 - SQLite, MariaDB/MySQL or PostgreSQL. The tests run on SQLite and
   PostgreSQL.
@@ -102,7 +102,10 @@ they first open the app.
 Users share their wardrobe with users and groups of the same server. To
 find someone, the sharing view uses Nextcloud's own search, so your
 settings for who may be found when sharing apply; a full account name can
-always be typed. There are no public links and no sharing with other
+always be typed. Your restrictions of sharing hold for wardrobes, too:
+whether users may share, who is excluded, only within their own groups,
+and not with groups. What was shared before a restriction stays until its
+owner removes it. There are no public links and no sharing with other
 servers.
 
 ### Pretty images (optional, off by default)

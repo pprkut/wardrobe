@@ -11,7 +11,6 @@ namespace OCA\Wardrobe\Listener;
 
 use OCA\Wardrobe\Db\Db;
 use OCA\Wardrobe\Db\Tables;
-use OCA\Wardrobe\Service\ChangeLog;
 use OCA\Wardrobe\Service\GrantService;
 use OCA\Wardrobe\Service\WardrobeProvisioner;
 use OCP\EventDispatcher\Event;
@@ -31,7 +30,7 @@ class PrincipalDeletedListener implements IEventListener {
 	public function __construct(
 		private readonly Db $db,
 		private readonly WardrobeProvisioner $provisioner,
-		private readonly ChangeLog $changes,
+		private readonly GrantService $grants,
 	) {
 	}
 
@@ -48,14 +47,6 @@ class PrincipalDeletedListener implements IEventListener {
 	}
 
 	private function deleteGrantsTo(string $type, string $id): void {
-		$this->db->transaction(function () use ($type, $id): void {
-			$rows = $this->db->select(Tables::GRANTS, ['grantee_type' => $type, 'grantee' => $id]);
-			$ids = array_map(static fn (array $row): int => (int)$row['id'], $rows);
-			$this->db->delete(Tables::GRANT_PREFS, ['grant_id' => $ids]);
-			$this->db->delete(Tables::GRANTS, ['id' => $ids]);
-			foreach ($rows as $row) {
-				$this->changes->deleted((int)$row['wardrobe_id'], GrantService::KIND, (string)$row['uuid']);
-			}
-		});
+		$this->grants->end($this->db->select(Tables::GRANTS, ['grantee_type' => $type, 'grantee' => $id]));
 	}
 }

@@ -11,11 +11,13 @@ namespace OCA\Wardrobe\AppInfo;
 
 use OCA\Wardrobe\Http\ApiMiddleware;
 use OCA\Wardrobe\Listener\PrincipalDeletedListener;
+use OCA\Wardrobe\Listener\UserLeftGroupListener;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\Group\Events\GroupDeletedEvent;
+use OCP\Group\Events\UserRemovedEvent;
 use OCP\User\Events\UserDeletedEvent;
 
 class Application extends App implements IBootstrap {
@@ -33,6 +35,7 @@ class Application extends App implements IBootstrap {
 		$context->registerMiddleware(ApiMiddleware::class);
 		$context->registerEventListener(UserDeletedEvent::class, PrincipalDeletedListener::class);
 		$context->registerEventListener(GroupDeletedEvent::class, PrincipalDeletedListener::class);
+		$context->registerEventListener(UserRemovedEvent::class, UserLeftGroupListener::class);
 	}
 
 	#[\Override]

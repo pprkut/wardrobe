@@ -220,12 +220,8 @@ Measured:
 
 Open:
 
-- **To be done before the app is installed on a real server:** grants
-  ignore the administrator's settings for sharing (sharing only with
-  members of one's own groups, sharing with groups switched off, users
-  who may not share at all). Anyone can grant their wardrobe to any user
-  or group. The maintainer decided to do it after the review of the
-  milestones.
+- Grants ignored the administrator's settings for sharing. Done after the
+  review; see "After the milestones".
 
 ### 2. Categories and the other lists — `m02-categories`
 
@@ -1046,3 +1042,20 @@ Open:
 - A grant to a group the user is in and a grant to the user on the same
   wardrobe are two rows in "Shared with you", each with its own switch;
   the wardrobe counts as merged if one of them is.
+
+## After the milestones
+
+Reviewed by the maintainer and merged in December 2026. What comes after
+is a branch from `master` each.
+
+### The administrator's restrictions of sharing — `sharing-restrictions`
+
+- A grant is refused where the server would refuse a share (403,
+  `sharing_restricted`): sharing switched off, users who may not share,
+  only within one's own groups, not with groups. Lowering and removing
+  always work, and what was granted before stays.
+- Within one's own groups only, a grant ends when two users have no group
+  in common any more.
+- The app needs Nextcloud 34.0.2 now, where the event it asks was added.
+
+Decided: [decision 0013](decisions/0013-sharing-restrictions.md).

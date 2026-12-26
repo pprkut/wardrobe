@@ -10,6 +10,9 @@ Within `v1`, changes only add.
 
 ## Unreleased
 
+- `PUT /grants/{id}` answers 403 with the code `sharing_restricted` when
+  the administrator doesn't allow the sharing. `message` says why, in the
+  user's language, and is meant to be shown.
 - Items have `wears_before_care`: after how many wears they want care, if
   it isn't what their category says. `care_due` follows it, so a client
   that works out `care_due` itself has to look there first. A `PUT`

@@ -96,3 +96,17 @@ test('what was received is listed with who it came through, and merged by choice
 	await flushPromises()
 	expect(store.sharedBy(bobs.wardrobe)).toBe('Bob')
 })
+
+test('what the administrator doesn\'t allow is said in the server\'s words, and a grant shows what holds', async () => {
+	const w = world()
+	const { wrapper } = await show(SharingView, w.server)
+	await field(wrapper, 'Account name').setValue('bob')
+	await wrapper.find('form').trigger('submit')
+	await flushPromises()
+
+	w.server.fail('PUT', /^\/grants\//, 403, { code: 'sharing_restricted', message: 'Sharing is not allowed for you.' })
+	await wrapper.find('select[aria-label="What Bob may do"]').setValue('edit')
+	await flushPromises()
+	expect(wrapper.find('[role="status"]').text()).toBe('Sharing is not allowed for you.')
+	expect((wrapper.find('select[aria-label="What Bob may do"]').element as HTMLSelectElement).value).toBe('view')
+})
