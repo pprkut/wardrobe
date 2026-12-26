@@ -966,7 +966,8 @@ Built:
 Fixed in the maintainer's review:
 
 - The German of the texts the review changed or added in milestones 4 to
-  10 (549 texts now), and the texts it removed.
+  10 (549 texts now), and the texts it removed. German is nice to have:
+  a text without it is named by `just l10n` and no failure any more.
 - Names in the sharing view, the marks and the pickers are shown as they
   were typed, and sharing works on plain http (`newId`).
 - The table of an import has no row for layers, which the web UI doesn't

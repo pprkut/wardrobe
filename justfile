@@ -76,8 +76,8 @@ web-types:
 web-unit:
     npx vitest run
 
-# The translations in l10n/: every text of the code is translated, with
-# its placeholders, and nothing is left over.
+# The translations in l10n/: placeholders are kept and the built files are
+# current. Texts without a translation are named, and are no failure.
 l10n:
     node scripts/l10n.mjs check
 

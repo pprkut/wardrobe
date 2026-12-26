@@ -74,11 +74,13 @@ wardrobe as empty.
 
 `l10n/de.json` in Nextcloud's format, informal ("du"), as Nextcloud's
 own `de` is. `scripts/l10n.mjs` reads the texts out of the code (`t()`
-and `n()` in the web UI, `$l->t()` in the seed) and fails if one is not
-translated, a translation has other placeholders, one is left over, or
-`de.js` (which the browser loads) is not what `de.json` says. It runs
-with the static checks, so a new text without a translation doesn't
-pass. There is no `.pot` file and no Transifex setup: when translators
+and `n()` in the web UI, `$l->t()` in the seed) and fails if a
+translation has other placeholders, or `de.js` (which the browser loads)
+is not what `de.json` says. It runs with the static checks. A text
+without a translation and a left-over one are named, but pass: at first
+they failed, but the German is nice to have (the maintainer,
+2026-12-26), and must not hold up a change. Such a text is shown in
+English. There is no `.pot` file and no Transifex setup: when translators
 join, their tool reads the same files.
 
 Not translated: messages the server writes into an error (`message` of
@@ -125,7 +127,7 @@ Those are the maintainer's, with publishing.
   passes `store.mine`; the test `what is shared with a user is marked in
   every view …` in `src/App.test.ts` walks the views and is where a new
   one is added.
-- A new text needs its German before `just check-light` passes.
+- A new text needs no German; `just l10n` says which have none.
 - The screenshots in `info.xml` point at the default branch of the
   repository on GitHub. They load only once the repository is public
   and this branch is merged.

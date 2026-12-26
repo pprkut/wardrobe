@@ -5,9 +5,10 @@
 // The translations of the app (l10n/<language>.json, in Nextcloud's
 // format) against the texts in the code.
 //
-//   scripts/l10n.mjs check       every text is translated, nothing is left
-//                                over, placeholders are kept, and the .js
-//                                file Nextcloud loads says the same
+//   scripts/l10n.mjs check       placeholders are kept, and the .js file
+//                                Nextcloud loads says the same; texts without
+//                                a translation (shown in English) and left-over
+//                                ones are only named
 //   scripts/l10n.mjs write       writes the .js files from the .json files
 //   scripts/l10n.mjs texts       prints the texts of the code, as JSON
 
@@ -119,6 +120,7 @@ if (command === 'texts') {
 } else if (command === 'check') {
 	const wanted = texts()
 	const problems = []
+	const notes = []
 	if (languages.length === 0) {
 		problems.push('There is no translation in l10n/.')
 	}
@@ -128,7 +130,7 @@ if (command === 'texts') {
 		for (const [key, path] of wanted) {
 			const translated = has[key]
 			if (translated === undefined) {
-				problems.push(`${language}: not translated (${path}): ${key}`)
+				notes.push(`${language}: not translated (${path}): ${key}`)
 				continue
 			}
 			const plural = key.startsWith('_') && key.includes('_::_')
@@ -147,7 +149,7 @@ if (command === 'texts') {
 		}
 		for (const key of Object.keys(has)) {
 			if (!wanted.has(key)) {
-				problems.push(`${language}: translated, but not in the code any more: ${key}`)
+				notes.push(`${language}: translated, but not in the code any more: ${key}`)
 			}
 		}
 		let loaded = ''
@@ -160,11 +162,14 @@ if (command === 'texts') {
 			problems.push(`${language}: l10n/${language}.js is not what l10n/${language}.json says. Run: just l10n-write`)
 		}
 	}
+	if (notes.length > 0) {
+		process.stdout.write(notes.join('\n') + '\n')
+	}
 	if (problems.length > 0) {
 		process.stderr.write(problems.join('\n') + '\n')
 		process.exit(1)
 	}
-	process.stdout.write(`${wanted.size} texts, translated into: ${languages.join(', ')}\n`)
+	process.stdout.write(`${wanted.size} texts, languages: ${languages.join(', ')}\n`)
 } else {
 	process.stderr.write('Usage: scripts/l10n.mjs check|write|texts\n')
 	process.exit(2)
