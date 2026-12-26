@@ -461,7 +461,14 @@ final class PrettyTest extends ApiTestCase {
 		// what was sent.
 		$log = Prettifier::log();
 		self::assertStringContainsString($leaking, $log);
-		$line = array_values(array_filter(explode("\n", $log), static fn (string $line): bool => str_contains($line, $leaking)))[0];
+		// The app's own line: the server may log others that have the id
+		// in the address of the request.
+		$lines = array_values(array_filter(
+			explode("\n", $log),
+			static fn (string $line): bool => str_contains($line, $leaking) && (json_decode($line, true)['app'] ?? null) === 'wardrobe',
+		));
+		self::assertCount(1, $lines);
+		$line = $lines[0];
 		self::assertStringContainsString('provider_failed', $line);
 		self::assertStringContainsString('RuntimeException', $line);
 		self::assertStringNotContainsString($key, $log);
