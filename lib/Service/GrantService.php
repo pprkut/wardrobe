@@ -35,6 +35,7 @@ class GrantService {
 		private readonly AccessService $access,
 		private readonly Principals $principals,
 		private readonly ChangeLog $changes,
+		private readonly SharingRules $rules,
 		private readonly Time $time,
 	) {
 	}
@@ -91,6 +92,15 @@ class GrantService {
 				throw new ApiException(Http::STATUS_CONFLICT, 'grant_exists', 'There is a grant for this grantee and scope already.');
 			}
 
+			// Taking something back is always possible; giving more needs
+			// the administrator's leave.
+			if ($row === null
+				|| $row['scope'] !== $values['scope'] || $row['scope_ref'] !== $values['scope_ref']
+				|| $row['grantee_type'] !== $values['grantee_type'] || $row['grantee'] !== $values['grantee']
+				|| ($row['permission'] !== 'edit' && $values['permission'] === 'edit')) {
+				$this->rules->require($viewer->userId, $values['grantee_type'], $values['grantee']);
+			}
+
 			$now = $this->time->nowMs();
 			if ($row === null) {
 				$this->db->insert(Tables::GRANTS, $values + [
@@ -136,6 +146,27 @@ class GrantService {
 			$this->db->delete(Tables::GRANT_PREFS, ['grant_id' => (int)$row['id']]);
 			$this->db->delete(Tables::GRANTS, ['id' => (int)$row['id']]);
 			$this->changes->deleted($viewer->own()->id, self::KIND, $uuid);
+			$this->access->forget();
+		});
+	}
+
+	/**
+	 * Ends grants that lost their ground, whoever made them. Their owners
+	 * are told, as if they had removed them.
+	 *
+	 * @param list<array<string, mixed>> $rows
+	 */
+	public function end(array $rows): void {
+		if ($rows === []) {
+			return;
+		}
+		$this->db->transaction(function () use ($rows): void {
+			$ids = array_map(static fn (array $row): int => (int)$row['id'], $rows);
+			$this->db->delete(Tables::GRANT_PREFS, ['grant_id' => $ids]);
+			$this->db->delete(Tables::GRANTS, ['id' => $ids]);
+			foreach ($rows as $row) {
+				$this->changes->deleted((int)$row['wardrobe_id'], self::KIND, (string)$row['uuid']);
+			}
 			$this->access->forget();
 		});
 	}

@@ -352,6 +352,9 @@ the API shapes and the access check are built for all three, and the
 other two are refused with a clear error until they are implemented. No
 code may assume that a grant covers a whole wardrobe.
 
+What the administrator restricts for sharing in Nextcloud holds for
+grants, too (decision 0013).
+
 Only the owner makes and removes grants. `edit` allows everything the
 owner can do with the covered things except granting, exporting and
 deleting the wardrobe.

@@ -9,10 +9,16 @@ declare(strict_types=1);
 
 namespace OCA\Wardrobe\Tests\Unit\Listener;
 
+use OCA\Wardrobe\Access\AccessService;
 use OCA\Wardrobe\Db\Db;
 use OCA\Wardrobe\Listener\PrincipalDeletedListener;
 use OCA\Wardrobe\Service\ChangeLog;
+use OCA\Wardrobe\Service\GrantService;
+use OCA\Wardrobe\Service\Principals;
+use OCA\Wardrobe\Service\SharingRules;
 use OCA\Wardrobe\Service\WardrobeProvisioner;
+use OCA\Wardrobe\Util\Time;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\EventDispatcher\Event;
 use OCP\Group\Events\GroupDeletedEvent;
 use OCP\IGroup;
@@ -44,7 +50,15 @@ final class PrincipalDeletedListenerTest extends TestCase {
 				$told[] = [$wardrobeId, $kind, $uuid];
 			},
 		);
-		$listener = new PrincipalDeletedListener($db, $this->createStub(WardrobeProvisioner::class), $changes);
+		$grants = new GrantService(
+			$db,
+			$this->createStub(AccessService::class),
+			$this->createStub(Principals::class),
+			$changes,
+			$this->createStub(SharingRules::class),
+			new Time($this->createStub(ITimeFactory::class)),
+		);
+		$listener = new PrincipalDeletedListener($db, $this->createStub(WardrobeProvisioner::class), $grants);
 
 		$listener->handle($this->event($type));
 

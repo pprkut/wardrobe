@@ -232,7 +232,10 @@ paths:
         Gives a user or a group access to the wardrobe. It takes effect
         with the next request of the grantee. Only the scope `wardrobe`
         is implemented; the others are refused with
-        `scope_not_implemented`.
+        `scope_not_implemented`. What the administrator restricts for
+        sharing (whether, by whom, with whom) holds here, too: a grant
+        that gives more than before is refused with `sharing_restricted`
+        then. Lowering or removing one always works.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
         - $ref: "#/components/parameters/IfNoneMatch"
@@ -269,6 +272,17 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorised"
+        "403":
+          description: >
+            The administrator doesn't allow this. The message is
+            Nextcloud's, in the user's language.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: sharing_restricted
+                message: Sharing is only allowed with group members.
         "409":
           $ref: "#/components/responses/Conflict"
         "412":

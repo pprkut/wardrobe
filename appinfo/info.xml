@@ -56,7 +56,7 @@ Auf Wunsch kann eine Administratorin oder ein Administrator einen Dienst anbinde
 		<lib>gd</lib>
 		<lib>exif</lib>
 		<lib>zip</lib>
-		<nextcloud min-version="34" max-version="35"/>
+		<nextcloud min-version="34.0.2" max-version="35"/>
 	</dependencies>
 	<background-jobs>
 		<job>OCA\Wardrobe\BackgroundJob\PruneChanges</job>
