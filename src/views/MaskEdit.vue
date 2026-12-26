@@ -16,22 +16,24 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<div class="wdr-row">
 				<fieldset class="wdr-group">
 					<legend>{{ t('wardrobe', 'The brush') }}</legend>
-					<label class="wdr-check">
-						<input
-							v-model="mode"
-							type="radio"
-							name="wdr-mask-mode"
-							value="hide">
-						{{ t('wardrobe', 'Hides') }}
-					</label>
-					<label class="wdr-check">
-						<input
-							v-model="mode"
-							type="radio"
-							name="wdr-mask-mode"
-							value="show">
-						{{ t('wardrobe', 'Brings back') }}
-					</label>
+					<div class="wdr-row wdr-brush">
+						<label class="wdr-check">
+							<input
+								v-model="mode"
+								type="radio"
+								name="wdr-mask-mode"
+								value="hide">
+							{{ t('wardrobe', 'Hides') }}
+						</label>
+						<label class="wdr-check">
+							<input
+								v-model="mode"
+								type="radio"
+								name="wdr-mask-mode"
+								value="show">
+							{{ t('wardrobe', 'Brings back') }}
+						</label>
+					</div>
 				</fieldset>
 				<div class="wdr-field">
 					<label for="wdr-mask-size">{{ t('wardrobe', 'Size of the brush') }}</label>
@@ -323,8 +325,13 @@ onMounted(() => task.run(async () => {
 </script>
 
 <style scoped>
+.wdr-brush {
+	gap: calc(var(--default-grid-baseline) * 6);
+}
+
 .wdr-mask {
 	display: block;
+	margin-block: calc(var(--default-grid-baseline) * 4);
 	max-width: min(100%, 640px);
 	max-height: 70vh;
 	border: 1px solid var(--color-border-maxcontrast);
