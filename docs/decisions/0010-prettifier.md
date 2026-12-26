@@ -59,14 +59,12 @@ Written from what was read on 2026-12-15, not from memory:
   image model, which is the default here. The administrator can name
   another.
 
-**Not confirmed:** the cookbook's current examples for that model use
-a newer interface (the "Interactions API") whose REST shape is not in
-the discovery document. Whether the default model also answers
-`generateContent` could not be tried without a key. If it does not, the
-answer is a 4xx, the attempt fails as `provider_failed` and costs
-nothing, and the fix is the model's name in the settings or a second
-provider class. `just prettifier-trial` is the trial; it is under "Needs
-the maintainer".
+Google's examples for that model mostly use a newer interface (the
+"Interactions API"). The model's own page
+(ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3, read on
+2026-12-26) says that it answers `generateContent` as well. The call
+itself was not tried, for want of a key: `just prettifier-trial` is the
+trial; it is under "Needs the maintainer".
 
 Refusals (`blockReason`, and the `finishReason`s that mean "no image
 for this") are `provider_refused`; 401 and 403 are
@@ -112,6 +110,11 @@ per user who asked, in whoever's wardrobe.
 The accepted pretty image is a file of the photo like the others, in
 the owner's files (`<photo>.pretty.png`), served through the same
 route, to whoever may see the item.
+
+An item that moves to another wardrobe takes its photos' pretty images
+and attempts along: the image becomes a file of the new owner, and the
+attempts are found where the photo is. They still count for whoever
+asked.
 
 ### The limit counts what was sent, per user and UTC month
 

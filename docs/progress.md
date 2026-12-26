@@ -45,10 +45,10 @@ Things only the maintainer can do or give. Work goes on without them.
   Then, in another terminal, `just prettifier-trial <a picture of a garment>`
   sends that picture once and writes the answer to
   `build/prettifier-trial.png`. To look for: that there is an image at
-  all (the default model's name comes from Google's examples, and
-  whether that model answers the method used here is not confirmed: if
-  the trial says `provider_failed: status 404` or `400`, try the name
-  of another image model in the settings and say which worked); that
+  all (Google's documentation says that the default model answers the
+  method used here; if the trial says `provider_failed: status 404` or
+  `400`, try the name of another image model in the settings and say
+  which worked); that
   the image shows the same garment; and how long it took. After that,
   in the app: a photo's "Pretty image" page, for the whole path.
   Without the key, everything but the call itself is tested against
@@ -774,6 +774,9 @@ Measured:
   answer without an image, with and without the client's exception),
   the fake, and that the fake is offered only with the switch.
 - 81 tests of the web UI (70 before).
+- After the review: an item that moves to another wardrobe takes its
+  pretty images and attempts along (they were left behind), with a
+  test.
 - `just web-smoke` with the prettifier in it, without an error of the
   page or the API.
 - The built app: 504 kB of JavaScript (161 kB gzipped), 45 kB of CSS.

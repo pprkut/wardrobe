@@ -476,6 +476,42 @@ final class PrettyTest extends ApiTestCase {
 		self::assertTrue(json_decode($stored, true)['sensitive'] ?? false, $stored);
 	}
 
+	public function testAnItemMovesWithItsPrettyImageAndItsAttempts(): void {
+		$alice = self::as('alice');
+		$bob = self::as('bob');
+		self::grant('bob', 'user', 'alice', 'edit');
+		$photo = self::masked();
+		$item = $alice->get("/photos/$photo")->json()['item'];
+		$used = self::done($photo);
+		$spare = self::done($photo);
+		$gone = self::done($photo);
+		self::assertSame(200, $alice->post("/pretty-attempts/$used/accept", null)->status);
+		self::assertSame(204, $alice->delete("/pretty-attempts/$gone")->status);
+		$waiting = self::ask($photo);
+		$image = $alice->get("/photos/$photo/pretty")->body;
+
+		$category = self::make('/categories', ['name' => 'Coats'], 'bob');
+		$moved = $alice->post("/items/$item/move", ['wardrobe' => self::wardrobeId('bob'), 'category' => $category]);
+		self::assertSame(200, $moved->status, $moved->body);
+
+		$after = $bob->get("/photos/$photo")->json();
+		self::assertSame([true, false, 'pretty'], [$after['has_pretty'], $after['pretty_stale'], $after['displayed']]);
+		self::assertSame($image, $bob->get("/photos/$photo/pretty")->body);
+		// It is a file of bob's now, and none of alice's.
+		self::assertSame(200, $bob->dav('GET', "Wardrobe/$item/$photo.pretty.png")->status);
+		self::assertSame(404, $alice->dav('GET', "Wardrobe/$item/$photo.pretty.png")->status);
+		// So are the attempts, also the one nobody has worked on yet.
+		Prettifier::work();
+		$list = $bob->get('/pretty-attempts', ['photo' => $photo])->json()['items'];
+		self::assertEqualsCanonicalizing([$used, $spare, $waiting], array_column($list, 'id'));
+		self::assertSame(['done'], array_values(array_unique(array_column($list, 'status'))));
+		self::assertTrue($bob->get("/pretty-attempts/$used")->json()['accepted']);
+		self::assertSame(200, $bob->get("/pretty-attempts/$spare/image")->status);
+		// They count for who asked.
+		self::assertSame(4, $alice->get('/prettifier')->json()['used']);
+		self::assertSame(0, $bob->get('/prettifier')->json()['used']);
+	}
+
 	public function testThePrettyImageIsExportedAndTheAttemptsAreNot(): void {
 		$alice = self::as('alice');
 		$photo = self::masked();

@@ -732,7 +732,8 @@ class ItemService extends EntityService {
 
 		$conditions = $this->db->select(Tables::CONDITIONS, ['item_id' => $itemId]);
 		$photos = $this->db->select(Tables::PHOTOS, ['item_id' => $itemId]);
-		foreach ([[Tables::ITEMS, [$row]], [Tables::CONDITIONS, $conditions], [Tables::PHOTOS, $photos]] as [$table, $rows]) {
+		$attempts = $photos === [] ? [] : $this->db->select(Tables::PRETTY, ['photo_id' => array_map(static fn (array $photo): int => (int)$photo['id'], $photos), 'deleted_at' => null]);
+		foreach ([[Tables::ITEMS, [$row]], [Tables::CONDITIONS, $conditions], [Tables::PHOTOS, $photos], [Tables::PRETTY, $attempts]] as [$table, $rows]) {
 			$uuids = array_map(static fn (array $one): string => (string)$one['uuid'], $rows);
 			if ($uuids !== [] && $this->db->count($table, ['wardrobe_id' => $target->id, 'uuid' => $uuids]) > 0) {
 				throw new ApiException(Http::STATUS_CONFLICT, 'id_taken', 'That wardrobe has something with the same id.');
@@ -745,7 +746,7 @@ class ItemService extends EntityService {
 		$written = [];
 		try {
 			foreach ($photos as $photo) {
-				foreach (['original_file', 'mask_file', 'cutout_file'] as $column) {
+				foreach (['original_file', 'mask_file', 'cutout_file', 'pretty_file'] as $column) {
 					$copy = $photo[$column] === null ? null : $this->files->copy($own->owner, $target->owner, $uuid, $photo[$column]);
 					$copies[(int)$photo['id']][$column] = $copy;
 					if ($copy !== null) {
@@ -753,7 +754,7 @@ class ItemService extends EntityService {
 					}
 				}
 			}
-			$this->db->transaction(function () use ($row, $itemId, $own, $target, $categoryId, $placeId, $conditions, $photos, $copies): void {
+			$this->db->transaction(function () use ($row, $itemId, $own, $target, $categoryId, $placeId, $conditions, $photos, $attempts, $copies): void {
 				$now = $this->time->nowMs();
 				$fresh = static fn (): array => ['etag' => bin2hex(random_bytes(16)), 'updated_at' => $now];
 				$this->db->update(Tables::ITEMS, [
@@ -776,10 +777,16 @@ class ItemService extends EntityService {
 						// the mask; without either the original is shown.
 						'mask_file' => $files['mask_file'],
 						'cutout_file' => $files['mask_file'] === null ? null : $files['cutout_file'],
+						'pretty_file' => $files['pretty_file'],
 						'version' => (int)$photo['version'] + 1,
-					] + $fresh(), ['id' => (int)$photo['id']]);
+					] + ($files['pretty_file'] === null ? ['pretty_attempt' => null, 'pretty_stale' => false] : []) + $fresh(), ['id' => (int)$photo['id']]);
 					$this->changes->deleted($own->id, 'photo', (string)$photo['uuid']);
 					$this->changes->changed($target->id, 'photo', (string)$photo['uuid']);
+				}
+				// The attempts of the prettifier are found in the wardrobe of
+				// their photo. They still count for the user who asked.
+				foreach ($attempts as $attempt) {
+					$this->db->update(Tables::PRETTY, ['wardrobe_id' => $target->id], ['id' => (int)$attempt['id']]);
 				}
 				$this->events->moveItem($itemId, $own->id, $target->id);
 				$this->comboMembers->itemMoved($itemId, $own->id, $target->id);
@@ -791,7 +798,7 @@ class ItemService extends EntityService {
 			throw $e;
 		}
 		foreach ($photos as $photo) {
-			$this->files->delete($own->owner, [$photo['original_file'], $photo['mask_file'], $photo['cutout_file']]);
+			$this->files->delete($own->owner, [$photo['original_file'], $photo['mask_file'], $photo['cutout_file'], $photo['pretty_file']]);
 		}
 		foreach ([Tables::ITEMS, Tables::CONDITIONS, Tables::PHOTOS] as $table) {
 			$this->refs->forget($table);
