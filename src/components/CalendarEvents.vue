@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<RouterLink v-else :to="{ name: 'wear-edit', params: { wardrobe: event.wardrobe, id: event.id } }">
 				{{ name(event) }}
 			</RouterLink>
-			<span v-if="event.logged_by !== store.own?.owner.id" class="wdr-hint">{{ t('wardrobe', 'by {user}', { user: event.logged_by }) }}</span>
+			<span v-if="byAnother(event)" class="wdr-hint">{{ t('wardrobe', 'by {user}', { user: event.logged_by }) }}</span>
 			<SharedMark :wardrobe="event.wardrobe" />
 			<span v-if="event.status === 'planned'" class="wdr-badge">{{ t('wardrobe', 'Planned') }}</span>
 			<NcButton
@@ -49,6 +49,18 @@ const props = defineProps<{
 const emit = defineEmits<{ worn: [event: WearEvent] }>()
 
 const store = useStore()
+
+/**
+ * Whether to say who logged an event: not for the user's own, and not
+ * where the mark says it already.
+ *
+ * @param event the event
+ */
+function byAnother(event: WearEvent): boolean {
+	const owner = store.wardrobes.find((wardrobe) => wardrobe.id === event.wardrobe)?.owner.id
+	return event.logged_by !== store.own?.owner.id
+		&& !(event.logged_by === owner && store.sharedBy(event.wardrobe) !== null)
+}
 
 /**
  * What an event is called: its outfit, or else what was worn.

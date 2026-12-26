@@ -94,7 +94,7 @@ test('what is shared with a user is marked in every view, can be left out, and i
 	const hats = w.server.seed('categories', { wardrobe: theirs, name: 'Hats' })
 	const hat = w.server.seed('items', { wardrobe: theirs, name: 'Felt hat', category: hats.id })
 	const look = w.server.seed('combos', { wardrobe: theirs, name: 'Sunday best', listed: true, members: [{ id: 'm1', type: 'item', item: hat.id, item_wardrobe: theirs }] })
-	w.server.seed('wear-events', { wardrobe: theirs, date: '2026-03-10', items: [{ item: hat.id, item_wardrobe: theirs }] })
+	w.server.seed('wear-events', { wardrobe: theirs, date: '2026-03-10', logged_by: 'bob', items: [{ item: hat.id, item_wardrobe: theirs }] })
 	w.server.seed('wear-events', { date: '2026-03-11', items: [{ item: w.shirt.id }] })
 	const bag = w.server.seed('packing-lists', { wardrobe: theirs, name: 'Trip of bob' })
 	w.server.seed('packing-lists', { name: 'Gym bag' })
@@ -117,6 +117,10 @@ test('what is shared with a user is marked in every view, can be left out, and i
 		await flushPromises()
 		expect(wrapper.text(), path).toContain(shared)
 		expect(marks(), path).toEqual(['Shared by Bob'])
+		// In the calendar the mark says who, once.
+		if (path === '/calendar') {
+			expect(wrapper.text()).not.toContain('by bob')
+		}
 		if (own !== null) {
 			expect(wrapper.text(), path).toContain(own)
 		}
@@ -164,5 +168,9 @@ test('what is shared with a user is marked in every view, can be left out, and i
 			expect(wrapper.text(), path).toContain(own)
 		}
 		expect(marks(), path).toEqual([])
+		// Without a mark, the calendar still says who wore it.
+		if (path === '/calendar') {
+			expect(wrapper.text()).toContain('by bob')
+		}
 	}
 })
