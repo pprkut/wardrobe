@@ -55,7 +55,8 @@ by one, and "Below" puts it elsewhere in the tree.
 
 The line starts at the level the category lands at. Lines of one length
 left that open, and "after" a category with others below it was marked
-above those, though it landed behind them. The end of a branch is the end
+above those, though it landed behind them. There is one line between two
+rows, whichever of them the pointer is over. The end of a branch is the end
 of the ones around it too: there, how far to the side the pointer is
 chooses the level.
 

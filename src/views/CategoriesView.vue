@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 		<div class="wdr-columns">
 			<div>
-				<ul class="wdr-list" :aria-label="t('wardrobe', 'Categories')">
+				<ul class="wdr-list wdr-tree" :aria-label="t('wardrobe', 'Categories')">
 					<li
 						v-for="entry in entries"
 						:key="entry.entity.id"

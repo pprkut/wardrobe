@@ -356,8 +356,14 @@ fieldset.wdr-row {
 	}
 }
 
+/* The rows touch, so each place between two of them is one place. */
+.wdr-tree {
+	gap: 0;
+}
+
 .wdr-tree__entry {
 	display: flex;
+	padding-block: 6px;
 	align-items: center;
 	gap: calc(var(--default-grid-baseline) * 2);
 }
@@ -365,11 +371,10 @@ fieldset.wdr-row {
 .wdr-tree__entry--movable {
 	cursor: grab;
 	user-select: none;
-	border-block: 2px solid transparent;
 	position: relative;
 }
 
-.wdr-tree__entry--dragged {
+.wdr-tree__entry--dragged > * {
 	opacity: .5;
 }
 
@@ -380,13 +385,14 @@ fieldset.wdr-row {
 }
 
 /* The line starts, with a dot, at the level that is dropped at. */
+/* It is in the same place after a row as before the next one. */
 .wdr-tree__entry--before::before,
 .wdr-tree__entry--after::before {
 	content: '';
 	position: absolute;
 	z-index: 1;
 	inset-inline: var(--wdr-line-start, 0) 0;
-	height: 3px;
+	height: 4px;
 	border-radius: 2px;
 	background: var(--color-primary-element);
 	pointer-events: none;
@@ -398,27 +404,27 @@ fieldset.wdr-row {
 	position: absolute;
 	z-index: 1;
 	inset-inline-start: var(--wdr-line-start, 0);
-	width: 11px;
-	height: 11px;
+	width: 12px;
+	height: 12px;
 	border-radius: 50%;
 	background: var(--color-primary-element);
 	pointer-events: none;
 }
 
 .wdr-tree__entry--before::before {
-	inset-block-start: -3px;
+	inset-block-start: -2px;
 }
 
 .wdr-tree__entry--before::after {
-	inset-block-start: -7px;
+	inset-block-start: -6px;
 }
 
 .wdr-tree__entry--after::before {
-	inset-block-end: -3px;
+	inset-block-end: -2px;
 }
 
 .wdr-tree__entry--after::after {
-	inset-block-end: -7px;
+	inset-block-end: -6px;
 }
 
 .wdr-tree__entry--inside {
