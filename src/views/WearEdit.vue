@@ -163,11 +163,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script setup lang="ts">
 import type { Combo, FlatCombo, Item, WearEvent } from '../api/types.ts'
 
-import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import { n, t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day, itemName, today } from '../text.ts'

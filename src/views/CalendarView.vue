@@ -103,11 +103,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script setup lang="ts">
 import type { Combo, Item, WearEvent } from '../api/types.ts'
 
-import { getCanonicalLocale, getFirstDay, n, t } from '@nextcloud/l10n'
+import { getCanonicalLocale, getFirstDay } from '@nextcloud/l10n'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import CalendarEvents from '../components/CalendarEvents.vue'
+import { n, t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day, shiftDay, today } from '../text.ts'

@@ -129,10 +129,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <script setup lang="ts">
 import type { Item, Statistics } from '../api/types.ts'
 
-import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import { n, t } from '../l10n.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day, itemName, money, today } from '../text.ts'
