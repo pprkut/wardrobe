@@ -373,41 +373,53 @@ final class PrettyTest extends ApiTestCase {
 		self::assertError(409, 'prettifier_not_configured', self::as('carol')->put('/pretty-attempts/' . self::uuid(), ['photo' => self::masked('carol')]));
 	}
 
-	public function testPrettyImagesAreMadeByTheOwnerAlone(): void {
+	public function testAttemptsAreForThoseWhoMayChangeThePhoto(): void {
 		$alice = self::as('alice');
 		$photo = self::masked();
-		$used = self::done($photo);
-		$spare = self::done($photo);
-		self::assertSame(200, $alice->post("/pretty-attempts/$used/accept", null)->status);
-		self::grant('alice', 'user', 'bob', 'edit');
+		$own = self::done($photo);
+		$grant = self::grant('alice', 'user', 'bob', 'edit');
 		self::grant('alice', 'user', 'carol', 'view');
 		$bob = self::as('bob');
 		$carol = self::as('carol');
 		$dave = self::as('dave');
 
-		// Whoever may see the photo sees the pretty image, and no
-		// attempts; also who may edit what is in the wardrobe.
-		foreach ([$bob, $carol] as $client) {
-			self::assertSame('pretty', $client->get("/photos/$photo")->json()['displayed']);
-			self::assertSame(200, $client->get("/photos/$photo/pretty")->status);
-			self::assertError(403, 'forbidden', $client->get('/pretty-attempts', ['photo' => $photo]));
-			self::assertError(403, 'forbidden', $client->put('/pretty-attempts/' . self::uuid(), ['photo' => $photo]));
-			self::assertError(403, 'forbidden', $client->put("/pretty-attempts/$spare", ['photo' => $photo]));
-			self::assertError(403, 'forbidden', $client->delete("/photos/$photo/pretty"));
-			self::assertError(403, 'forbidden', $client->delete("/photos/$photo/pretty/stale"));
-			self::assertSame(0, $client->get('/prettifier')->json()['used']);
+		// Who may edit asks at their own cost, and sees the owner's.
+		$theirs = self::ask($photo, null, 'bob');
+		self::assertSame('bob', $bob->get("/pretty-attempts/$theirs")->json()['requested_by']);
+		self::assertSame(1, $bob->get('/prettifier')->json()['used']);
+		self::assertSame(1, $alice->get('/prettifier')->json()['used']);
+		self::assertSame([$theirs, $own], array_column($bob->get('/pretty-attempts', ['photo' => $photo])->json()['items'], 'id'));
+		self::assertSame([$theirs, $own], array_column($alice->get('/pretty-attempts', ['photo' => $photo])->json()['items'], 'id'));
+		self::assertSame(200, $bob->get("/pretty-attempts/$own/image")->status);
+		Prettifier::work();
+		self::assertSame(200, $bob->post("/pretty-attempts/$theirs/accept", null)->status);
+		self::assertTrue($alice->get("/photos/$photo")->json()['has_pretty']);
+
+		// Who may only look sees the pretty image, and no attempts.
+		self::assertSame('pretty', $carol->get("/photos/$photo")->json()['displayed']);
+		self::assertSame(200, $carol->get("/photos/$photo/pretty")->status);
+		self::assertError(403, 'forbidden', $carol->get('/pretty-attempts', ['photo' => $photo]));
+		self::assertError(403, 'forbidden', $carol->put('/pretty-attempts/' . self::uuid(), ['photo' => $photo]));
+		self::assertError(403, 'forbidden', $carol->delete("/photos/$photo/pretty"));
+		self::assertError(403, 'forbidden', $carol->delete("/photos/$photo/pretty/stale"));
+		foreach ([$carol, $dave] as $client) {
+			self::assertError(404, 'not_found', $client->get("/pretty-attempts/$own"));
+			self::assertError(404, 'not_found', $client->get("/pretty-attempts/$own/image"));
+			self::assertError(404, 'not_found', $client->post("/pretty-attempts/$own/accept", null));
+			self::assertError(404, 'not_found', $client->delete("/pretty-attempts/$own"));
 		}
-		foreach ([$bob, $carol, $dave] as $client) {
-			self::assertError(404, 'not_found', $client->get("/pretty-attempts/$spare"));
-			self::assertError(404, 'not_found', $client->get("/pretty-attempts/$spare/image"));
-			self::assertError(404, 'not_found', $client->post("/pretty-attempts/$spare/accept", null));
-			self::assertError(404, 'not_found', $client->delete("/pretty-attempts/$spare"));
-		}
-		// Nothing of that changed anything.
-		$list = array_column($alice->get('/pretty-attempts', ['photo' => $photo])->json()['items'], 'accepted', 'id');
-		self::assertSame([$spare => false, $used => true], $list);
-		// The others have their own things to ask for.
-		self::ask(self::masked('bob'), null, 'bob');
+		self::assertSame(0, $carol->get('/prettifier')->json()['used']);
+		self::assertSame(200, $alice->get("/pretty-attempts/$own")->status);
+
+		// A grant that ends before the work ends the attempt: nothing
+		// is sent for someone who may no longer change the photo.
+		$late = self::ask($photo, null, 'bob');
+		self::assertSame(204, $alice->delete("/grants/$grant")->status);
+		Prettifier::work();
+		self::assertError(404, 'not_found', $bob->get("/pretty-attempts/$late"));
+		$left = array_column($alice->get('/pretty-attempts', ['photo' => $photo])->json()['items'], null, 'id')[$late];
+		self::assertSame(['failed', 'photo_gone'], [$left['status'], $left['error']]);
+		self::assertSame(1, $bob->get('/prettifier')->json()['used']);
 	}
 
 	public function testTheKeyShowsInNoAnswerAndNoLog(): void {
@@ -495,18 +507,15 @@ final class PrettyTest extends ApiTestCase {
 		// It is a file of bob's now, and none of alice's.
 		self::assertSame(200, $bob->dav('GET', "Wardrobe/$item/$photo.pretty.png")->status);
 		self::assertSame(404, $alice->dav('GET', "Wardrobe/$item/$photo.pretty.png")->status);
-		// So are the attempts, and alice's no longer. The one nobody has
-		// worked on yet ends: who asked is not the owner any more.
-		self::assertError(404, 'not_found', $alice->get("/pretty-attempts/$spare"));
+		// So are the attempts, also the one nobody has worked on yet.
 		Prettifier::work();
 		$list = $bob->get('/pretty-attempts', ['photo' => $photo])->json()['items'];
 		self::assertEqualsCanonicalizing([$used, $spare, $waiting], array_column($list, 'id'));
-		$status = array_column($list, 'status', 'id');
-		self::assertSame(['done', 'done', 'failed'], [$status[$used], $status[$spare], $status[$waiting]]);
+		self::assertSame(['done'], array_values(array_unique(array_column($list, 'status'))));
 		self::assertTrue($bob->get("/pretty-attempts/$used")->json()['accepted']);
 		self::assertSame(200, $bob->get("/pretty-attempts/$spare/image")->status);
-		// Those that were made count for who asked.
-		self::assertSame(3, $alice->get('/prettifier')->json()['used']);
+		// They count for who asked.
+		self::assertSame(4, $alice->get('/prettifier')->json()['used']);
 		self::assertSame(0, $bob->get('/prettifier')->json()['used']);
 	}
 

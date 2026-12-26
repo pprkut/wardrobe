@@ -71,7 +71,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				</div>
 			</form>
 			<NcNoteCard v-else type="info">
-				{{ t('wardrobe', 'Only the owner of the item can have pretty images made.') }}
+				{{ t('wardrobe', 'You may look at this wardrobe, but not change it.') }}
 			</NcNoteCard>
 
 			<section v-if="editable" :aria-label="t('wardrobe', 'Attempts')">
@@ -155,8 +155,7 @@ const hint = ref('')
 const said = ref('')
 let timer: ReturnType<typeof setTimeout> | null = null
 
-/** Pretty images are the owner's to make, also where others may edit. */
-const editable = computed(() => props.wardrobe === store.own?.id)
+const editable = computed(() => store.canEdit(props.wardrobe))
 
 /** Why nothing can be asked for now, or '' if it can. */
 const blocked = computed((): string => {

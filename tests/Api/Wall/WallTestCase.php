@@ -177,7 +177,7 @@ abstract class WallTestCase extends ApiTestCase {
 		self::assertSame(201, self::as(self::OWNER)->put("/pretty-attempts/$accepted", ['photo' => $masked, 'hint' => 'Keep the lining.'])->status);
 		Prettifier::work();
 		self::assertSame(200, self::as(self::OWNER)->post("/pretty-attempts/$accepted/accept", null)->status);
-		self::assertSame(201, self::as(self::OWNER)->put("/pretty-attempts/$waiting", ['photo' => $masked])->status);
+		self::assertSame(201, self::as(self::EDITOR)->put("/pretty-attempts/$waiting", ['photo' => $masked])->status);
 		$this->things['pretty_attempt'] = [$accepted, $waiting];
 		// Thumbnails that are made and kept are no way around the wall.
 		self::assertSame(200, self::as(self::OWNER)->get("/photos/$masked/displayed", ['size' => 128])->status);

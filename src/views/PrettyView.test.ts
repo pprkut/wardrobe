@@ -3,7 +3,6 @@
 
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import ItemView from './ItemView.vue'
 import PrettyView from './PrettyView.vue'
 import { button, cleanup, field, show, unnamed, world } from '../testing/mount.ts'
 
@@ -173,26 +172,15 @@ test('an image that is older than the cut-out is marked, and the mark can be dis
 	expect(wrapper.find('img[alt="The pretty image in use"]').exists()).toBe(true)
 })
 
-test.each(['view', 'edit'] as const)('who is not the owner sees the image and no attempts (%s)', async (permission) => {
+test('who may only look sees the image and no attempts', async () => {
 	const { server, photo } = pictured()
 	Object.assign(photo, { has_pretty: true, displayed: 'pretty' })
-	server.wardrobes[0]!.permission = permission
+	server.wardrobes[0]!.permission = 'view'
 	const { wrapper } = await show(PrettyView, server, { wardrobe: photo.wardrobe, id: photo.id })
 
 	expect(wrapper.find('img[alt="The pretty image in use"]').exists()).toBe(true)
 	expect(wrapper.find('form').exists()).toBe(false)
-	expect(wrapper.text()).toContain('Only the owner of the item can have pretty images made.')
+	expect(wrapper.text()).toContain('You may look at this wardrobe, but not change it.')
 	expect(server.requests.some((request) => request.path.startsWith('/pretty-attempts'))).toBe(false)
 	expect(wrapper.findAll('button').map((found) => found.text())).not.toContain('Stop using it')
-})
-
-test.each([['owner', true], ['edit', false]] as const)('pretty images are offered to the owner alone (%s)', async (permission, offered) => {
-	const { server, photo, shirt } = pictured()
-	server.wardrobes[0]!.permission = permission
-	const { wrapper } = await show(ItemView, server, { wardrobe: shirt.wardrobe, id: shirt.id })
-
-	const labels = wrapper.findAll('a, button').map((found) => found.attributes('aria-label'))
-	expect(photo.has_original).toBe(true)
-	expect(labels).toContain('Cut out photo 1')
-	expect(labels.includes('Pretty image of photo 1')).toBe(offered)
 })

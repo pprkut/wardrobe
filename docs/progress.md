@@ -775,9 +775,8 @@ Measured:
   the fake, and that the fake is offered only with the switch.
 - 81 tests of the web UI (70 before).
 - After the review: an item that moves to another wardrobe takes its
-  pretty images and attempts along (they were left behind), and pretty
-  images are for the owner of the wardrobe alone, no longer for who may
-  edit it; both with tests.
+  pretty images and attempts along (they were left behind), with a
+  test. Pretty images stay for who may edit (decision 0010).
 - `just web-smoke` with the prettifier in it, without an error of the
   page or the API.
 - The built app: 504 kB of JavaScript (161 kB gzipped), 45 kB of CSS.

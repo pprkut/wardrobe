@@ -235,8 +235,7 @@ cached. Responses carry an `ETag` and are cacheable privately.
 
 ## 7. The prettifier
 
-On request of the item's owner, for one photo, a generative image model
-turns the cut-out into
+On request, for one photo, a generative image model turns the cut-out into
 something that looks like a shop photo. It is a paid third-party service,
 so:
 
@@ -354,8 +353,8 @@ other two are refused with a clear error until they are implemented. No
 code may assume that a grant covers a whole wardrobe.
 
 Only the owner makes and removes grants. `edit` allows everything the
-owner can do with the covered things except granting, exporting,
-deleting the wardrobe, and having pretty images made or taken away (§7).
+owner can do with the covered things except granting, exporting and
+deleting the wardrobe.
 
 ### What a grantee sees
 
