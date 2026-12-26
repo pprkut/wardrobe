@@ -27,7 +27,6 @@ Within `v1`, changes only add.
 - An item's `photo` says `has_mask`: a picture that puts items on top of
   each other draws `/photos/{id}/cutout` then, not `displayed`, which
   may be a pretty image with a background.
-
 - `fixtures/layout/`: examples of how the picture of an outfit arranges
   members without a `placement` (`docs/outfit-layout.md`), for clients
   that draw it. Nothing of `openapi.yaml` changed.
