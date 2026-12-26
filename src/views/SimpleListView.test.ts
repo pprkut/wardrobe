@@ -8,7 +8,7 @@ import { button, cleanup, show, unnamed, world } from '../testing/mount.ts'
 
 afterEach(cleanup)
 
-test('kinds of care are added, renamed, ordered and deleted', async () => {
+test('kinds of care are added, renamed and deleted', async () => {
 	const w = world()
 	w.server.seed('care-kinds', { name: 'Aired' })
 	const { wrapper, store } = await show(SimpleListView, w.server, { kind: 'care-kinds' })
@@ -27,10 +27,12 @@ test('kinds of care are added, renamed, ordered and deleted', async () => {
 	expect(store.careKinds.map((kind) => kind.name)).toContain('Dry')
 
 	await forms()[2]!.find('input[type="text"]').setValue('Dried')
-	await forms()[2]!.find('input[type="number"]').setValue('0')
 	await forms()[2]!.trigger('submit')
 	await flushPromises()
-	expect(w.server.rows['care-kinds'].find((kind) => kind.name === 'Dried')).toMatchObject({ position: 0 })
+	expect(w.server.rows['care-kinds'].find((kind) => kind.name === 'Dried')).toMatchObject({ position: 2 })
+	// They keep their order; there is no number to type for it.
+	expect(forms().map((form) => form.attributes('aria-label'))).toEqual(['Washed', 'Aired', 'Dried'])
+	expect(wrapper.find('ul input[type="number"]').exists()).toBe(false)
 
 	w.server.fail('DELETE', /^\/care-kinds\//, 409, { code: 'in_use', message: '', count: 2 })
 	await button(wrapper, 'Delete Aired').trigger('click')

@@ -25,17 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 								required
 								:disabled="!editable">
 						</div>
-						<div v-if="kind !== 'storage-places'" class="wdr-field">
-							<label :for="`wdr-${kind}-position-${index}`">{{ t('wardrobe', 'Position') }}</label>
-							<input
-								:id="`wdr-${kind}-position-${index}`"
-								v-model.number="row.position"
-								type="number"
-								min="0"
-								step="1"
-								:disabled="!editable">
-						</div>
-						<template v-else>
+						<template v-if="kind === 'storage-places'">
 							<div class="wdr-field">
 								<label :for="`wdr-${kind}-parent-${index}`">{{ t('wardrobe', 'Inside') }}</label>
 								<select :id="`wdr-${kind}-parent-${index}`" v-model="row.parent" :disabled="!editable">

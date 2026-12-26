@@ -578,7 +578,8 @@ Fixed in the maintainer's review:
   of the window, and labels and controls of a row line up.
 - Categories are ordered by dragging them, next to another one or into
   it, or with buttons for one place up or down. Their position is no
-  longer typed.
+  longer typed, and neither is that of a kind of care: those stay in the
+  order they were made in.
 - The line of such a drag starts at the level the category lands at, and
   is where it lands; at the end of a branch, dragging to the side says how
   far out it goes.
