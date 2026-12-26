@@ -646,6 +646,7 @@ fieldset.wdr-plain {
 
 .wdr-calendar__events li {
 	display: flex;
+	overflow-wrap: anywhere;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--default-grid-baseline);

@@ -12,9 +12,14 @@ export interface Entity {
 	etag: string
 }
 
+export interface User {
+	id: string
+	display_name: string
+}
+
 export interface Wardrobe {
 	id: string
-	owner: string
+	owner: User
 	permission: 'owner' | 'edit' | 'view'
 	shared: boolean
 	merged: boolean

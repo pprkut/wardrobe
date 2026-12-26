@@ -171,7 +171,7 @@ test('a change in bulk that fails says how far it got', async () => {
 test('what a user may only look at can\'t be selected', async () => {
 	const w = items()
 	const theirs = '00000000-0000-4000-8000-000000000002'
-	w.server.wardrobes.push({ id: theirs, owner: 'bob', permission: 'view', shared: true, merged: true })
+	w.server.wardrobes.push({ id: theirs, owner: { id: 'bob', display_name: 'Bob' }, permission: 'view', shared: true, merged: true })
 	const category = w.server.seed('categories', { wardrobe: theirs, name: 'Hats' })
 	w.server.seed('items', { wardrobe: theirs, name: 'A hat of bob', category: category.id })
 	const { wrapper } = await show(ItemsView, w.server)

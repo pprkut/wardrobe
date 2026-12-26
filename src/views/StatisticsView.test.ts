@@ -20,7 +20,7 @@ afterEach(() => {
 test('the numbers are shown as tables, for the wardrobe and the period that are chosen', async () => {
 	const w = dressed()
 	const theirs = '00000000-0000-4000-8000-000000000002'
-	w.server.wardrobes.push({ id: theirs, owner: 'bob', permission: 'view', shared: true, merged: false })
+	w.server.wardrobes.push({ id: theirs, owner: { id: 'bob', display_name: 'Bob' }, permission: 'view', shared: true, merged: false })
 	Object.assign(w.server.statistics, {
 		totals: { items: 5, wears: 9, events: 4, worn_items: 3, not_worn_items: 2 },
 		most_worn: [{ item: w.shirt, wears: 5 }, { item: w.jacket, wears: 3 }],

@@ -14,7 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						{{ t('wardrobe', 'All I can see') }}
 					</option>
 					<option v-for="wardrobe in store.wardrobes" :key="wardrobe.id" :value="wardrobe.id">
-						{{ wardrobe.permission === 'owner' ? t('wardrobe', 'Mine') : t('wardrobe', 'Of {owner}', { owner: wardrobe.owner }) }}
+						{{ wardrobe.permission === 'owner' ? t('wardrobe', 'Mine') : t('wardrobe', 'Of {owner}', { owner: wardrobe.owner.display_name }) }}
 					</option>
 				</select>
 			</div>

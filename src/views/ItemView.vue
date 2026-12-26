@@ -96,7 +96,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 								({{ t('wardrobe', 'planned') }})
 							</template><template v-if="wear.occasion">
 								, {{ wear.occasion }}
-							</template><template v-if="wear.logged_by !== store.own?.owner">
+							</template><template v-if="wear.logged_by !== store.own?.owner.id">
 								, {{ t('wardrobe', 'by {user}', { user: wear.logged_by }) }}
 							</template><template v-if="wear.note">
 								: {{ wear.note }}
@@ -111,7 +111,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 					</p>
 					<ul class="wdr-list">
 						<li v-for="care in cares" :key="care.id">
-							{{ day(care.date) }}: {{ store.careKinds.find((kind) => kind.wardrobe === care.wardrobe && kind.id === care.kind)?.name }}<template v-if="care.logged_by !== store.own?.owner">
+							{{ day(care.date) }}: {{ store.careKinds.find((kind) => kind.wardrobe === care.wardrobe && kind.id === care.kind)?.name }}<template v-if="care.logged_by !== store.own?.owner.id">
 								, {{ t('wardrobe', 'by {user}', { user: care.logged_by }) }}
 							</template><template v-if="care.note">
 								, {{ care.note }}

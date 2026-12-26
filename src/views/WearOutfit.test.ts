@@ -106,7 +106,7 @@ test('what the server refuses is said, and nothing is lost', async () => {
 test.each(['view', 'edit'] as const)('an outfit of someone else is logged by who wears it, in their own wardrobe (%s)', async (permission) => {
 	const w = dressed()
 	const theirs = '00000000-0000-4000-8000-000000000002'
-	w.server.wardrobes.push({ id: theirs, owner: 'bob', permission, shared: true, merged: false })
+	w.server.wardrobes.push({ id: theirs, owner: { id: 'bob', display_name: 'Bob' }, permission, shared: true, merged: false })
 	const layer = w.server.seed('layers', { wardrobe: theirs, name: 'Theirs' })
 	const category = w.server.seed('categories', { wardrobe: theirs, name: 'Hats', body_zone: 'head', default_layer: layer.id })
 	const hat = w.server.seed('items', { wardrobe: theirs, category: category.id, name: 'Sun hat' })

@@ -42,7 +42,7 @@ export class FakeServer implements Transport {
 		'packing-lists': [],
 	}
 
-	readonly wardrobes: Array<Record<string, unknown>> = [{ id: OWN, owner: 'alice', permission: 'owner', shared: false, merged: true }]
+	readonly wardrobes: Array<Record<string, unknown>> = [{ id: OWN, owner: { id: 'alice', display_name: 'Alice' }, permission: 'owner', shared: false, merged: true }]
 	readonly states: Record<string, Array<Record<string, unknown>>> = {}
 	readonly uploads: Array<{ path: string, type: string, size: number }> = []
 	/** Every request that changed something, as `METHOD path`. */

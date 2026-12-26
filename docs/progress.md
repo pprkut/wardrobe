@@ -836,7 +836,10 @@ Built:
   are not shown in the form and the statistics, the calendar says who
   logged what isn't the user's own, and a packing list is told of a
   hidden combo only to those who see it (it got a new etag for
-  everyone).
+  everyone). The web UI took the owner of a wardrobe for a text, while the
+  API gives an id and a name, so an item's history named the user on
+  their own entries since milestone 7; the fake server answers as the
+  API does now, and `just web-smoke` looks for it in the calendar.
 - `just web-smoke` plans a day with an outfit, marks it as worn in the
   week view, opens it, makes and packs a list, and opens the statistics.
 

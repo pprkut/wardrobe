@@ -105,7 +105,7 @@ test('a list is packed by ticking, and things are put on it and taken off', asyn
 test('a list of a wardrobe that is shared to look at is read, not packed', async () => {
 	const w = dressed()
 	const theirs = '00000000-0000-4000-8000-000000000002'
-	w.server.wardrobes.push({ id: theirs, owner: 'bob', permission: 'view', shared: true, merged: false })
+	w.server.wardrobes.push({ id: theirs, owner: { id: 'bob', display_name: 'Bob' }, permission: 'view', shared: true, merged: false })
 	const hat = w.server.seed('items', { wardrobe: theirs, category: w.tops.id, name: 'Sun hat' })
 	const list = w.server.seed('packing-lists', { wardrobe: theirs, name: 'Their trip', from: '2027-05-01', note: 'By bike.', members: [{ type: 'item', item: hat.id, packed: true }] })
 	const { wrapper } = await show(PackingListView, w.server, { wardrobe: theirs, id: list.id })

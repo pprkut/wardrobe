@@ -407,6 +407,10 @@ async function calendar(page, shot) {
 	await page.click('button[type="submit"]')
 	await page.waitForSelector('table.wdr-calendar .wdr-badge:has-text("Planned")')
 	await shot('calendar-month')
+	const month = await page.textContent('table.wdr-calendar')
+	if (month.includes(`by ${process.env.WARDROBE_SMOKE_USER}`)) {
+		throw new Error('The calendar names the user on their own entries.')
+	}
 
 	await page.selectOption('#wdr-calendar-view', 'week')
 	await page.waitForSelector('.wdr-week .wdr-badge:has-text("Planned")')

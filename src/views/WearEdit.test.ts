@@ -113,7 +113,7 @@ test('what was planned is changed, said to have been worn, or deleted', async ()
 test('an entry of a wardrobe that is shared to look at can be read and not changed', async () => {
 	const w = dressed()
 	const theirs = '00000000-0000-4000-8000-000000000002'
-	w.server.wardrobes.push({ id: theirs, owner: 'bob', permission: 'view', shared: true, merged: false })
+	w.server.wardrobes.push({ id: theirs, owner: { id: 'bob', display_name: 'Bob' }, permission: 'view', shared: true, merged: false })
 	const hat = w.server.seed('items', { wardrobe: theirs, category: w.tops.id, name: 'Sun hat' })
 	const event = w.server.seed('wear-events', { wardrobe: theirs, date: '2026-03-01', items: [{ item: hat.id }] })
 	const { wrapper, router } = await show(App, w.server)
