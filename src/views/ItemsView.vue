@@ -181,6 +181,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<NcButton type="submit" :variant="confirming ? 'error' : 'primary'" :disabled="task.busy.value">
 					{{ bulk.action !== 'delete' ? t('wardrobe', 'Apply') : (confirming ? t('wardrobe', 'Delete for good') : t('wardrobe', 'Delete')) }}
 				</NcButton>
+				<NcButton
+					v-if="out.length > 0"
+					type="button"
+					:disabled="task.busy.value"
+					@click="putBack">
+					{{ n('wardrobe', 'Put %n back in the closet', 'Put %n back in the closet', out.length) }}
+				</NcButton>
 				<NcButton type="button" @click="selection = {}">
 					{{ t('wardrobe', 'Select none') }}
 				</NcButton>
@@ -292,9 +299,10 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import SharedMark from '../components/SharedMark.vue'
 import { ITEM_STATES } from '../api/types.ts'
 import { n, t } from '../l10n.ts'
+import { comesBack, withState } from '../states.ts'
 import { tree, useStore } from '../store.ts'
 import { useTask } from '../task.ts'
-import { day, itemName, labels, today } from '../text.ts'
+import { day, itemName, labels } from '../text.ts'
 
 const SUGGESTED = ['tag', 'colour', 'brand'] as const
 
@@ -337,6 +345,8 @@ const places = computed(() => tree(store.places.filter((place) => place.wardrobe
 // Search and order are always in sight, so they don't count.
 const active = computed(() => (Object.keys(PLAIN) as Array<keyof typeof PLAIN>).filter((key) => key !== 'q' && key !== 'sort' && filters[key] !== PLAIN[key]).length)
 const selected = computed(() => items.value.filter((item) => selection.value[item.wardrobe + item.id] === true))
+/** What is selected and out of the closet for a while. */
+const out = computed(() => selected.value.filter(comesBack))
 const status = computed(() => {
 	if (task.error.value !== '') {
 		return task.error.value
@@ -433,24 +443,43 @@ async function apply(): Promise<void> {
 		return
 	}
 	confirming.value = false
-	const picked = selected.value
+	await each(selected.value, async (item) => {
+		const path = `/items/${item.id}`
+		if (bulk.action === 'delete') {
+			await store.api.remove(path, item)
+		} else if (bulk.action === 'state') {
+			if (item.state !== bulk.state) {
+				await store.api.put(path, withState(item, bulk.state), item.etag)
+			}
+		} else if (bulk.action === 'place') {
+			await store.api.put(path, { ...item, storage_place: bulk.place === '' ? null : bulk.place }, item.etag)
+		} else if (!item.tags.includes(bulk.tag)) {
+			await store.api.put(path, { ...item, tags: [...item.tags, bulk.tag] }, item.etag)
+		}
+	})
+}
+
+/**
+ * Puts what is selected and out of the closet back into it.
+ */
+async function putBack(): Promise<void> {
+	await each(out.value, async (item) => {
+		await store.api.put(`/items/${item.id}`, withState(item, 'active'), item.etag)
+	})
+}
+
+/**
+ * Changes items one after the other, shows the list as it is then, and
+ * says how far it got.
+ *
+ * @param picked the items
+ * @param change what is done with each
+ */
+async function each(picked: Item[], change: (item: Item) => Promise<void>): Promise<void> {
 	let changed = 0
 	const ok = await task.run(async () => {
 		for (const item of picked) {
-			const path = `/items/${item.id}`
-			if (bulk.action === 'delete') {
-				await store.api.remove(path, item)
-			} else if (bulk.action === 'state') {
-				if (item.state !== bulk.state) {
-					// A new state, from today, and without what was noted
-					// about the last one.
-					await store.api.put(path, { ...item, state: bulk.state, state_since: today(), state_note: null, retired_reason: bulk.state === 'retired' ? 'other' : null }, item.etag)
-				}
-			} else if (bulk.action === 'place') {
-				await store.api.put(path, { ...item, storage_place: bulk.place === '' ? null : bulk.place }, item.etag)
-			} else if (!item.tags.includes(bulk.tag)) {
-				await store.api.put(path, { ...item, tags: [...item.tags, bulk.tag] }, item.etag)
-			}
+			await change(item)
 			changed += 1
 		}
 	})

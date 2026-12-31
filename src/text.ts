@@ -88,8 +88,9 @@ export function shiftDay(date: string, days: number): string {
 export function labels(): Record<string, Record<string, string>> {
 	return {
 		state: {
-			active: t('wardrobe', 'In use'),
-			stored: t('wardrobe', 'Stored'),
+			active: t('wardrobe', 'In my closet'),
+			wearing: t('wardrobe', 'Wearing'),
+			stored: t('wardrobe', 'In long-term storage'),
 			in_care: t('wardrobe', 'In care'),
 			at_repair: t('wardrobe', 'At repair'),
 			lent: t('wardrobe', 'Lent'),

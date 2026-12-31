@@ -14,11 +14,21 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 					{{ title }}
 					<SharedMark :wardrobe />
 				</h2>
-				<div v-if="editable" class="wdr-row">
-					<NcButton variant="primary" :to="{ name: 'item-edit', params: { wardrobe, id } }">
+				<div class="wdr-row">
+					<NcButton v-if="editable && comesBack(item)" :disabled="task.busy.value" @click="putBack">
+						{{ t('wardrobe', 'Put back in the closet') }}
+					</NcButton>
+					<NcButton v-if="item.state !== 'wanted' && !caring" @click="caring = true">
+						{{ t('wardrobe', 'Log care') }}
+					</NcButton>
+					<NcButton v-if="editable" variant="primary" :to="{ name: 'item-edit', params: { wardrobe, id } }">
 						{{ t('wardrobe', 'Edit') }}
 					</NcButton>
-					<NcButton variant="error" :disabled="task.busy.value" @click="confirming = true">
+					<NcButton
+						v-if="editable"
+						variant="error"
+						:disabled="task.busy.value"
+						@click="confirming = true">
 						{{ t('wardrobe', 'Delete') }}
 					</NcButton>
 				</div>
@@ -37,6 +47,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<p role="status" aria-live="polite" class="wdr-error">
 				{{ task.error.value }}
 			</p>
+
+			<ItemCare
+				v-if="caring"
+				:item
+				@logged="logged"
+				@close="caring = false" />
 
 			<div class="wdr-item">
 				<ItemPhotos
@@ -145,10 +161,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import ItemCare from '../components/ItemCare.vue'
 import ItemConditions from '../components/ItemConditions.vue'
 import ItemPhotos from '../components/ItemPhotos.vue'
 import SharedMark from '../components/SharedMark.vue'
 import { t } from '../l10n.ts'
+import { comesBack, withState } from '../states.ts'
 import { tree, useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day, itemName, labels, money } from '../text.ts'
@@ -170,6 +188,7 @@ const wears = ref<WearEvent[]>([])
 const cares = ref<CareEvent[]>([])
 const combos = ref<Combo[]>([])
 const confirming = ref(false)
+const caring = ref(false)
 
 const editable = computed(() => store.canEdit(props.wardrobe))
 const title = computed(() => (item.value === null ? '' : itemName(item.value, store.category(props.wardrobe, item.value.category))))
@@ -252,6 +271,31 @@ async function load(): Promise<void> {
 		cares.value = itsCares
 		combos.value = itsCombos
 	})
+}
+
+/**
+ * Puts the item back in the closet.
+ */
+async function putBack(): Promise<void> {
+	const it = item.value
+	if (it !== null && await task.run(async () => {
+		await store.api.put<Item>(`/items/${it.id}`, withState(it, 'active'), it.etag)
+	})) {
+		await load()
+	}
+}
+
+/**
+ * Care was logged, which changed the item: it is read again first.
+ *
+ * @param back whether it goes back in the closet
+ */
+async function logged(back: boolean): Promise<void> {
+	caring.value = false
+	await load()
+	if (back && task.error.value === '') {
+		await putBack()
+	}
 }
 
 /**

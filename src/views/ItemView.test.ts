@@ -58,7 +58,7 @@ test('the page of an item shows what is known about it, and nothing that is not'
 		Materials: '95 % Cotton, Elastane',
 		Tags: 'work, summer',
 		'Storage place': 'Hall › Shelf',
-		State: 'In use (since May 17, 2025)',
+		State: 'In my closet (since May 17, 2025)',
 		'Bought on': 'May 17, 2025',
 		Price: '€39.90',
 		Shop: 'Corner shop',
@@ -77,7 +77,7 @@ test('the page of an item shows what is known about it, and nothing that is not'
 		Colours: 'Blue White',
 	})
 	const history = wrapper.find('section[aria-label="History"]').text().replace(/\s+/g, ' ')
-	expect(history).toContain('May 17, 2025: In use')
+	expect(history).toContain('May 17, 2025: In my closet')
 	expect(history).toContain('Feb 3, 2026 , Work : Warm day.')
 	expect(history).toContain('Mar 1, 2026 (planned)')
 	expect(history).toContain('Jan 20, 2026: Washed , By hand.')
@@ -233,11 +233,18 @@ test('an item is deleted only after it was said twice', async () => {
 	expect(router.currentRoute.value.name).toBe('items')
 })
 
-test('who may only look gets no way to change anything', async () => {
+test('who may only look can log care, and gets no way to change anything', async () => {
 	const w = one()
+	Object.assign(w.item, { state: 'wearing' })
 	w.server.wardrobes[0]!.permission = 'view'
 	const { wrapper } = await show(ItemView, w.server, { wardrobe: w.item.wardrobe, id: w.item.id })
-	expect(wrapper.findAll('button, input, select, textarea')).toEqual([])
+	const controls = () => wrapper.findAll('button, input, select, textarea')
+	expect(controls().map((control) => control.text())).toEqual(['Log care'])
+	await button(wrapper, 'Log care').trigger('click')
+	expect(wrapper.text()).not.toContain('back in the closet')
+	await wrapper.find('form[aria-label="Log care"]').trigger('submit')
+	await flushPromises()
+	expect(w.server.writes).toEqual([`PUT /care-events/${w.server.rows['care-events'].at(-1)!.id}`])
 	expect(wrapper.text()).toContain('A button is loose.')
 	expect(wrapper.findAll('.wdr-photos img')).toHaveLength(2)
 })
@@ -261,4 +268,63 @@ test('who may only look is not told that nothing was logged, only that they logg
 	expect(history).toContain('Nothing logged by you.')
 	expect(history).not.toContain('Not worn yet.')
 	expect(history).not.toContain('No care recorded.')
+})
+
+test('an item that is being worn goes back in the closet with one click', async () => {
+	const w = one()
+	Object.assign(w.item, { state: 'wearing', state_note: 'For the trip', state_since: '2026-02-03' })
+	const { wrapper } = await show(ItemView, w.server, { wardrobe: w.item.wardrobe, id: w.item.id })
+	expect(wrapper.text()).toContain('Wearing')
+
+	await button(wrapper, 'Put back in the closet').trigger('click')
+	await flushPromises()
+
+	expect(w.server.rows.items[0]).toMatchObject({ state: 'active', state_note: null, state_since: today(), brand: 'Northwind' })
+	expect(wrapper.text()).toContain('In my closet (since')
+	expect(wrapper.text()).not.toContain('Put back in the closet')
+})
+
+test('care is logged on the page of an item, and offers to put it back', async () => {
+	const w = one()
+	Object.assign(w.item, { state: 'in_care' })
+	const { wrapper } = await show(ItemView, w.server, { wardrobe: w.item.wardrobe, id: w.item.id })
+	await button(wrapper, 'Log care').trigger('click')
+	expect(unnamed(wrapper)).toEqual([])
+	expect((field(wrapper, 'Day').element as HTMLInputElement).value).toBe(today())
+	expect((field(wrapper, 'Put it back in the closet').element as HTMLInputElement).checked).toBe(true)
+	await wrapper.find('#wdr-care-note').setValue('With wool soap.')
+
+	await wrapper.find('form[aria-label="Log care"]').trigger('submit')
+	await flushPromises()
+
+	expect(w.server.rows['care-events'].at(-1)).toMatchObject({ wardrobe: w.item.wardrobe, items: [w.item.id], kind: w.washed.id, date: today(), note: 'With wool soap.' })
+	expect(w.server.rows.items[0]).toMatchObject({ state: 'active', state_since: today() })
+	expect(wrapper.find('form[aria-label="Log care"]').exists()).toBe(false)
+	expect(wrapper.find('section[aria-label="History"]').text()).toContain('With wool soap.')
+})
+
+test('care changes the state only if that is wanted', async () => {
+	const w = one()
+	Object.assign(w.item, { state: 'wearing' })
+	const { wrapper } = await show(ItemView, w.server, { wardrobe: w.item.wardrobe, id: w.item.id })
+	await button(wrapper, 'Log care').trigger('click')
+	await field(wrapper, 'Put it back in the closet').setValue(false)
+	await wrapper.find('form[aria-label="Log care"]').trigger('submit')
+	await flushPromises()
+	expect(w.server.rows['care-events']).toHaveLength(2)
+	expect(w.server.rows.items[0]!.state).toBe('wearing')
+})
+
+test('care that is refused leaves the form and the item as they are', async () => {
+	const w = one()
+	Object.assign(w.item, { state: 'wearing' })
+	const { wrapper } = await show(ItemView, w.server, { wardrobe: w.item.wardrobe, id: w.item.id })
+	await button(wrapper, 'Log care').trigger('click')
+	await wrapper.find('#wdr-care-note').setValue('By hand.')
+	w.server.fail('PUT', /care-events/, 422, { code: 'validation_failed', message: 'Not valid.', fields: { date: 'Must be a date.' } })
+	await wrapper.find('form[aria-label="Log care"]').trigger('submit')
+	await flushPromises()
+	expect(wrapper.find('form[aria-label="Log care"]').text()).toContain('Must be a date.')
+	expect((wrapper.find('#wdr-care-note').element as HTMLInputElement).value).toBe('By hand.')
+	expect(w.server.rows.items[0]!.state).toBe('wearing')
 })

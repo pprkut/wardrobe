@@ -265,6 +265,21 @@ async function outfits(page, shot, loaded) {
 	})
 	expect(worn.length === 1 && worn[0].items.length === 4 && worn[0].outfit === stored.id, `The wear event is ${JSON.stringify(worn)}.`)
 
+	// What was put on today is out of the closet, and goes back by hand.
+	await page.goto(`${base}/index.php/apps/wardrobe/#/items`)
+	await loaded('.wdr-grid img')
+	expect(await page.locator('.wdr-badge:text-is("Wearing")').count() === 4, 'Not every item that was put on is marked as worn.')
+	await shot('items-wearing')
+	await page.click('a:has-text("Blue jeans")')
+	await page.click('button:has-text("Put back in the closet")')
+	await page.waitForSelector('dd:has-text("In my closet")')
+	await page.goto(`${base}/index.php/apps/wardrobe/#/items/${made.wardrobe}/${made.ids.tshirt}`)
+	await page.click('button:has-text("Log care")')
+	await shot('item-log-care')
+	await page.click('form[aria-label="Log care"] button[type="submit"]')
+	await page.waitForSelector('dd:has-text("In my closet")')
+	await page.waitForSelector('section[aria-label="History"] li:has-text("Washed")')
+
 	// A nested combo moves as a block.
 	await page.goto(`${base}/index.php/apps/wardrobe/#/outfits/${made.wardrobe}/${made.weekend}`)
 	await page.waitForSelector('.wdr-outfit')
