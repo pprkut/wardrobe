@@ -25,7 +25,7 @@ The maintainer reviewed and merged them in December 2026. Nothing was
 tried on a real instance yet.
 
 Next: the rework of the web UI, milestones 12 to 14 in `milestones.md`,
-one branch at a time from `master`. None is started. After them the app is
+one branch at a time from `master`. Milestone 12 is built; 13 is next. After them the app is
 installed on the maintainer's server. What guesses from an image
 (automatic cut-out, reading colour, brand or type from a photo) is parked.
 
@@ -1078,3 +1078,41 @@ Decided: [decision 0013](decisions/0013-sharing-restrictions.md).
 - Known: who may edit learns of everyone else who logs something.
 
 Decided: [decision 0014](decisions/0014-borrowers-and-co-owners.md).
+
+### 12. States and categories — `m12-states`
+
+Built:
+
+- The state `wearing`, and the names "In my closet", "Wearing" and "In
+  long-term storage" in the web UI. The grid marks what is being worn as
+  every other state, and the filter has it.
+- Logging a wear for today sets it, in `WearService::putOn()` and
+  `ItemService::wornToday()`.
+- "Put back in the closet" on the page of an item that is being worn or in
+  care, and for the selected items of the grid that are.
+- "Log care" on the page of an item: the kind, the day and a note, and
+  whether to put the item back. The web UI could show care until now, not
+  log it. Who may only look can log it, too, as the API allows.
+- The seed with one category per kind of thing.
+
+Decided: [decision 0015](decisions/0015-wearing-state.md). Found while
+building it:
+
+- An import reads the wear events after the items. One of today would have
+  taken items out of the closet that the archive says are in it, so what
+  an archive restores changes no state.
+
+Left out, and why:
+
+- Logging care for several items at once: the API has it, the grid
+  doesn't. It wasn't asked for.
+- Changing or deleting a care event in the web UI.
+
+Measured:
+
+- 220 API tests and 142 tests of the web UI, all passing. `just web-smoke`
+  walks through it: an outfit is worn, its four items are marked, one goes
+  back with a click and one with its care.
+
+For the Android app: the new state is in the contract, and its copy of
+`api/` has to follow.

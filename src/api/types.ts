@@ -109,7 +109,7 @@ export interface Attribute extends Entity {
 	position: number
 }
 
-export const ITEM_STATES = ['active', 'stored', 'in_care', 'at_repair', 'lent', 'wanted', 'retired'] as const
+export const ITEM_STATES = ['active', 'wearing', 'stored', 'in_care', 'at_repair', 'lent', 'wanted', 'retired'] as const
 export type ItemStateName = typeof ITEM_STATES[number]
 export const RETIRED_REASONS = ['sold', 'donated', 'discarded', 'other'] as const
 
