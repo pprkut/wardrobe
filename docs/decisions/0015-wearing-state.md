@@ -65,7 +65,7 @@ been changed for another reason since.
 ## Consequences
 
 - An item worn often has many entries in its history of states.
-- Combos show the state of their items, so a wear logged for today changes
-  their `etag` too.
+- The flattened list of a combo has the new state of its items. The combo
+  itself doesn't change: it only says which items can't be worn any more.
 - An older version of the app can't import an export that holds `wearing`.
   No version was released before it.

@@ -368,4 +368,116 @@ final class WearTest extends ApiTestCase {
 		self::assertSame(1, self::itemAs('alice', $hat)['wear_count']);
 		self::assertSame(204, $alice->delete("/layers/$layer")->status);
 	}
+
+	/**
+	 * @return list<string> the states an item had
+	 */
+	private static function states(string $item): array {
+		return array_column(self::as('alice')->get("/items/$item/states")->json()['items'], 'state');
+	}
+
+	public function testWhatIsWornTodayIsOutOfTheCloset(): void {
+		$today = gmdate('Y-m-d');
+		$alice = self::as('alice');
+		$shirt = self::item(['state_since' => '2026-01-10']);
+		$coat = self::item(['state' => 'stored', 'state_note' => 'In the attic', 'state_since' => '2026-01-10']);
+		$outfit = self::make('/combos', ['name' => 'Office', 'members' => [['type' => 'item', 'item' => $shirt]]]);
+		$before = self::itemAs('alice', $shirt);
+
+		$event = self::wear([$shirt, $coat], $today);
+
+		foreach ([$shirt, $coat] as $item) {
+			$now = self::itemAs('alice', $item);
+			self::assertSame(['wearing', null, $today, 1], [$now['state'], $now['state_note'], $now['state_since'], $now['wear_count']]);
+		}
+		self::assertNotSame($before['etag'], self::itemAs('alice', $shirt)['etag']);
+		self::assertSame(['active', 'wearing'], self::states($shirt));
+		self::assertSame(['stored', 'wearing'], self::states($coat));
+		self::assertSame('wearing', $alice->get("/combos/$outfit/items")->json()['items'][0]['state']);
+		self::assertCount(2, self::all($alice, '/items', ['state' => 'wearing']));
+
+		// Back in the closet it stays there, whatever is corrected in the
+		// event, unless it is put on once more.
+		$row = self::itemAs('alice', $shirt);
+		self::assertSame(200, $alice->put("/items/$shirt", ['state' => 'active', 'state_since' => null] + $row)->status);
+		$socks = self::item();
+		$read = $alice->get("/wear-events/$event")->json();
+		$read['items'][] = ['item' => $socks];
+		self::assertSame(200, $alice->put("/wear-events/$event", ['note' => 'Warm.'] + $read)->status);
+		self::assertSame(['active', 'wearing'], [self::itemAs('alice', $shirt)['state'], self::itemAs('alice', $socks)['state']]);
+		self::wear([$shirt], $today);
+		self::assertSame(['active', 'wearing', 'active', 'wearing'], self::states($shirt));
+		// Worn a second time, there is nothing to change.
+		self::wear([$shirt], $today);
+		self::assertCount(4, self::states($shirt));
+		// Nobody knows where it is when an event is deleted.
+		self::assertSame(204, $alice->delete("/wear-events/$event")->status);
+		self::assertSame('wearing', self::itemAs('alice', $coat)['state']);
+	}
+
+	public function testAPlanOrAnotherDaySaysNothingOfWhereAnItemIs(): void {
+		$alice = self::as('alice');
+		$today = gmdate('Y-m-d');
+		$shirt = self::item();
+		self::wear([$shirt], gmdate('Y-m-d', time() - 2 * 86_400));
+		self::wear([$shirt], gmdate('Y-m-d', time() + 2 * 86_400));
+		self::wear([$shirt], gmdate('Y-m-d', time() + 2 * 86_400), 'alice', ['status' => 'planned']);
+		$plan = self::wear([$shirt], $today, 'alice', ['status' => 'planned']);
+		self::assertSame(['active'], self::states($shirt));
+
+		// The plan for today came true.
+		$read = $alice->get("/wear-events/$plan")->json();
+		self::assertSame(200, $alice->put("/wear-events/$plan", ['status' => 'worn'] + $read)->status);
+		self::assertSame(['active', 'wearing'], self::states($shirt));
+
+		// An event of another day that is said to have been today.
+		$socks = self::item();
+		$event = self::wear([$socks], '2026-03-01');
+		$read = $alice->get("/wear-events/$event")->json();
+		self::assertSame(200, $alice->put("/wear-events/$event", ['date' => $today] + $read)->status);
+		self::assertSame('wearing', self::itemAs('alice', $socks)['state']);
+	}
+
+	public function testAStateThatWasSetOnPurposeStays(): void {
+		$today = gmdate('Y-m-d');
+		foreach (['in_care', 'at_repair', 'lent', 'retired'] as $state) {
+			$item = self::item(['state' => $state]);
+			self::wear([$item], $today);
+			self::assertSame([$state], self::states($item));
+			self::assertSame(1, self::itemAs('alice', $item)['wear_count']);
+		}
+	}
+
+	public function testOnlyWhoMayEditTakesAnItemOutOfTheCloset(): void {
+		$today = gmdate('Y-m-d');
+		$shirt = self::item();
+		self::grant('alice', 'user', 'bob', 'view');
+		self::grant('alice', 'user', 'carol', 'edit');
+
+		self::wear([$shirt], $today, 'bob');
+		self::assertSame(['active', 1], [self::itemAs('alice', $shirt)['state'], self::itemAs('alice', $shirt)['wear_count']]);
+
+		self::wear([$shirt], $today, 'carol');
+		self::assertSame('wearing', self::itemAs('alice', $shirt)['state']);
+	}
+
+	public function testTodayIsTheDayWhereTheUserIs(): void {
+		// 25 hours apart: it is never the same day in both.
+		$east = 'Pacific/Kiritimati';
+		$west = 'Pacific/Pago_Pago';
+		$day = static fn (string $zone): string => (new \DateTimeImmutable('now', new \DateTimeZone($zone)))->format('Y-m-d');
+		self::as('alice');
+		try {
+			foreach ([[$east, $west], [$west, $east]] as [$here, $there]) {
+				self::server()->occ(['user:setting', 'alice', 'core', 'timezone', $here]);
+				$item = self::item();
+				self::wear([$item], $day($there));
+				self::assertSame('active', self::itemAs('alice', $item)['state'], "It is another day in $here.");
+				self::wear([$item], $day($here));
+				self::assertSame(['wearing', $day($here)], [self::itemAs('alice', $item)['state'], self::itemAs('alice', $item)['state_since']]);
+			}
+		} finally {
+			self::server()->occ(['user:setting', 'alice', 'core', 'timezone', '--delete']);
+		}
+	}
 }

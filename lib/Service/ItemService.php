@@ -32,7 +32,7 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
  * hangs on one: conditions and photos ask here.
  */
 class ItemService extends EntityService {
-	public const STATES = ['active', 'stored', 'in_care', 'at_repair', 'lent', 'wanted', 'retired'];
+	public const STATES = ['active', 'wearing', 'stored', 'in_care', 'at_repair', 'lent', 'wanted', 'retired'];
 	public const RETIRED_REASONS = ['sold', 'donated', 'discarded', 'other'];
 	public const SORTS = ['created_at', 'updated_at', 'name', 'brand', 'purchase_date', 'wear_count', 'last_worn'];
 	/** The fields earlier values are suggested for. */
@@ -641,20 +641,52 @@ class ItemService extends EntityService {
 	protected function afterPut(array $row, ?array $existing, WardrobeAccess $wardrobe, Input $input): void {
 		foreach (['state', 'state_note', 'retired_reason', 'state_since'] as $column) {
 			if ($existing === null || $existing[$column] !== $row[$column]) {
-				$this->db->insert(Tables::ITEM_STATES, [
-					'wardrobe_id' => $wardrobe->id,
-					'item_id' => (int)$row['id'],
-					'state' => (string)$row['state'],
-					'note' => $row['state_note'],
-					'retired_reason' => $row['retired_reason'],
-					'since' => (string)$row['state_since'],
-					'recorded_at' => $this->time->nowMs(),
-				]);
+				$this->recordState($row);
 				if ($existing !== null && $existing['state'] !== $row['state']) {
 					$this->comboMembers->itemChanged((int)$row['id']);
 				}
 				return;
 			}
+		}
+	}
+
+	/**
+	 * @param array<string, mixed> $row the item with its new state
+	 */
+	private function recordState(array $row): void {
+		$this->db->insert(Tables::ITEM_STATES, [
+			'wardrobe_id' => (int)$row['wardrobe_id'],
+			'item_id' => (int)$row['id'],
+			'state' => (string)$row['state'],
+			'note' => $row['state_note'],
+			'retired_reason' => $row['retired_reason'],
+			'since' => (string)$row['state_since'],
+			'recorded_at' => $this->time->nowMs(),
+		]);
+	}
+
+	/**
+	 * Items that were put on today are out of the closet
+	 * (docs/decisions/0015): those that were in it or in storage, and that
+	 * the viewer may edit. Every other state was set on purpose and stays.
+	 * That the items changed is for the caller to tell
+	 * (ItemEvents::touchItems()), who has more to say about them.
+	 *
+	 * @param list<int> $itemIds
+	 * @param string $today the viewer's day
+	 */
+	public function wornToday(Viewer $viewer, array $itemIds, string $today): void {
+		foreach ($itemIds as $itemId) {
+			$row = $this->row($itemId);
+			if ($row === null
+				|| $viewer->item($row)?->canEdit() !== true
+				|| !in_array($row['state'], ['active', 'stored'], true)) {
+				continue;
+			}
+			$state = ['state' => 'wearing', 'state_note' => null, 'retired_reason' => null, 'state_since' => $today];
+			$this->db->update(Tables::ITEMS, $state, ['id' => $itemId]);
+			$this->recordState($state + $row);
+			$this->comboMembers->itemChanged($itemId);
 		}
 	}
 

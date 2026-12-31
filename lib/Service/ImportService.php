@@ -204,6 +204,7 @@ class ImportService {
 		$skipped = [];
 		$dropped = 0;
 		$none = new Preconditions();
+		$this->wears->restoring();
 		foreach (self::LISTS as $name => $kind) {
 			[$service, $table] = $this->services()[$kind];
 			$entities = $data[$name] ?? [];

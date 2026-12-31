@@ -378,4 +378,25 @@ final class TransferTest extends ApiTestCase {
 		self::assertFalse(self::all($alice, '/photos')[0]['has_original']);
 		self::assertNotContains($bobsCategory, self::ids(self::all($alice, '/categories', ['wardrobe' => self::wardrobeId('alice')])));
 	}
+
+	public function testAnImportKeepsWhereTheItemsWere(): void {
+		$alice = self::as('alice');
+		$today = gmdate('Y-m-d');
+		$worn = self::item();
+		$back = self::item();
+		self::make('/wear-events', ['date' => $today, 'items' => [['item' => $worn], ['item' => $back]]]);
+		$row = $alice->get("/items/$back")->json();
+		self::assertSame(200, $alice->put("/items/$back", ['state' => 'active'] + $row)->status);
+		$archive = $alice->get('/export')->body;
+
+		self::assertSame(204, $alice->delete('/wardrobe')->status);
+		$import = $alice->upload('POST', '/import', $archive, 'application/zip');
+
+		self::assertSame(200, $import->status, $import->body);
+		// The event of today is read after the items, and doesn't take
+		// what was put back out of the closet again.
+		self::assertSame('wearing', $alice->get("/items/$worn")->json()['state']);
+		self::assertSame('active', $alice->get("/items/$back")->json()['state']);
+		self::assertCount(3, $alice->get("/items/$back/states")->json()['items']);
+	}
 }

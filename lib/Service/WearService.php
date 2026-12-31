@@ -20,6 +20,7 @@ use OCA\Wardrobe\Http\ApiException;
 use OCA\Wardrobe\Util\Input;
 use OCA\Wardrobe\Util\Page;
 use OCA\Wardrobe\Util\Time;
+use OCP\IDateTimeZone;
 
 /**
  * Wear events (docs/spec.md §8): a date, and the items that were worn,
@@ -43,6 +44,8 @@ class WearService extends EntityService {
 	private array $itemRows = [];
 	/** @var list<array<string, scalar|null>>|null the items of the body that is being written */
 	private ?array $pending = null;
+	/** Whether events are restored from an archive, and not logged now. */
+	private bool $restoring = false;
 
 	public function __construct(
 		Db $db,
@@ -53,8 +56,17 @@ class WearService extends EntityService {
 		private readonly ItemService $items,
 		private readonly ComboService $combos,
 		private readonly ItemEvents $events,
+		private readonly IDateTimeZone $timeZone,
 	) {
 		parent::__construct($db, $access, $refs, $changes, $time);
+	}
+
+	/**
+	 * From now on, events come from an archive: what they did to their
+	 * items is in the archive, too, and isn't done again.
+	 */
+	public function restoring(): void {
+		$this->restoring = true;
 	}
 
 	#[\Override]
@@ -231,9 +243,32 @@ class WearService extends EntityService {
 			|| $existing['items_hash'] !== $row['items_hash']
 			|| $existing['wear_date'] !== $row['wear_date']
 			|| $existing['status'] !== $row['status'];
+		if (!$this->restoring) {
+			$this->putOn($row, $existing, $old, $new);
+		}
 		if ($counted && $changed) {
 			$this->events->touchItems([...$old, ...$new]);
 			$this->items->forgetIndex();
+		}
+	}
+
+	/**
+	 * What is worn today by this event and wasn't before is out of the
+	 * closet now (docs/decisions/0015). A plan or a day that is past says
+	 * nothing about where an item is.
+	 *
+	 * @param array<string, mixed> $row
+	 * @param array<string, mixed>|null $existing
+	 * @param list<int> $old
+	 * @param list<int> $new
+	 */
+	private function putOn(array $row, ?array $existing, array $old, array $new): void {
+		$viewer = $this->access->viewer();
+		$now = intdiv($this->time->nowMs(), 1000);
+		$today = $this->time->dayIn($this->timeZone->getTimeZone($now, $viewer->userId));
+		$wornToday = static fn (?array $event): bool => $event !== null && $event['status'] === 'worn' && $event['wear_date'] === $today;
+		if ($wornToday($row)) {
+			$this->items->wornToday($viewer, array_values(array_diff($new, $wornToday($existing) ? $old : [])), $today);
 		}
 	}
 
