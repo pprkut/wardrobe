@@ -59,6 +59,22 @@ final class SeedTest extends ApiTestCase {
 		}
 	}
 
+	public function testACategoryOfTheSetIsOneKindOfThing(): void {
+		$categories = array_column(self::all(self::as('alice'), '/categories'), null, 'id');
+		$paths = [];
+		foreach ($categories as $category) {
+			self::assertStringNotContainsString(' and ', $category['name']);
+			$path = $category['name'];
+			for ($up = $category['parent']; $up !== null; $up = $categories[$up]['parent']) {
+				$path = $categories[$up]['name'] . ' › ' . $path;
+			}
+			$paths[] = $path;
+		}
+		foreach (['Headwear › Hats', 'Headwear › Caps', 'Outerwear › Jackets', 'One-pieces › Dresses', 'Tops › Knitwear › Cardigans', 'Gloves'] as $path) {
+			self::assertContains('Clothing › ' . $path, $paths);
+		}
+	}
+
 	public function testTheStartingSetIsTheUsersToChangeAndIsNotGivenAgain(): void {
 		$alice = self::as('alice');
 		$counts = [];
