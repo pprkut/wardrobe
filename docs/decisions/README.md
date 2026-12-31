@@ -27,3 +27,4 @@ one it replaces.
 | [0012](0012-sharing-view-and-release.md) | Sharing in the web UI: one mark, one choice of what is shown, `mine` everywhere, Nextcloud's own search for whom to share with; export and import in the browser; German and the check that keeps translations true; what a release package holds and what is checked before and after packing |
 | [0013](0013-sharing-restrictions.md) | The administrator's restrictions of sharing hold for grants, asked through the server's own event; what is asked, what stays, and when a grant ends |
 | [0014](0014-borrowers-and-co-owners.md) | Who may only look sees of wearing and care what they logged themselves; who may edit sees everything, with who it was; how the change feed keeps that |
+| [0015](0015-wearing-state.md) | "In my closet", "Wearing" and "In long-term storage": the new state, when logging a wear sets it and for whom, whose today it is, and the way back |

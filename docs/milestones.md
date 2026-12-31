@@ -178,3 +178,96 @@ every view, and merged when they choose; the app passes Nextcloud's own
 checks for a store release as far as they can be run locally; the package
 for a release can be built with one `just` recipe. Publishing is the
 maintainer's step.
+
+# The rework of the web UI
+
+Milestones 0 to 11 are built, reviewed and merged. The maintainer's review
+of the web UI left a list of what should work differently; these
+milestones are that list. They come before the app is installed on a real
+server.
+
+Each is a branch from `master`, merged before the next one starts, not a
+stack. "Done when" includes, as before, that the views are tested with the
+fake API and work with a keyboard and a screen reader's labels.
+
+Parked by the maintainer: everything that guesses from an image. No
+automatic cut-out, and no colour, brand or type read from a photo. The
+mask stays painted by hand, and the prettifier stays as it is.
+
+## 12. States and categories — `m12-states`
+
+First, because the views of the other two show both.
+
+- The state `wearing`, and the names "In my closet", "Wearing" and "In
+  long-term storage" (§5, decision 0015): the contract with its
+  changelog, the server, the web UI.
+- Logging a wear for today sets it, on the server.
+- "Put back in the closet" as one click on the page of an item that is
+  being worn, and for several items in the grid. Logging care offers it.
+- The grid marks what is being worn, and the filter by state has it.
+- The seed without categories that are two things (§4):
+
+  | Now | Then |
+  |---|---|
+  | Shirts and blouses | Shirts; Blouses |
+  | Jumpers and cardigans | Knitwear › Jumpers; Cardigans |
+  | Dresses and jumpsuits | One-pieces › Dresses; Jumpsuits |
+  | Jackets and coats | Outerwear › Jackets; Coats |
+  | Undershirts and bras | Undershirts; Bras |
+  | Socks and tights | Socks; Tights |
+  | Hats and caps | Headwear › Hats; Caps |
+  | Scarves and gloves | Scarves; Gloves |
+
+  Layers, body zones and attributes stay what they were; an attribute
+  goes on the parent where there is one. Wardrobes that exist keep their
+  categories: the seed is never applied again.
+
+**Done when:** API tests show that a wear of today sets the state and that
+a plan, a past day, an event stored again, a state set on purpose and a
+borrower don't, also around midnight in a time zone that isn't UTC; an
+export with `wearing` is imported again; a new wardrobe has the new tree.
+
+## 13. Adding an item — `m13-add-item`
+
+- "Add item" opens with the photo: choose one, drop one, or take one with
+  the camera on a phone. It is shown at once.
+- Beside it the category, a name and a brand (with suggestions). Only the
+  category is required, and it begins as the one used last. An item
+  without a photo can be saved, too.
+- "Save" shows the item, from where the background can be hidden and the
+  rest filled in; "Save and add another" goes on with the next one.
+- The full form is "Edit", and only that.
+- If the photo is refused after the item was made, the item stays, what
+  was wrong is said, and another photo can be tried without a second item.
+
+**Done when:** an item with a photo is added with a photo, a category and
+one click; the failures of an upload are tested; `just web-smoke` adds an
+item that way.
+
+## 14. Making an outfit from pictures — `m14-outfit-editor`
+
+- One editor: "Edit" and "Arrange the picture" become the same page, with
+  the outfit's picture in it.
+- Items are chosen from a grid of their pictures, with the search and a
+  filter by category. A click puts one into the outfit, and it is in the
+  picture at once, in its usual layer. Combos are chosen by their picture
+  too, slots by category.
+- The layers are listed beside the picture, from the outermost in, as in a
+  program for images, each with small pictures of what is in it. Moving a
+  piece to another layer changes the picture at once; a layer can be
+  hidden to see what is below.
+- Pieces are moved, scaled and turned in the picture itself.
+- **Layers decide what is in front,** always: a placement's `z` only
+  orders pieces of the same layer. Until now what was moved last came to
+  the front of everything (decision 0009), which contradicts the layers
+  beside it. This changes rule 6 of `docs/outfit-layout.md` with its
+  examples, for the Android app too, and gets a decision record.
+- Nothing is stored before "Save", so an outfit can be tried and dropped.
+  The client works out the layers of what isn't stored yet, with the rules
+  of the server's flattened list; a test holds the two together.
+
+**Done when:** an outfit is made from nothing with pictures only, by
+pointer and by keyboard; what the editor shows before saving is what the
+outfit's page shows after it (tested with nested combos and borrowed
+items); the examples of `api/fixtures/layout/` have the new order;
+`just web-smoke` makes an outfit that way.
