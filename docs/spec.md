@@ -126,7 +126,8 @@ A new wardrobe gets a starting set, all of it editable and deletable:
 
 - layers: Underwear, Main, Outerwear, Accessories;
 - a small category tree for clothing, shoes, bags and jewellery, each with
-  a sensible default layer;
+  a sensible default layer; one category per kind of thing ("Hats" and
+  "Caps" below "Headwear", not "Hats and caps");
 - attribute definitions on the clothing root: pattern, season (choices),
   formality (choice), warmth (choice), and measurements where they apply;
 - kinds of care: Washed (resets), Dry-cleaned (resets), Repaired;
@@ -162,8 +163,9 @@ One of:
 
 | State | Meaning |
 |---|---|
-| `active` | in use |
-| `stored` | put away, for instance out of season |
+| `active` | in the closet: "In my closet", where an item starts |
+| `wearing` | out of the closet, worn and not in need of care yet |
+| `stored` | put away for long, for instance out of season: "In long-term storage" |
 | `in_care` | being washed or cleaned |
 | `at_repair` | away for repair |
 | `lent` | lent to someone; `state_note` says to whom |
@@ -173,6 +175,10 @@ One of:
 A change of state is recorded with its date, so the history can be shown.
 Retired items stay in the database and in the statistics, and are left out
 of the normal lists. Wanted items can't be worn or cared for.
+
+Logging a wear for today puts an item that is `active` or `stored` in
+`wearing`; a plan, or a wear of a day that is past, doesn't. The way back
+is the user's (decision 0015).
 
 ### Conditions
 
@@ -321,7 +327,7 @@ Every wear event records who logged it.
 A care event has an item (or several, sharing one event), a kind, a date
 and a note. A kind that resets the wear counter sets `wears_since_care` to
 zero. Logging care for an item in the state `in_care` offers to set it
-back to `active`.
+back to `active`, and so it does for `wearing`.
 
 ### Packing lists
 
@@ -464,6 +470,9 @@ server-wide sequence, with the next cursor.
 Built with Nextcloud's own components, so it looks and behaves like the
 rest of Nextcloud, in light and dark, and with a keyboard.
 
+- **Adding an item** starts from a photo and asks for little: the photo,
+  the category, a name and a brand, of which only the category is
+  required. Everything else is in "Edit".
 - **Items:** a grid of pictures with the filters of §10, a list view,
   selection of several for a change in bulk; an item page with its photos,
   fields, attributes, history (wears, care, states, conditions) and the
@@ -472,8 +481,9 @@ rest of Nextcloud, in light and dark, and with a keyboard.
   where hidden, a brush to hide and show, undo); the prettifier with its
   attempts side by side with the original.
 - **Outfits:** the list as pictures; the outfit view with its layers
-  switched on and off; the editor, where members are added, put into
-  layers, which are added on demand, and dragged; "wear this", with slots and swaps.
+  switched on and off; the editor, which shows the picture while it is
+  being made: items are chosen by their pictures, put into layers, which
+  are added on demand, and dragged; "wear this", with slots and swaps.
 - **Calendar:** worn and planned, by month and week.
 - **Categories and the other lists:** the tree with its attributes,
   storage places and kinds of care.

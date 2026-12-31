@@ -21,9 +21,13 @@ views, the calendar, packing lists and statistics, and sharing,
 settings, export and import in the web UI, German, the app store's
 metadata and the package of a release.
 
-Next: the maintainer's review of the twelve stacked pull requests, and
-what is listed below. Nothing was tried on a real instance or looked at
-by a person; `just serve` and `just web-smoke` are how.
+The maintainer reviewed and merged them in December 2026. Nothing was
+tried on a real instance yet.
+
+Next: the rework of the web UI, milestones 12 to 14 in `milestones.md`,
+one branch at a time from `master`. None is started. After them the app is
+installed on the maintainer's server. What guesses from an image
+(automatic cut-out, reading colour, brand or type from a photo) is parked.
 
 ## Needs the maintainer
 
