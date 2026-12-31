@@ -26,6 +26,13 @@ final class Time {
 		return (int)$this->clock->now()->format('Uv');
 	}
 
+	/**
+	 * The calendar date it is now in a time zone.
+	 */
+	public function dayIn(\DateTimeZone $zone): string {
+		return (new \DateTimeImmutable('@' . intdiv($this->nowMs(), 1000)))->setTimezone($zone)->format('Y-m-d');
+	}
+
 	public static function format(int $ms): string {
 		$seconds = intdiv($ms, 1000);
 		return gmdate('Y-m-d\TH:i:s', $seconds) . sprintf('.%03dZ', $ms % 1000);

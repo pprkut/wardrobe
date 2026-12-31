@@ -115,7 +115,8 @@ property of its content.
 - A reference to something that is neither in the archive nor in the
   wardrobe is dropped where the field allows it (the answer counts them
   as `dropped_references`), and is an error where it doesn't.
-- `created_at`, the states of an item and `worn_at` are kept;
+- `created_at`, the states of an item and `worn_at` are kept, and a wear
+  event of today in the archive changes no state;
   `updated_at` is the time of the import, and who logged an event is the
   user who imports.
 - An entry of `files` that is not in the archive leaves the photo

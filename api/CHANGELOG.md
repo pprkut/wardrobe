@@ -10,6 +10,13 @@ Within `v1`, changes only add.
 
 ## Unreleased
 
+- Items have a new state, `wearing`: out of the closet, worn and not in
+  need of care yet. A client that knows the states has to learn it. The
+  web UI now calls `active` "In my closet" and `stored` "In long-term
+  storage"; their names in the API stay.
+- A `PUT /wear-events/{id}` that says an item is worn today sets its state
+  to `wearing`, if it was `active` or `stored` and the user may edit its
+  wardrobe. The item's `state_since` and the history of its states follow.
 - Who may only look at a wardrobe (`permission: view`) no longer gets the
   wear events and care events others logged, nor their occasions as
   suggestions. The numbers of the items stay. Who may edit gets them as

@@ -1644,10 +1644,16 @@ paths:
       summary: Make or replace one of the wear events
       description: >
         Made in the user's own wardrobe unless the body names another.
-        Needs the permission to edit that wardrobe, and the permission to
-        edit the wardrobe of each item that is added. No outfit is changed
-        or made. Items and an outfit of the event that the user may not
-        see stay as they are.
+        Needs the permission to edit that wardrobe; an item can be worn by
+        whoever sees it. No outfit is changed or made. Items and an outfit
+        of the event that the user may not see stay as they are.
+
+
+        An item that is worn today by the event, and wasn't before, gets
+        the state `wearing` if it was `active` or `stored` and the user may
+        edit its wardrobe. Today is the user's day, in the time zone
+        Nextcloud has for them. A `planned` event, or one of another day,
+        changes no state.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
         - $ref: "#/components/parameters/IfNoneMatch"
@@ -1790,7 +1796,8 @@ paths:
       description: >
         Belongs to the wardrobe of its items. Who may see an item may log
         care for it, and change or delete what they logged; for what
-        someone else logged it needs the permission to edit. To set an item that was `in_care` back to `active`, send the
+        someone else logged it needs the permission to edit. To set an
+        item that was `in_care` or `wearing` back to `active`, send the
         item with its new state.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
@@ -4094,9 +4101,10 @@ components:
 
     ItemStateName:
       type: string
-      enum: [active, stored, in_care, at_repair, lent, wanted, retired]
+      enum: [active, wearing, stored, in_care, at_repair, lent, wanted, retired]
       description: >
-        `active` in use, `stored` put away, `in_care` being washed or
+        `active` in the closet, `wearing` out of it, worn and not in need
+        of care yet, `stored` put away for long, `in_care` being washed or
         cleaned, `at_repair` away for repair, `lent` lent to someone,
         `wanted` not owned yet, `retired` gone.
 

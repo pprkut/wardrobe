@@ -101,7 +101,7 @@ final class ChangeFeedTest extends ApiTestCase {
 				$response = $client->put("/items/$id", $in + [
 					'category' => $category['id'] ?? self::uuid(),
 					'name' => 'Item ' . mt_rand(0, 9),
-					'state' => $pick(['active', 'active', 'stored', 'retired', 'wanted']),
+					'state' => $pick(['active', 'active', 'wearing', 'stored', 'retired', 'wanted']),
 					'tags' => mt_rand(0, 1) === 1 ? ['t' . mt_rand(0, 3)] : [],
 					'purchase' => mt_rand(0, 1) === 1 ? ['price' => mt_rand(100, 9000), 'currency' => 'EUR'] : null,
 				]);
