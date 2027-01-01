@@ -6,6 +6,7 @@ import type { RouteRecordRaw, RouterHistory } from 'vue-router'
 import { createRouter } from 'vue-router'
 import CalendarView from './views/CalendarView.vue'
 import CategoriesView from './views/CategoriesView.vue'
+import ItemAdd from './views/ItemAdd.vue'
 import ItemEdit from './views/ItemEdit.vue'
 import ItemsView from './views/ItemsView.vue'
 import ItemView from './views/ItemView.vue'
@@ -27,7 +28,7 @@ import WearOutfit from './views/WearOutfit.vue'
 export const routes: RouteRecordRaw[] = [
 	{ path: '/', redirect: { name: 'items' } },
 	{ path: '/items', name: 'items', component: ItemsView },
-	{ path: '/items/new', name: 'item-new', component: ItemEdit },
+	{ path: '/items/new', name: 'item-new', component: ItemAdd },
 	{ path: '/items/:wardrobe/:id', name: 'item', component: ItemView, props: true },
 	{ path: '/items/:wardrobe/:id/edit', name: 'item-edit', component: ItemEdit, props: true },
 	{ path: '/photos/:wardrobe/:id/mask', name: 'photo-mask', component: MaskEdit, props: true },

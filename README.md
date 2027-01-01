@@ -31,8 +31,9 @@ first time you open it, your wardrobe is made with a starting set of
 categories and kinds of care, in your language. All of it is
 yours to rename, extend or delete.
 
-- **Items.** "New item" asks for a category and whatever else you want
-  to record. Add photos on the item's page; "Cut out" opens the mask
+- **Items.** "Add item" starts from a photo and asks for little more than
+  a category; "Edit" has room for whatever else you want to record. Add
+  more photos on the item's page; "Cut out" opens the mask
   editor, where you paint over what should not be in the picture. The
   photo you uploaded is never changed.
 - **Outfits.** An outfit is made of items, of other combinations (a

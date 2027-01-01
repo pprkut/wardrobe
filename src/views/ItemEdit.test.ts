@@ -12,9 +12,10 @@ afterEach(cleanup)
 test('every field of an item can be entered, and is sent as the API wants it', async () => {
 	const w = world()
 	w.server.seed('items', { category: w.shoes.id, brand: 'Harbour', tags: ['rain'], purchase: { shop: 'Corner shop' } })
-	const { wrapper, router } = await show(ItemEdit, w.server)
+	const bare = w.server.seed('items', { category: w.shoes.id })
+	const { wrapper, router } = await show(ItemEdit, w.server, { wardrobe: bare.wardrobe, id: bare.id })
 	expect(unnamed(wrapper)).toEqual([])
-	// Nothing of a category is asked before one is chosen.
+	// Only what the category defines is asked.
 	expect(wrapper.text()).not.toContain('For this category')
 
 	await field(wrapper, 'Category').setValue(w.tops.id)
@@ -94,7 +95,7 @@ test('every field of an item can be entered, and is sent as the API wants it', a
 		purchase: { date: '2025-05-17', price: 3990, currency: 'EUR', shop: 'Corner shop', second_hand: true },
 		attributes: { fit: 'slim', sleeve: 61.5, lined: false, care: ['no_dryer', 'wash30'], model: 'Oxford', made: '2025-01-31', pockets: 1 },
 	})
-	// Made, not overwritten: with an id of its own, and only if it is new.
+	expect(made.id).toBe(bare.id)
 	expect(w.server.writes).toEqual([`PUT /items/${made.id}`])
 	expect(router.currentRoute.value.params).toEqual({ wardrobe: made.wardrobe, id: made.id })
 })
@@ -175,7 +176,8 @@ test('an item is edited as the version that was read, and empty fields are sent 
 
 test('what the server refuses is said next to the field', async () => {
 	const w = world()
-	const { wrapper, router } = await show(ItemEdit, w.server)
+	const item = w.server.seed('items', { category: w.tops.id, name: 'Blue shirt' })
+	const { wrapper, router } = await show(ItemEdit, w.server, { wardrobe: item.wardrobe, id: item.id })
 	await field(wrapper, 'Category').setValue(w.tops.id)
 	w.server.fail('PUT', /^\/items\//, 422, {
 		code: 'validation_failed',
@@ -190,7 +192,7 @@ test('what the server refuses is said next to the field', async () => {
 	expect(wrapper.text()).toContain('Must be a number.')
 	expect(field(wrapper, 'Quantity').attributes('aria-invalid')).toBe('true')
 	expect(field(wrapper, 'Sleeve length (cm)').attributes('aria-invalid')).toBe('true')
-	expect(w.server.rows.items).toEqual([])
+	expect(w.server.writes).toEqual([])
 	expect(router.currentRoute.value.name).not.toBe('item')
 })
 
@@ -225,7 +227,8 @@ test('another state begins today and without the note of the last one', async ()
 
 test('what is wrong with an entry of a list, or a note, is said there', async () => {
 	const w = world()
-	const { wrapper } = await show(ItemEdit, w.server)
+	const item = w.server.seed('items', { category: w.tops.id })
+	const { wrapper } = await show(ItemEdit, w.server, { wardrobe: item.wardrobe, id: item.id })
 	w.server.fail('PUT', /^\/items\//, 422, {
 		code: 'validation_failed',
 		message: '',
