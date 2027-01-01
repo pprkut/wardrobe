@@ -86,6 +86,9 @@ export function assemble(store: Store, combo: Combo, flat: FlatCombo, known: Pic
 	const flatItems = new Map(flat.items.map((entry) => [entry.path.join('/'), entry]))
 	const flatSlots = new Map(flat.slots.map((entry) => [entry.path.join('/'), entry]))
 	const leaves: Record<string, Leaf> = {}
+	// The combos that anything is in, so that no others are looked into: of
+	// a combo that is too large there is nothing.
+	const filled = new Set([...flat.items, ...flat.slots, ...flat.missing].flatMap(({ path }) => path.slice(1).map((_, index) => path.slice(0, index + 1).join('/'))))
 
 	const walk = (outer: Combo, prefix: string[], seen: string[]): Member[] => outer.members.map((member): Member => {
 		const path = [...prefix, member.id]
@@ -93,7 +96,7 @@ export function assemble(store: Store, combo: Combo, flat: FlatCombo, known: Pic
 		// Where nothing is drawn, the place in the order still counts.
 		const gap: Member = { id: member.id, type: 'gap', placement: null }
 		if (member.type === 'combo') {
-			const nested = member.combo === null ? undefined : known.combo(member.combo_wardrobe ?? outer.wardrobe, member.combo)
+			const nested = member.combo === null || !filled.has(key) ? undefined : known.combo(member.combo_wardrobe ?? outer.wardrobe, member.combo)
 			const nestedKey = `${nested?.wardrobe}/${nested?.id}`
 			return nested === undefined || seen.includes(nestedKey)
 				? gap

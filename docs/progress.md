@@ -1223,7 +1223,7 @@ Left out, and why:
 
 Measured:
 
-- 244 tests of the web UI (170 before) and 221 of the API (220 before), all
+- 249 tests of the web UI (170 before) and 221 of the API (220 before), all
   passing. Eight of them move the pieces of an outfit about at random, with a
   nested combo and a borrowed thing, and compare the editor with the page.
   Run once with 80 instead of 8, the order was right in all of them.
@@ -1247,7 +1247,14 @@ moved a piece, and that opening an outfit could draw another copy of an item
 that is in it twice. A third one: a save that failed moved borrowed layers,
 layers made elsewhere since the app was loaded were lost, the name made of
 what is in an outfit could tell of borrowed things, and a finger couldn't
-scroll the page on the picture.
+scroll the page on the picture. A fourth one: a piece that shares its zone
+grew when it was first moved, a drag didn't end when its piece was taken
+out, and combos nested in each other many times froze the editor.
+
+Open: combos that hold nothing and are nested in each other, twice each,
+count as 0 for the server's limit, and `GET /combos/{id}/items` walks through
+all of them: 0.28 s at 18 levels and 0.49 s at 19, double with each level. The
+web UI skips them. The server should, too.
 
 Open: an item that is also in a combo of the outfit can't always be moved in
 front of it. Where neither has a placement the copy in the combo is drawn

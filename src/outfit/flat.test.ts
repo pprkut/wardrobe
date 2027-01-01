@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { FakeServer } from '../testing/FakeServer.ts'
-import { flatten } from './flat.ts'
+import { flatten, tooLarge } from './flat.ts'
 
 type Named = { id: string, wardrobe: string }
 type Line = [path: string, thing: string, layer: string | null]
@@ -63,6 +63,36 @@ test.each(Object.entries(world.expected))('the fake of the tests answers the sam
 		}
 	}
 	expect(lines((await server.request('GET', `/combos/${id}/items`)).data as FlatCombo)).toEqual(expected)
+})
+
+/**
+ * Combos that each hold the one before twice, so that the last one holds
+ * what is in the first more than a thousand million times.
+ *
+ * @param members what is in the first
+ */
+function doubled(members: Combo['members']): Map<string, Combo> {
+	const blank = combos[0]!.members[0]!
+	const result = new Map([['d0', { ...combos[0]!, id: 'd0', members }]])
+	for (let i = 1; i <= 30; i++) {
+		result.set(`d${i}`, { ...combos[0]!, id: `d${i}`, members: ['a', 'b'].map((id) => ({ ...blank, id, type: 'combo', item: null, item_wardrobe: null, combo: `d${i - 1}`, combo_wardrobe: 'mine' })) })
+	}
+	return result
+}
+
+test('a combo that is larger than the server allows is not taken apart, nor one that holds nothing very often', () => {
+	const blank = combos[0]!.members[0]!
+	for (const members of [[blank], []]) {
+		const all = doubled(members)
+		const wide: Known = { ...known, combo: (_, id) => all.get(id) }
+		expect(flatten(all.get('d30')!, wide)).toEqual({ items: [], slots: [], missing: [] })
+		expect(tooLarge(all.get('d30')!, wide)).toBe(members.length > 0)
+		expect(tooLarge(all.get('d9')!, wide)).toBe(false)
+		expect(tooLarge(all.get('d10')!, wide)).toBe(members.length > 0)
+	}
+	// Up to the limit it is.
+	const all = doubled([blank])
+	expect(flatten(all.get('d9')!, { ...known, combo: (_, id) => all.get(id) }).items).toHaveLength(1)
 })
 
 test('a gap says only the layer that the combo names, and a combo inside itself ends', () => {
