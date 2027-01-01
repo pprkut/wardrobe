@@ -556,6 +556,23 @@ test('a combo that is too large has no picture, and can\'t be added', async () =
 	expect(wrapper.find('.wdr-error').text()).toBe('')
 })
 
+test('Enter on what only changes the view doesn\'t save the outfit', async () => {
+	const w = dressed()
+	const { wrapper } = await show(OutfitEdit, w.server)
+	await pick(wrapper, 'Striped shirt')
+	const inputs = [...wrapper.findAll('.wdr-picker input'), ...wrapper.findAll('.wdr-levels input')]
+	expect(inputs).toHaveLength(5)
+	for (const input of inputs) {
+		const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+		input.element.dispatchEvent(event)
+		expect(event.defaultPrevented).toBe(true)
+	}
+	// Where it is the click of a button it still is one.
+	const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+	wrapper.find('.wdr-pick').element.dispatchEvent(event)
+	expect(event.defaultPrevented).toBe(false)
+})
+
 test('a combo that is added is seen, also where its layers were hidden', async () => {
 	const w = dressed()
 	const { wrapper } = await show(OutfitEdit, w.server)

@@ -295,6 +295,13 @@ async function outfits(page, shot, loaded) {
 	await page.keyboard.press('ArrowRight')
 	expect(JSON.stringify(await order()) === JSON.stringify(first), 'Moving pieces changed what is in front.')
 	await shot('outfit-editor-arranged')
+	// Enter on a checkbox or a choice doesn't save the outfit.
+	for (const input of ['.wdr-levels label:has-text("Layer 2") input', 'label:text-is("Items") input']) {
+		await page.focus(input)
+		await page.keyboard.press('Enter')
+		await page.waitForTimeout(300)
+		expect(page.url().endsWith('/outfits/new'), 'Enter on a checkbox or a choice saved the outfit.')
+	}
 	// Without the jacket's layer, what is under it.
 	await page.uncheck('.wdr-levels label:has-text("Layer 2") input')
 	expect(await page.locator('.wdr-outfit__member').count() === 4, 'Hiding a layer in the editor hid nothing.')
