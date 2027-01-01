@@ -1,0 +1,62 @@
+{
+  "name": "12-gap",
+  "description": "What isn't drawn has its place in the order: the shirt is at 2 by its placement and the jumper at 3 by the list, so the jumper is in front. Counted without the gaps it would be behind.",
+  "input": {
+    "members": [
+      {
+        "id": "gone",
+        "type": "gap",
+        "placement": null
+      },
+      {
+        "id": "hidden",
+        "type": "gap",
+        "placement": null
+      },
+      {
+        "id": "shirt",
+        "type": "item",
+        "zone": "top",
+        "layer": 1,
+        "aspect": 0.9,
+        "placement": {
+          "x": 0.4,
+          "y": 0.34,
+          "scale": 1,
+          "rotation": 0,
+          "z": 2
+        }
+      },
+      {
+        "id": "jumper",
+        "type": "item",
+        "zone": "top",
+        "layer": 1,
+        "aspect": 0.9,
+        "placement": null
+      }
+    ]
+  },
+  "output": [
+    {
+      "path": [
+        "shirt"
+      ],
+      "x": 0.4,
+      "y": 0.34,
+      "width": 0.408,
+      "height": 0.34,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "jumper"
+      ],
+      "x": 0.5,
+      "y": 0.34,
+      "width": 0.408,
+      "height": 0.34,
+      "rotation": 0
+    }
+  ]
+}

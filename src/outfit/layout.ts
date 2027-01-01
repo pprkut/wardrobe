@@ -34,7 +34,14 @@ export interface ComboMember {
 	members: Member[]
 }
 
-export type Member = LeafMember | ComboMember
+/** What is in the combo but isn't drawn, such as an item that isn't shared any more. It has its place in the order. */
+export interface GapMember {
+	id: string
+	type: 'gap'
+	placement: null
+}
+
+export type Member = LeafMember | ComboMember | GapMember
 
 export interface Placed {
 	/** The ids of the members that lead to it, the outermost first. */
@@ -111,13 +118,16 @@ function arrange(members: Member[]): Placed[] {
 	// Items and slots without a placement share their zone, the innermost
 	// first.
 	const zones = new Map<Zone, LeafMember[]>()
-	const sharing = members.filter((member): member is LeafMember => member.type !== 'combo' && member.placement === null)
+	const sharing = members.filter((member): member is LeafMember => member.type !== 'combo' && member.type !== 'gap' && member.placement === null)
 	for (const member of sharing.sort((a, b) => byLayer(a.layer, b.layer))) {
 		const zone = member.zone ?? 'other'
 		zones.set(zone, [...(zones.get(zone) ?? []), member])
 	}
 
 	return drawnOrder(members).flatMap((member): Placed[] => {
+		if (member.type === 'gap') {
+			return []
+		}
 		if (member.type === 'combo') {
 			return block(member)
 		}
@@ -182,7 +192,7 @@ function block(combo: ComboMember): Placed[] {
  *
  * @param members the members of a combo
  */
-export function drawnOrder(members: Member[]): Member[] {
+export function drawnOrder<T extends { placement: Pick<Placement, 'z'> | null }>(members: T[]): T[] {
 	return members
 		.map((member, index) => ({ member, index, z: member.placement?.z ?? index }))
 		.sort((a, b) => a.z - b.z || a.index - b.index)

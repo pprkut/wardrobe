@@ -41,6 +41,9 @@ orders that couldn't be drawn: with a combo mostly in an outer layer,
 nothing could be put over the piece it had further in. Now that layers
 decide at the end, the list alone is enough.
 
+What isn't drawn keeps its place in that order: if an item that was shared
+is gone, saving the outfit must not change what is in front once it is back.
+
 ### What is edited is a plan, and the picture shows what it would become
 
 The editor holds an arrangement (`src/outfit/layers.ts`, decision 0009).

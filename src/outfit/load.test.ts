@@ -60,13 +60,14 @@ test('an item that is in an outfit twice is drawn once, and a combo inside itsel
 	})
 	const { outfit } = await read(w, twice.id)
 	expect(Object.values(outfit.leaves).map((leaf) => leaf.name)).toEqual(['Grey trousers', 'Rain jacket'])
-	expect(outfit.members).toHaveLength(1)
+	// The second one only has its place in the order.
+	expect(outfit.members.map((member) => member.type)).toEqual(['combo', 'gap'])
 
 	// The server refuses a combo inside itself; if one is there all the
 	// same, reading it must not go on for ever.
 	const loop = w.server.seed('combos', { name: 'Loop', members: [] })
 	;(loop as { members: unknown[] }).members = [{ id: id(), type: 'combo', combo: loop.id, combo_wardrobe: null, placement: null }]
-	expect((await read(w, loop.id)).outfit.members).toEqual([])
+	expect((await read(w, loop.id)).outfit.members.map((member) => member.type)).toEqual(['gap'])
 })
 
 test('a category without a body zone has the one of the category above it', async () => {
