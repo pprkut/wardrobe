@@ -1102,6 +1102,10 @@ building it:
   taken items out of the closet that the archive says are in it, so what
   an archive restores changes no state.
 
+Found in the review: logging care on the page of an item put it back in the
+closet even if it had been retired or lent while the form was open. Now the
+state is looked at again first, and a newer one stays.
+
 Left out, and why:
 
 - Logging care for several items at once: the API has it, the grid
@@ -1110,7 +1114,7 @@ Left out, and why:
 
 Measured:
 
-- 220 API tests and 142 tests of the web UI, all passing. `just web-smoke`
+- 220 API tests and 143 tests of the web UI, all passing. `just web-smoke`
   walks through it: an outfit is worn, its four items are marked, one goes
   back with a click and one with its care.
 

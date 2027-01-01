@@ -315,6 +315,24 @@ test('care changes the state only if that is wanted', async () => {
 	expect(w.server.rows.items[0]!.state).toBe('wearing')
 })
 
+test('care doesn\'t undo a state that was set while the form was open', async () => {
+	const w = one()
+	Object.assign(w.item, { state: 'wearing' })
+	const { wrapper } = await show(ItemView, w.server, { wardrobe: w.item.wardrobe, id: w.item.id })
+	await button(wrapper, 'Log care').trigger('click')
+	expect((field(wrapper, 'Put it back in the closet').element as HTMLInputElement).checked).toBe(true)
+	// Someone else, or the same person on the phone.
+	Object.assign(w.server.rows.items[0]!, { state: 'retired', retired_reason: 'donated', state_note: 'To the charity shop', etag: 'newer' })
+
+	await wrapper.find('form[aria-label="Log care"]').trigger('submit')
+	await flushPromises()
+
+	expect(w.server.rows['care-events']).toHaveLength(2)
+	expect(w.server.rows.items[0]).toMatchObject({ state: 'retired', retired_reason: 'donated', state_note: 'To the charity shop' })
+	expect(w.server.writes).toEqual([`PUT /care-events/${w.server.rows['care-events'].at(-1)!.id}`])
+	expect(wrapper.text()).toContain('To the charity shop')
+})
+
 test('care that is refused leaves the form and the item as they are', async () => {
 	const w = one()
 	Object.assign(w.item, { state: 'wearing' })

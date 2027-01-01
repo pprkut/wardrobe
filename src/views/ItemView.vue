@@ -293,7 +293,8 @@ async function putBack(): Promise<void> {
 async function logged(back: boolean): Promise<void> {
 	caring.value = false
 	await load()
-	if (back && task.error.value === '') {
+	// Its state may have been changed while the form was open; that one stays.
+	if (back && task.error.value === '' && item.value !== null && comesBack(item.value)) {
 		await putBack()
 	}
 }
