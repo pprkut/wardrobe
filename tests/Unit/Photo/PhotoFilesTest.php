@@ -35,8 +35,19 @@ final class PhotoFilesTest extends TestCase {
 	public function testAFileThatCanNotBeReadIsAnErrorAndNotTakenForGone(): void {
 		// The original is deleted once it was copied: it would be lost.
 		$file = $this->createStub(File::class);
+		$file->method('getContent')->willThrowException(new \RuntimeException('a file'));
+		try {
+			$this->files($file)->copy('alice', 'bob', 'item', 1);
+			self::fail('The file was copied.');
+		} catch (ApiException $e) {
+			self::assertSame([507, 'storage_failed'], [$e->getStatus(), $e->getErrorCode()]);
+		}
+	}
+
+	public function testAFileThatIsLockedIsSaidToBe(): void {
+		$file = $this->createStub(File::class);
 		$file->method('getContent')->willThrowException(new LockedException('a file'));
-		$this->expectException(ApiException::class);
-		$this->files($file)->copy('alice', 'bob', 'item', 1);
+		$this->expectException(LockedException::class);
+		$this->files($file)->read('alice', 1);
 	}
 }

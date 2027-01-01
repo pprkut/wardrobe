@@ -10,10 +10,12 @@ Within `v1`, changes only add.
 
 ## Unreleased
 
-- Where files of photos are written the answer may be 423 `files_locked`,
-  which was an error 500: something else is at the same files, and the same
-  request works a little later. So for an import, the files of a photo,
-  accepting a pretty image and moving an item. An import whose files can't be
+- Where files of photos are read or written the answer may be 423
+  `files_locked`: something else is at the same files, and the same request
+  works a little later. So for import and export, the files of a photo,
+  accepting a pretty image and moving an item. Before, writing answered with
+  an error 500, and reading as if the file weren't there (404, or 409
+  `no_original` for a mask) or with 507 `storage_failed`. An import whose files can't be
   stored answers 507 `storage_failed`, where it said 422.
 - The picture of an outfit: layers decide what is in front, always, also
   between the pieces of a nested combo. The `z` of a placement only orders

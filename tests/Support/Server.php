@@ -159,12 +159,12 @@ final class Server {
 	}
 
 	/**
-	 * Does something while another process has a folder of a user locked,
-	 * as one that is writing there.
+	 * Does something while another process has a file or a folder of a
+	 * user locked, as one that is writing there.
 	 *
 	 * @param callable(): void $work
 	 */
-	public function whileLocked(string $user, string $folder, callable $work): void {
+	public function whileLocked(string $user, string $path, callable $work): void {
 		$code = <<<'PHP'
 			require $argv[1] . '/lib/base.php';
 			$node = \OCP\Server::get(\OCP\Files\IRootFolder::class)->getUserFolder($argv[2])->get($argv[3]);
@@ -173,15 +173,15 @@ final class Server {
 			fgets(STDIN);
 			$node->unlock(\OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE);
 			PHP;
-		$command = [PHP_BINARY, '-r', $code, '--', $this->serverDir, $user, $folder];
+		$command = [PHP_BINARY, '-r', $code, '--', $this->serverDir, $user, $path];
 		$process = proc_open($command, [['pipe', 'r'], ['pipe', 'w'], ['file', '/dev/null', 'w']], $pipes, $this->serverDir);
 		if (!is_resource($process)) {
-			throw new \RuntimeException('The process that locks a folder could not be started');
+			throw new \RuntimeException('The process that locks a file could not be started');
 		}
 		try {
 			$said = fgets($pipes[1]);
 			if ($said !== "locked\n") {
-				throw new \RuntimeException('The folder could not be locked: ' . $said);
+				throw new \RuntimeException('The file could not be locked: ' . $said);
 			}
 			$work();
 		} finally {

@@ -1276,7 +1276,14 @@ Two things the review of the web UI found:
 - Where Nextcloud had files locked, an import or an upload of a photo answered
   with an error 500. Now it is 423 `files_locked`, and the web UI says to try
   again. An import whose files can't be stored says so, and no longer that
-  the archive isn't valid. What held the lock in `just web-smoke` isn't
-  known; the log has a warning with the place when it happens.
+  the archive isn't valid. The log has a warning with the place.
+- The lock that `just web-smoke` ran into once in several runs was its own: it
+  stops its server while photos may still be loading, and Nextcloud kept the
+  folder of the second user locked for the next run, for up to an hour. Each
+  run has its own users now.
+- The review found that a locked file was still taken for gone where it is
+  read: 404 for a photo, "no original" for a mask. That is 423, too. An
+  attempt at a pretty image whose cut-out is locked waits for the next run
+  of the background job; it ended as `photo_gone` before.
 
-The tests lock the folder from another process, and nest combos 40 levels deep.
+The tests lock files and folders from another process, and nest combos 40 levels deep.

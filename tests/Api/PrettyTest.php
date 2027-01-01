@@ -160,6 +160,23 @@ final class PrettyTest extends ApiTestCase {
 		self::assertSame(1, $alice->get('/prettifier')->json()['used']);
 	}
 
+	public function testAnAttemptWaitsWhileTheCutOutIsLocked(): void {
+		$alice = self::as('alice');
+		$photo = self::masked();
+		$item = $alice->get("/photos/$photo")->json()['item'];
+		$id = '';
+		self::server()->whileLocked('alice', "Wardrobe/$item/$photo.cutout.png", static function () use ($alice, $photo, &$id): void {
+			$id = self::ask($photo);
+			// More often than an attempt is tried with a provider.
+			for ($i = 0; $i < 4; $i++) {
+				Prettifier::work();
+			}
+			self::assertSame('pending', $alice->get("/pretty-attempts/$id")->json()['status']);
+		});
+		Prettifier::work();
+		self::assertSame('done', $alice->get("/pretty-attempts/$id")->json()['status']);
+	}
+
 	public function testAnAcceptedAttemptIsWhatThePhotoIsShownWith(): void {
 		$alice = self::as('alice');
 		$photo = self::masked();
