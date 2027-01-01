@@ -233,6 +233,27 @@ test('a piece that shares its zone keeps the size it is drawn at when it is firs
 	expect((wrapper.emitted('place') as Array<[string, { scale: number }]>).map(([, placement]) => placement.scale)).toEqual([0.85, 0.85, 0.85])
 })
 
+test('a drag ends when its piece is gone, or when the pointer goes up elsewhere', async () => {
+	const { wrapper, outfit, members } = await picture({ editable: true })
+	wrapper.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect
+	const start = async (path: string) => {
+		const piece = wrapper.find(`[data-path="${path}"]`)
+		await piece.trigger('pointerdown', { pointerId: 1, clientX: 150, clientY: 200 })
+		await piece.trigger('pointermove', { pointerId: 1, clientX: 180, clientY: 200 })
+		return piece
+	}
+	// Taken out with another finger, and the first one never comes up.
+	await start(members[0]!)
+	await wrapper.setProps({ outfit: { ...outfit, members: outfit.members.slice(1) } })
+	await start(`${members[1]}/${Object.keys(outfit.leaves).find((path) => path.startsWith(members[1]!))!.split('/')[1]}`)
+	document.body.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, bubbles: true }))
+	expect(wrapper.emitted('place')).toMatchObject([[members[1], { x: 0.6 }]])
+	await wrapper.setProps({ outfit })
+	const shirt = await start(members[0]!)
+	await shirt.trigger('pointerup', { pointerId: 1 })
+	expect(wrapper.emitted('place')).toHaveLength(2)
+})
+
 test('a click that shakes a little selects a piece and moves nothing', async () => {
 	const { wrapper, members } = await picture({ editable: true })
 	wrapper.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect
