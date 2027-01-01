@@ -49,6 +49,15 @@ of them that are next to each other there is none, so a piece dropped there
 goes into one of the two, at the side of the other one. That looks the
 same, and no layer is made.
 
+The list also decides something else: an item that is in an outfit twice,
+by itself and in a combo, is drawn once, where it comes first. So listing
+the members in the order they are drawn in could make another copy the one
+that is drawn. The editor remembers which copy it is, lists that one
+first, and where the two orders differ lets the `z` say what is in front.
+Only between members without a placement this can't be done. Then a piece
+that is moved goes where it was put, and the editor says that it is shown
+in the combo.
+
 ### What is edited is a plan, and the picture shows what it would become
 
 The editor holds an arrangement (`src/outfit/layers.ts`, decision 0009).
