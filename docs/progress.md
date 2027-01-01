@@ -1126,8 +1126,8 @@ For the Android app: the new state is in the contract, and its copy of
 
 Built:
 
-- "Add item" (`ItemAdd.vue`): a photo that is chosen, dropped anywhere on
-  the page or taken with the camera, and is shown at once; beside it the
+- "Add item" (`ItemAdd.vue`): a photo that is chosen, dropped anywhere in
+  the window or taken with the camera, and is shown at once; beside it the
   category, a name and a brand with suggestions. Only the category is
   required. The camera's button is shown where the pointer is a finger.
 - The category begins as that of the newest item in the user's own
@@ -1141,6 +1141,19 @@ Built:
 - Adding a photo, with what happens if it is refused, is in `photos.ts`,
   for this page and the item's page.
 
+Found in the review, and changed:
+
+- Leaving during a save lost the photo, or was undone when the save ended.
+  Now going elsewhere waits for the save; if it fails, the page stays and
+  says why. What is being saved can't be edited or cancelled meanwhile.
+- A retry after a lost answer could leave the same photo twice, or an
+  empty one. A photo that is tried again keeps its id, and what is on the
+  server is looked at before a failure is one (`photos.ts`).
+- The form doesn't wait for the last category and the brands, and does
+  without them if they can't be read.
+- A photo may be dropped anywhere in the window, not only as far down as
+  the form goes.
+
 Left out, and why:
 
 - Several photos at once while adding: the first is taken, the others are
@@ -1150,7 +1163,7 @@ Left out, and why:
 
 Measured:
 
-- 152 tests of the web UI, all passing. `just web-smoke` adds its first
+- 161 tests of the web UI, all passing. `just web-smoke` adds its first
   item from a photo, a category and one click.
 
 Needs the maintainer: taking a photo with a real phone's camera. The tests

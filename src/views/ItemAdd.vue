@@ -4,19 +4,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
 <template>
-	<!-- All of the page takes a photo: one dropped beside the frame would
-	otherwise be opened by the browser, in place of the page. -->
-	<div
-		class="wdr-page"
-		@dragover.prevent="over = true"
-		@dragleave.self="over = false"
-		@drop.prevent="drop">
+	<div class="wdr-page">
 		<h2>{{ t('wardrobe', 'Add item') }}</h2>
-		<p v-if="!ready" role="status">
-			{{ task.error.value !== '' ? task.error.value : t('wardrobe', 'Loading …') }}
-		</p>
 		<form
-			v-else
 			class="wdr-add"
 			novalidate
 			@submit.prevent="save(false)">
@@ -77,6 +67,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						id="wdr-add-category"
 						v-model="form.category"
 						required
+						:disabled="busy"
 						:aria-invalid="errors.category !== undefined">
 						<option value="" disabled>
 							{{ t('wardrobe', 'Choose …') }}
@@ -93,6 +84,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						id="wdr-add-name"
 						v-model.trim="form.name"
 						type="text"
+						:readonly="busy"
 						:aria-invalid="errors.name !== undefined">
 					<span class="wdr-hint">{{ t('wardrobe', 'Without a name, brand and category stand for the item.') }}</span>
 					<span v-if="errors.name" class="wdr-error">{{ errors.name }}</span>
@@ -104,6 +96,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						v-model.trim="form.brand"
 						type="text"
 						list="wdr-add-brand-list"
+						:readonly="busy"
 						:aria-invalid="errors.brand !== undefined">
 					<span v-if="errors.brand" class="wdr-error">{{ errors.brand }}</span>
 				</div>
@@ -123,10 +116,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 					<NcButton type="button" :disabled="busy || form.category === ''" @click="save(true)">
 						{{ t('wardrobe', 'Save and add another') }}
 					</NcButton>
-					<NcButton v-if="made === null" :to="{ name: 'items' }">
+					<!-- What is being saved can't be cancelled any more. -->
+					<NcButton v-if="made === null && !busy" :to="{ name: 'items' }">
 						{{ t('wardrobe', 'Cancel') }}
 					</NcButton>
-					<NcButton v-else :to="{ name: 'item', params: { wardrobe: made.wardrobe, id: made.id } }">
+					<NcButton v-else-if="!busy" type="button" @click="without">
 						{{ t('wardrobe', 'Go on without a photo') }}
 					</NcButton>
 				</div>
@@ -146,7 +140,7 @@ import { useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import { ApiError } from '../api/api.ts'
 import { t } from '../l10n.ts'
-import { addPhoto, IMAGE_TYPES } from '../photos.ts'
+import { addPhoto, IMAGE_TYPES, takeBack } from '../photos.ts'
 import { tree, useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { newId } from '../uuid.ts'
@@ -157,13 +151,17 @@ const router = useRouter()
 const task = useTask()
 const sending = useTask()
 
-const ready = ref(false)
 const brands = ref<Suggestion[]>([])
 const form = reactive({ category: '', name: '', brand: '' })
 /** The id of the item that is being added: the same however often it is tried. */
 let id = newId()
 /** The item, once it is there, although its photo isn't. */
 const made = ref<Item | null>(null)
+/** The photo that was tried: with the same id again, it is never there twice. */
+let tried: { id: string, file: File } | null = null
+/** The save that runs, and whether the user wants to go somewhere else after it. */
+let saving: Promise<boolean> | null = null
+let leaving = false
 /** What was done last, for the one that is added next. */
 const said = ref('')
 
@@ -212,7 +210,7 @@ function take(file: File | null): void {
 function chosen(event: Event): void {
 	const input = event.target as HTMLInputElement
 	const file = input.files?.[0]
-	if (file !== undefined) {
+	if (file !== undefined && !busy.value) {
 		take(file)
 	}
 	// So that the same file can be chosen again.
@@ -220,9 +218,41 @@ function chosen(event: Event): void {
 }
 
 /**
+ * Whether files are dragged, and not text from one field to another.
+ *
+ * @param event the event of a drag
+ */
+function files(event: DragEvent): boolean {
+	return event.dataTransfer?.types.includes('Files') ?? false
+}
+
+/**
+ * @param event files are over the window
+ */
+function dragover(event: DragEvent): void {
+	if (files(event)) {
+		event.preventDefault()
+		over.value = !busy.value
+	}
+}
+
+/**
+ * @param event the drag goes from one element to another, or out of the window
+ */
+function dragleave(event: DragEvent): void {
+	if (event.relatedTarget === null) {
+		over.value = false
+	}
+}
+
+/**
  * @param event the drop; of several files the first is taken
  */
 function drop(event: DragEvent): void {
+	if (!files(event)) {
+		return
+	}
+	event.preventDefault()
 	over.value = false
 	const file = event.dataTransfer?.files[0]
 	if (file !== undefined && !busy.value) {
@@ -254,10 +284,38 @@ async function write(): Promise<Item> {
 }
 
 /**
- * Writes the item, then its photo. Without its photo the item stays, and
- * so does the page, to try again.
+ * Writes the item, then its photo, both as they are when it begins.
+ * Without its photo the item stays. False if either failed.
+ */
+async function send(): Promise<boolean> {
+	const file = photo.value
+	if (!await task.run(async () => {
+		made.value = await write()
+	})) {
+		return false
+	}
+	const item = made.value!
+	if (file === null && tried === null) {
+		return true
+	}
+	return await sending.run(async () => {
+		if (tried !== null && tried.file !== file) {
+			// Another photo, or none: of the one before nothing stays.
+			await takeBack(store.api, item.wardrobe, tried.id)
+			tried = null
+		}
+		if (file !== null) {
+			tried ??= { id: newId(), file }
+			await addPhoto(store.api, item, 'main', file, tried.id)
+		}
+	})
+}
+
+/**
+ * Saves, and if it worked shows the item or goes on with the next one.
+ * If it didn't, the page stays as it is, to try again.
  *
- * @param another whether to go on with the next one, or show this one
+ * @param another whether to go on with the next one
  */
 async function save(another: boolean): Promise<void> {
 	if (busy.value || form.category === '') {
@@ -265,16 +323,19 @@ async function save(another: boolean): Promise<void> {
 	}
 	said.value = ''
 	sending.error.value = ''
-	if (!await task.run(async () => {
-		made.value = await write()
-	})) {
+	unreadable.value = false
+	leaving = false
+	let saved: boolean
+	try {
+		saving = send()
+		saved = await saving
+	} finally {
+		saving = null
+	}
+	if (!saved || leaving) {
 		return
 	}
 	const item = made.value!
-	const file = photo.value
-	if (file !== null && !await sending.run(() => addPhoto(store.api, item, 'main', file))) {
-		return
-	}
 	if (!another) {
 		await router.push({ name: 'item', params: { wardrobe: item.wardrobe, id: item.id } })
 		return
@@ -284,6 +345,7 @@ async function save(another: boolean): Promise<void> {
 		: t('wardrobe', '"{name}" is saved. Here is the next one.', { name: item.name })
 	id = newId()
 	made.value = null
+	tried = null
 	take(null)
 	// The category stays: the next one is often of the same kind.
 	Object.assign(form, { name: '', brand: '' })
@@ -291,18 +353,62 @@ async function save(another: boolean): Promise<void> {
 	chooser.value?.$el.focus()
 }
 
-onMounted(async () => {
-	await task.run(async () => {
-		// The newest item has the category that was used last, on
-		// whichever device that was.
-		const [newest, used] = await Promise.all([
-			store.api.list<Item>('/items', { wardrobe: own.value, state: 'all', sort: '-created_at', limit: 1 }),
-			store.api.list<Suggestion>('/suggestions', { field: 'brand', wardrobe: own.value }),
-		])
-		form.category = newest.items[0]?.category ?? ''
-		brands.value = used.items
-		ready.value = true
-	})
+/**
+ * Leaves the photo that failed out, and shows the item.
+ */
+async function without(): Promise<void> {
+	take(null)
+	await save(false)
+}
+
+/**
+ * Who goes somewhere else during a save gets there when it is done. If it
+ * fails they stay, as nobody would tell them on another page.
+ */
+const unguard = router.beforeEach(async () => {
+	if (saving === null) {
+		return true
+	}
+	leaving = true
+	return await saving.catch(() => false)
 })
-onBeforeUnmount(() => take(null))
+
+/**
+ * The same for closing the window, which the browser asks about.
+ *
+ * @param event the window is about to close
+ */
+function closing(event: BeforeUnloadEvent): void {
+	if (saving !== null) {
+		event.preventDefault()
+	}
+}
+
+onMounted(() => {
+	// On the window, as a photo that is dropped beside the form would be
+	// opened by the browser in place of the page.
+	window.addEventListener('dragover', dragover)
+	window.addEventListener('dragleave', dragleave)
+	window.addEventListener('drop', drop)
+	window.addEventListener('beforeunload', closing)
+	// Both only save some typing: the form doesn't wait for them, and does
+	// without them if they fail. The newest item has the category that was
+	// used last, on whichever device that was.
+	store.api.list<Item>('/items', { wardrobe: own.value, state: 'all', sort: '-created_at', limit: 1 }).then((newest) => {
+		if (form.category === '') {
+			form.category = newest.items[0]?.category ?? ''
+		}
+	}).catch(() => {})
+	store.api.list<Suggestion>('/suggestions', { field: 'brand', wardrobe: own.value }).then((used) => {
+		brands.value = used.items
+	}).catch(() => {})
+})
+onBeforeUnmount(() => {
+	unguard()
+	window.removeEventListener('dragover', dragover)
+	window.removeEventListener('dragleave', dragleave)
+	window.removeEventListener('drop', drop)
+	window.removeEventListener('beforeunload', closing)
+	take(null)
+})
 </script>

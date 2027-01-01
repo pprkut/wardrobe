@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { VueWrapper } from '@vue/test-utils'
+import type { FakeServer } from '../testing/FakeServer.ts'
 
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -133,7 +134,7 @@ test('a photo that is refused leaves the item, and another is tried without a se
 	expect(router.currentRoute.value.name).not.toBe('item')
 	// It is there, so leaving is no longer a way to cancel it.
 	const made = w.server.rows.items[0]!
-	expect(button(wrapper, 'Go on without a photo').attributes('href')).toContain(made.id)
+	expect(button(wrapper, 'Go on without a photo').attributes('disabled')).toBeUndefined()
 	expect(wrapper.text()).not.toContain('Cancel')
 
 	// The photo that came and went has changed the item on the server.
@@ -204,10 +205,17 @@ test('what the server refuses of the item is said next to the field, and no phot
 test('a photo is dropped anywhere on the page, or taken with the camera', async () => {
 	const w = world()
 	const { wrapper } = await show(ItemAdd, w.server)
-	const page = wrapper.find('.wdr-page')
-	await page.trigger('dragover')
+	const drag = (type: string, file: File) => {
+		const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer: { types: ['Files'], files: [file] } })
+		document.body.dispatchEvent(event)
+		return event
+	}
+	// Below the form, where the page ends and the window doesn't.
+	expect(drag('dragover', image('dropped.webp', 'image/webp')).defaultPrevented).toBe(true)
+	await flushPromises()
 	expect(wrapper.find('.wdr-add__photo--over').exists()).toBe(true)
-	await page.trigger('drop', { dataTransfer: { files: [image('dropped.webp', 'image/webp')] } })
+	expect(drag('drop', image('dropped.webp', 'image/webp')).defaultPrevented).toBe(true)
+	await flushPromises()
 	expect(wrapper.find('.wdr-add__photo--over').exists()).toBe(false)
 	expect(wrapper.find('.wdr-add__photo img').attributes('src')).toBe('blob:dropped.webp')
 
@@ -217,7 +225,186 @@ test('a photo is dropped anywhere on the page, or taken with the camera', async 
 	expect(hidden).toHaveBeenCalledWith('blob:dropped.webp')
 
 	// What the server can't read is refused at once, and the photo stays.
-	await page.trigger('drop', { dataTransfer: { files: [image('list.pdf', 'application/pdf')] } })
+	drag('drop', image('list.pdf', 'application/pdf'))
+	await flushPromises()
 	expect(wrapper.find('.wdr-add__photo [role="alert"]').text()).toBe('Only JPEG, PNG and WebP images can be added.')
 	expect(wrapper.find('.wdr-add__photo img').attributes('src')).toBe('blob:taken.jpg')
+
+	// A later failure is not hidden behind that.
+	await field(wrapper, 'Category').setValue(w.tops.id)
+	w.server.fail('PUT', /\/original$/, 422, { code: 'invalid_image', message: 'Not an image we can read.' })
+	await submit(wrapper)
+	expect(wrapper.find('.wdr-add__photo [role="alert"]').text()).toContain('Not an image we can read.')
+
+	// Text that is dragged from field to field is not ours, nor is anything once the page is left.
+	const text = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), { dataTransfer: { types: ['text/plain'], files: [] } })
+	document.body.dispatchEvent(text)
+	expect(text.defaultPrevented).toBe(false)
+	wrapper.unmount()
+	expect(drag('drop', image('late.jpg')).defaultPrevented).toBe(false)
+})
+
+/**
+ * Holds the answer to a request until it is let go.
+ *
+ * @param server the server
+ * @param path which request
+ */
+function hold(server: FakeServer, path: RegExp): () => Promise<void> {
+	const request = server.request.bind(server)
+	let release = () => {}
+	const gate = new Promise<void>((resolve) => {
+		release = resolve
+	})
+	vi.spyOn(server, 'request').mockImplementation(async (method, to, options) => {
+		if (method === 'PUT' && path.test(to)) {
+			await gate
+		}
+		return request(method, to, options)
+	})
+	return async () => {
+		release()
+		await flushPromises()
+	}
+}
+
+test('who leaves during a save gets where they wanted, and the photo is saved', async () => {
+	const w = world()
+	const { wrapper, router } = await show(ItemAdd, w.server)
+	await field(wrapper, 'Category').setValue(w.tops.id)
+	await choose(wrapper, image('shirt.jpg'))
+	const release = hold(w.server, /^\/items\//)
+	await submit(wrapper)
+	expect(wrapper.text()).not.toContain('Cancel')
+	const left = router.push({ name: 'outfit-new' })
+	await flushPromises()
+	expect(router.currentRoute.value.name).not.toBe('outfit-new')
+	await release()
+	await left
+	expect(w.server.rows.photos).toHaveLength(1)
+	expect(w.server.rows.photos[0]!.has_original).toBe(true)
+	expect(router.currentRoute.value.name).toBe('outfit-new')
+	await flushPromises()
+	expect(router.currentRoute.value.name).toBe('outfit-new')
+})
+
+test('who leaves during a save that fails stays and sees why, and can leave then', async () => {
+	const w = world()
+	const { wrapper, router } = await show(ItemAdd, w.server)
+	await field(wrapper, 'Category').setValue(w.tops.id)
+	await choose(wrapper, image('odd.jpg'))
+	const release = hold(w.server, /^\/items\//)
+	w.server.fail('PUT', /\/original$/, 422, { code: 'invalid_image', message: 'Not an image we can read.' })
+	await submit(wrapper)
+	const left = router.push({ name: 'outfit-new' })
+	await release()
+	await left
+	expect(router.currentRoute.value.name).not.toBe('outfit-new')
+	expect(wrapper.find('.wdr-add__photo [role="alert"]').text()).toContain('Not an image we can read.')
+	await router.push({ name: 'outfit-new' })
+	expect(router.currentRoute.value.name).toBe('outfit-new')
+})
+
+test('nothing can be typed during a save that would be lost after it', async () => {
+	const w = world()
+	const { wrapper } = await show(ItemAdd, w.server)
+	await field(wrapper, 'Category').setValue(w.tops.id)
+	const release = hold(w.server, /^\/items\//)
+	await button(wrapper, 'Save and add another').trigger('click')
+	expect(field(wrapper, 'Category').attributes('disabled')).toBeDefined()
+	expect(field(wrapper, 'Name').attributes('readonly')).toBeDefined()
+	expect(field(wrapper, 'Brand').attributes('readonly')).toBeDefined()
+	await release()
+	expect(field(wrapper, 'Name').attributes('readonly')).toBeUndefined()
+})
+
+/**
+ * Lets the server do what it is asked, and loses its answers.
+ *
+ * @param server the server
+ * @param from the first request whose answer is lost; all after it are, too
+ * @param done whether that first request still reaches the server
+ */
+function goOffline(server: FakeServer, from: RegExp, done: boolean): () => void {
+	const request = server.request.bind(server)
+	let offline = false
+	const spy = vi.spyOn(server, 'request').mockImplementation(async (method, path, options) => {
+		if (!offline && method === 'PUT' && from.test(path)) {
+			offline = true
+			if (done) {
+				await request(method, path, options)
+			}
+		}
+		return offline ? { status: 0, data: null } : request(method, path, options)
+	})
+	return () => spy.mockRestore()
+}
+
+test.each([
+	['the image arrived', /\/original$/, true],
+	['only the record arrived', /\/original$/, false],
+	['the answer to the record got lost', /^\/photos\/[^/]+$/, true],
+])('a photo is there once after a retry, if %s', async (_, from, done) => {
+	const w = world()
+	const { wrapper, router } = await show(ItemAdd, w.server)
+	await field(wrapper, 'Category').setValue(w.tops.id)
+	await choose(wrapper, image('shirt.jpg'))
+	const online = goOffline(w.server, from, done)
+	await submit(wrapper)
+	expect(wrapper.find('.wdr-add__photo [role="alert"]').text()).toContain('can\'t be reached')
+	expect(w.server.rows.photos).toHaveLength(1)
+	online()
+	await submit(wrapper)
+	expect(w.server.rows.photos).toHaveLength(1)
+	expect(w.server.rows.photos[0]!.has_original).toBe(true)
+	expect(router.currentRoute.value.name).toBe('item')
+})
+
+test('of a photo that was replaced or left out after a failure nothing stays', async () => {
+	for (const replace of [true, false]) {
+		const w = world()
+		const { wrapper, router } = await show(ItemAdd, w.server)
+		await field(wrapper, 'Category').setValue(w.tops.id)
+		await choose(wrapper, image('first.jpg'))
+		const online = goOffline(w.server, /\/original$/, true)
+		await submit(wrapper)
+		const first = w.server.rows.photos[0]!.id
+		online()
+		if (replace) {
+			await choose(wrapper, image('second.jpg'))
+			await submit(wrapper)
+		} else {
+			await button(wrapper, 'Go on without a photo').trigger('click')
+			await flushPromises()
+		}
+		expect(w.server.rows.photos.map((photo) => photo.has_original)).toEqual(replace ? [true] : [])
+		expect(w.server.rows.photos.some((photo) => photo.id === first)).toBe(false)
+		expect(router.currentRoute.value.name).toBe('item')
+	}
+})
+
+test('if only the answer to the image got lost, that is no failure', async () => {
+	const w = world()
+	const { wrapper, router } = await show(ItemAdd, w.server)
+	await field(wrapper, 'Category').setValue(w.tops.id)
+	await choose(wrapper, image('shirt.jpg'))
+	const request = w.server.request.bind(w.server)
+	vi.spyOn(w.server, 'request').mockImplementation(async (method, path, options) => {
+		const answer = await request(method, path, options)
+		return path.endsWith('/original') ? { status: 0, data: null } : answer
+	})
+	await submit(wrapper)
+	expect(w.server.rows.photos).toHaveLength(1)
+	expect(router.currentRoute.value.name).toBe('item')
+})
+
+test('without the last category and the brands an item can be added all the same', async () => {
+	const w = world()
+	const { wrapper } = await show(ItemAdd, w.server, {}, () => {
+		w.server.fail('GET', /^\/items$/, 500, { code: 'internal', message: '' })
+		w.server.fail('GET', /^\/suggestions$/, 0, {})
+	})
+	await field(wrapper, 'Category').setValue(w.tops.id)
+	await submit(wrapper)
+	expect(w.server.rows.items).toHaveLength(1)
 })
