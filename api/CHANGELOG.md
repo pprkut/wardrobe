@@ -18,7 +18,8 @@ Within `v1`, changes only add.
   changed. `docs/outfit-layout.md` has a new
   rule 7 and a simpler rule 1,
   `fixtures/layout/07-placement.json` another output, and
-  `11-between.json` and `12-gap.json` are new.
+  `11-between.json` and `12-gap.json` are new. Who drags a piece for the
+  first time starts from the size it is drawn at, not from `scale` 1.
 - `fixtures/combo-items.json`: examples of how `GET /combos/{id}/items`
   takes a combo apart, for clients that show a combo which isn't stored
   yet. Nothing of `openapi.yaml` changed.

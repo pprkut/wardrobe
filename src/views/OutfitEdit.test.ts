@@ -255,7 +255,7 @@ test('pieces are moved, and what is in front stays as the layers say', async () 
 	await flushPromises()
 	expect(names(wrapper)).toEqual(['Plain shirt', 'Striped shirt', 'Rain jacket'])
 	const members = await saved(wrapper, w.server)
-	expect(members.map((member) => member.placement)).toMatchObject([null, { scale: 1.1, rotation: 15 }, null])
+	expect(members.map((member) => member.placement)).toMatchObject([null, { scale: 0.77, rotation: 15 }, null])
 	cleanup()
 
 	// It is read as it was, and given back to the arrangement.
