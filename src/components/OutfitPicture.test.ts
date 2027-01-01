@@ -210,6 +210,30 @@ test.each([1.02, 1.1, 1.2, -0.1])('a grip that is held inside the picture works 
 	expect((await pull('turn', halfHeight, halfHeight)).rotation).toBeCloseTo(90, 3)
 })
 
+test('a click that shakes a little selects a piece and moves nothing', async () => {
+	const { wrapper, members } = await picture({ editable: true })
+	wrapper.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect
+	const shirt = wrapper.find(`[data-path="${members[0]}"]`)
+	const before = shirt.attributes('style')
+	const pull = async (element: typeof shirt, ...to: Array<[number, number]>) => {
+		await element.trigger('pointerdown', { pointerId: 1, clientX: 150, clientY: 200 })
+		for (const [clientX, clientY] of to) {
+			await element.trigger('pointermove', { pointerId: 1, clientX, clientY })
+		}
+		const style = shirt.attributes('style')
+		await element.trigger('pointerup', { pointerId: 1 })
+		return style
+	}
+	expect(await pull(shirt, [151, 200], [153, 203])).toBe(before)
+	expect(wrapper.find('.wdr-outfit__frame').exists()).toBe(true)
+	expect(await pull(wrapper.find('.wdr-outfit__grip--scale'), [152, 202])).toBe(before)
+	expect(await pull(wrapper.find('.wdr-outfit__grip--turn'), [146, 200])).toBe(before)
+	expect(wrapper.emitted('place')).toBeUndefined()
+	// Once it is a drag it can also end near where it began.
+	await pull(shirt, [180, 200], [153, 200])
+	expect(wrapper.emitted('place')).toHaveLength(1)
+})
+
 test.each([0.01, 0.03, 40, 100])('turning leaves the size as it is (%f)', async (scale) => {
 	const { wrapper, members } = await picture({ editable: true }, (outfit) => {
 		outfit.members[0]!.placement = { x: 0.5, y: 0.5, scale, rotation: 0, z: 0 }
