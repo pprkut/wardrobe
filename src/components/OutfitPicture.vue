@@ -23,9 +23,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				:data-path="placed.key"
 				@focus="editable && (selected = placed.path[0] ?? null)"
 				@pointerdown="grab($event, 'move', placed.path[0])"
-				@pointermove="drag"
-				@pointerup="drop"
-				@pointercancel="letGo"
 				@keydown="key($event, placed)">
 				<img
 					v-if="placed.src !== null"
@@ -50,10 +47,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			:style="grip.style"
 			:title="grip.title"
 			aria-hidden="true"
-			@pointerdown="grab($event, grip.act, selected, grip.off)"
-			@pointermove="drag"
-			@pointerup="drop"
-			@pointercancel="letGo" />
+			@pointerdown="grab($event, grip.act, selected, grip.off)" />
 	</div>
 </template>
 
@@ -62,7 +56,7 @@ import type { Placement } from '../api/types.ts'
 import type { Member, Placed } from '../outfit/layout.ts'
 import type { Leaf, Outfit } from '../outfit/load.ts'
 
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { t } from '../l10n.ts'
 import { layout, ownSize, PICTURE_ASPECT } from '../outfit/layout.ts'
 import { withAspects } from '../outfit/load.ts'
@@ -252,6 +246,11 @@ function grab(event: PointerEvent, act: Act, member: string | null | undefined, 
 	const pivot = frame.value ?? from
 	moving.value = { member, act, pointer: event.pointerId, startX: event.clientX, startY: event.clientY, begun: false, pivot: { x: pivot.x, y: pivot.y }, off, from, to: { ...from } }
 	;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
+	// On the window, as what was grabbed may be gone before the pointer
+	// goes up.
+	window.addEventListener('pointermove', drag)
+	window.addEventListener('pointerup', drop)
+	window.addEventListener('pointercancel', cancel)
 }
 
 /**
@@ -312,18 +311,38 @@ function drop(event: PointerEvent): void {
 	if (move === null || move.pointer !== event.pointerId) {
 		return
 	}
-	moving.value = null
+	letGo()
 	if (move.begun && (['x', 'y', 'scale', 'rotation'] as const).some((value) => move.to[value] !== move.from[value])) {
 		emit('place', move.member, round(move.to))
 	}
 }
 
 /**
- * Ends a drag that the browser took away, without moving anything.
+ * @param event the browser took the pointer away, as for scrolling
+ */
+function cancel(event: PointerEvent): void {
+	if (moving.value?.pointer === event.pointerId) {
+		letGo()
+	}
+}
+
+/**
+ * Ends a drag without moving anything.
  */
 function letGo(): void {
 	moving.value = null
+	window.removeEventListener('pointermove', drag)
+	window.removeEventListener('pointerup', drop)
+	window.removeEventListener('pointercancel', cancel)
 }
+
+// What is dragged may be taken out meanwhile, with another finger.
+watch(() => props.outfit.members, (now) => {
+	if (moving.value !== null && !now.some((member) => member.id === moving.value?.member)) {
+		letGo()
+	}
+})
+onBeforeUnmount(letGo)
 
 /**
  * @param placement a placement
