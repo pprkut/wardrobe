@@ -104,6 +104,8 @@ interface Drag {
 	pointer: number
 	startX: number
 	startY: number
+	/** Whether the pointer went far enough; until then it may be a click. */
+	begun: boolean
 	/** What it is scaled and turned around, in parts of the picture. */
 	pivot: { x: number, y: number }
 	/** How far the grip is from where it would be, if that is outside of the picture. */
@@ -122,7 +124,7 @@ const moving = ref<Drag | null>(null)
 const members = computed((): Member[] => {
 	const known = withAspects(props.outfit.members, aspects)
 	const move = moving.value
-	return move === null ? known : known.map((member) => (member.id === move.member && member.type !== 'gap' ? { ...member, placement: move.to } : member))
+	return move === null || !move.begun ? known : known.map((member) => (member.id === move.member && member.type !== 'gap' ? { ...member, placement: move.to } : member))
 })
 
 const drawn = computed((): Drawn[] => layout(members.value).flatMap((placed): Drawn[] => {
@@ -244,7 +246,7 @@ function grab(event: PointerEvent, act: Act, member: string | null | undefined, 
 	selected.value = member
 	const from = current(member)
 	const pivot = frame.value ?? from
-	moving.value = { member, act, pointer: event.pointerId, startX: event.clientX, startY: event.clientY, pivot: { x: pivot.x, y: pivot.y }, off, from, to: { ...from } }
+	moving.value = { member, act, pointer: event.pointerId, startX: event.clientX, startY: event.clientY, begun: false, pivot: { x: pivot.x, y: pivot.y }, off, from, to: { ...from } }
 	;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
 }
 
@@ -257,6 +259,11 @@ function drag(event: PointerEvent): void {
 	if (move === null || move.pointer !== event.pointerId || box === undefined || box.width === 0) {
 		return
 	}
+	// As far as in the lists (src/drag.ts).
+	if (!move.begun && Math.hypot(event.clientX - move.startX, event.clientY - move.startY) < 5) {
+		return
+	}
+	move.begun = true
 	if (move.act === 'move') {
 		move.to = {
 			...move.to,
@@ -302,7 +309,7 @@ function drop(event: PointerEvent): void {
 		return
 	}
 	moving.value = null
-	if ((['x', 'y', 'scale', 'rotation'] as const).some((value) => move.to[value] !== move.from[value])) {
+	if (move.begun && (['x', 'y', 'scale', 'rotation'] as const).some((value) => move.to[value] !== move.from[value])) {
 		emit('place', move.member, round(move.to))
 	}
 }
