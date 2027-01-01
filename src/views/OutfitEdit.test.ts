@@ -363,6 +363,14 @@ test.each([1, 2, 3, 4, 5, 6, 7, 8])('however pieces are moved about, the page sh
 		}
 	}
 	const before = drawn(wrapper, PICTURE)
+	const layered = levels(wrapper)
+	// Nor does a save change anything that fails: at the outfit or, if
+	// there are any to write, at its first or its second layer.
+	w.server.fail('PUT', [/^\/combos\//, /^\/(layers|combos)\//, /^\/layers\//][seed % 3]!, 0, {}, seed % 3 === 2 ? 1 : 0)
+	await wrapper.find('form').trigger('submit')
+	await flushPromises()
+	expect(drawn(wrapper, PICTURE)).toEqual(before)
+	expect(levels(wrapper)).toEqual(layered)
 	await saved(wrapper, w.server)
 	cleanup()
 	// Nor does opening it again change anything.
@@ -665,6 +673,26 @@ test('an outfit that can\'t be stored at first makes its new layer once', async 
 	// Both tries were for the same outfit.
 	expect(tries(w.server)).toHaveLength(2)
 	expect(new Set(tries(w.server)).size).toBe(1)
+})
+
+test('a save that fails leaves borrowed things where they are', async () => {
+	const w = dressed()
+	winter(w.server)
+	const bobs = w.server.rows.layers.find((layer) => layer.name === 'Long coat')!.wardrobe
+	const capes = w.server.seed('categories', { wardrobe: bobs, name: 'Capes', default_layer: w.server.seed('layers', { wardrobe: bobs, name: 'Capes', position: 6 }).id })
+	w.server.seed('items', { wardrobe: bobs, category: capes.id, name: 'Cape' })
+	const { wrapper } = await show(OutfitEdit, w.server)
+	await field(wrapper, 'Name').setValue('Borrowed')
+	await pick(wrapper, 'Striped shirt', 'Cape')
+	await field(wrapper, 'Combos').setValue(true)
+	await pick(wrapper, 'Bob in winter')
+	expect(names(wrapper)).toEqual(['Striped shirt', 'Knitted vest', 'Long coat', 'Cape'])
+	w.server.fail('PUT', /^\/combos\//, 0, {})
+	await wrapper.find('form').trigger('submit')
+	await flushPromises()
+	expect(names(wrapper)).toEqual(['Striped shirt', 'Knitted vest', 'Long coat', 'Cape'])
+	await saved(wrapper, w.server)
+	expect(w.server.writes.filter((write) => write.includes('/layers/'))).toEqual([])
 })
 
 test('a new outfit whose answer got lost is there once', async () => {

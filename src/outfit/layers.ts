@@ -457,7 +457,9 @@ export function plan(all: Arrangement, layers: Layer[], newId: () => string): Pl
 
 /**
  * The levels again after some layers were written and then something
- * failed: where they are now, so that trying again goes on from there.
+ * failed: where they are now, so that trying again goes on from there. A
+ * level that is no layer of the wardrobe stays where it is if it can: for
+ * borrowed things that is where their layer is, which didn't move.
  *
  * @param all the arrangement
  * @param ids the layer each level had or got, by the level's key
@@ -465,11 +467,17 @@ export function plan(all: Arrangement, layers: Layer[], newId: () => string): Pl
  */
 export function refresh(all: Arrangement, ids: Map<string, string>, layers: Layer[]): void {
 	const position = (id: string | undefined) => layers.find((layer) => layer.id === id)?.position
+	const own = all.levels.map((level) => position(ids.get(level.key)))
 	for (const [index, level] of all.levels.entries()) {
 		const below = all.levels[index - 1]?.position
-		const above = position(all.levels.slice(index + 1).map((other) => ids.get(other.key)).find((id) => position(id) !== undefined))
-		level.position = position(ids.get(level.key))
-			?? (below === undefined ? (above ?? 1) - 0.5 : (below + (above ?? below + 1)) / 2)
+		const next = own.findIndex((at, other) => other > index && at !== undefined)
+		const fits = (at: number) => at > (below ?? -Infinity) && at < (own[next] ?? Infinity)
+		if (own[index] !== undefined) {
+			level.position = own[index]
+		} else if (!fits(level.position)) {
+			const above = all.levels.slice(index + 1, next === -1 ? undefined : next).map((other) => other.position).find(fits) ?? own[next]
+			level.position = below === undefined ? (above ?? 1) - 0.5 : (below + (above ?? below + 1)) / 2
+		}
 	}
 	for (const { usual } of all.pieces) {
 		if (usual !== null) {
