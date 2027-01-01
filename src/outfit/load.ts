@@ -52,11 +52,15 @@ export async function loadOutfit(api: Api, store: Store, wardrobe: string, id: s
 	])
 	const combos = new Map<string, Combo>([[`${combo.wardrobe}/${combo.id}`, combo]])
 	const items = new Map<string, Item>()
+	// Each is asked for once, also where several hold it: whoever asks first
+	// waits for it, and for what is in it.
+	const asked = new Set(combos.keys())
 	const read = async (outer: Combo): Promise<void> => {
 		const inner = new Map(outer.members.flatMap((member) => (member.type === 'combo' && member.combo !== null
 			? [[`${member.combo_wardrobe ?? outer.wardrobe}/${member.combo}`, { id: member.combo, wardrobe: member.combo_wardrobe ?? outer.wardrobe }]]
 			: [])))
-		await Promise.all([...inner].filter(([key]) => !combos.has(key)).map(async ([key, { id, wardrobe }]) => {
+		await Promise.all([...inner].filter(([key]) => !asked.has(key)).map(async ([key, { id, wardrobe }]) => {
+			asked.add(key)
 			const nested = await api.get<Combo>(`/combos/${id}`, { wardrobe })
 			combos.set(key, nested)
 			await read(nested)

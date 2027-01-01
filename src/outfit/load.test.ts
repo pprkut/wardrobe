@@ -70,6 +70,21 @@ test('an item that is in an outfit twice is drawn once, and a combo inside itsel
 	expect((await read(w, loop.id)).outfit.members.map((member) => member.type)).toEqual(['gap'])
 })
 
+test('a combo that is in several others is asked for once', async () => {
+	const w = dressed()
+	let last = [w.block.id as string, w.block.id as string]
+	// In each level two combos, which both hold the two below them.
+	for (let i = 1; i <= 5; i++) {
+		last = ['a', 'b'].map((name) => w.server.seed('combos', { name: `${name}${i}`, members: last.map((combo) => ({ id: id(), type: 'combo', combo })) }).id)
+	}
+	const top = w.server.seed('combos', { name: 'Top', members: last.map((combo) => ({ id: id(), type: 'combo', combo })) })
+	const { outfit } = await read(w, top.id)
+	expect(Object.keys(outfit.leaves)).toHaveLength(2)
+	const asked = w.server.requests.filter(({ method, path }) => method === 'GET' && /^\/combos\/[^/]+$/.test(path)).map(({ path }) => path)
+	expect(asked).toHaveLength(12)
+	expect(new Set(asked).size).toBe(12)
+})
+
 test('a category without a body zone has the one of the category above it', async () => {
 	const w = dressed()
 	const { store } = await read(w, w.outfit.id)
