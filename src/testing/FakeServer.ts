@@ -85,7 +85,7 @@ export class FakeServer implements Transport {
 
 	/** Whether the user is an administrator. */
 	admin = false
-	private readonly failures: Array<{ method: string, path: RegExp, answer: Answer }> = []
+	private readonly failures: Array<{ method: string, path: RegExp, answer: Answer, after: number }> = []
 	private clock = Date.UTC(2026, 0, 1)
 
 	/**
@@ -101,15 +101,16 @@ export class FakeServer implements Transport {
 	}
 
 	/**
-	 * Makes the next matching request fail.
+	 * Makes the next matching request fail, or a later one.
 	 *
 	 * @param method the method
 	 * @param path which paths
 	 * @param status the status of the answer
 	 * @param data its body
+	 * @param after how many matching requests work before that
 	 */
-	fail(method: string, path: RegExp, status: number, data: Record<string, unknown>): void {
-		this.failures.push({ method, path, answer: { status, data } })
+	fail(method: string, path: RegExp, status: number, data: Record<string, unknown>, after = 0): void {
+		this.failures.push({ method, path, answer: { status, data }, after })
 	}
 
 	/**
@@ -202,7 +203,7 @@ export class FakeServer implements Transport {
 	async request(method: string, path: string, options: RequestOptions = {}): Promise<Answer> {
 		const query = options.query ?? {}
 		this.requests.push({ method, path, query, body: options.body, headers: options.headers ?? {} })
-		const failing = this.failures.findIndex((failure) => failure.method === method && failure.path.test(path))
+		const failing = this.failures.findIndex((failure) => failure.method === method && failure.path.test(path) && failure.after-- <= 0)
 		if (failing >= 0) {
 			return this.failures.splice(failing, 1)[0]!.answer
 		}
