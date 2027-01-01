@@ -68,7 +68,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<input
 				id="wdr-photo-upload"
 				type="file"
-				accept="image/jpeg,image/png,image/webp"
+				:accept="IMAGE_TYPES.join(',')"
 				multiple
 				:disabled="task.busy.value"
 				@change="upload">
@@ -87,10 +87,10 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import DeleteButton from './DeleteButton.vue'
 import { PHOTO_ROLES } from '../api/types.ts'
 import { t } from '../l10n.ts'
+import { addPhoto, IMAGE_TYPES } from '../photos.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { day, labels } from '../text.ts'
-import { newId } from '../uuid.ts'
 
 const props = defineProps<{
 	item: Item
@@ -138,17 +138,7 @@ async function upload(event: Event): Promise<void> {
 	const files = [...(input.files ?? [])]
 	await change(async () => {
 		for (const [index, file] of files.entries()) {
-			const id = newId()
-			const role = photos.value.length === 0 && index === 0 ? 'main' : 'detail'
-			const photo = await store.api.put<Photo>(`/photos/${id}`, { wardrobe: props.item.wardrobe, item: props.item.id, role }, null)
-			try {
-				await store.api.upload(`/photos/${id}/original`, file, { wardrobe: props.item.wardrobe })
-			} catch (error) {
-				// A photo without its image is of no use to anyone. What
-				// is said is why the image was refused.
-				await store.api.remove(`/photos/${id}`, photo).catch(() => {})
-				throw error
-			}
+			await addPhoto(store.api, props.item, photos.value.length === 0 && index === 0 ? 'main' : 'detail', file)
 		}
 	})
 	input.value = ''
