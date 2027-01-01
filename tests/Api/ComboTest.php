@@ -171,6 +171,28 @@ final class ComboTest extends ApiTestCase {
 		self::assertCount(10, self::all($alice, '/combos', ['item' => $item]));
 	}
 
+	public function testCombosThatHoldNextToNothingAreTakenApartAsFast(): void {
+		$alice = self::as('alice');
+		$levels = 40;
+		// Nothing at all, each level twice in the next.
+		$empty = self::combo([]);
+		for ($i = 0; $i < $levels; $i++) {
+			$empty = self::combo([self::comboMember($empty), self::comboMember($empty)]);
+		}
+		self::assertSame(['items' => [], 'slots' => [], 'missing' => []], $alice->get("/combos/$empty/items")->json());
+
+		// One item without a layer, each level a block in the next.
+		$item = self::item(['category' => self::make('/categories', ['name' => 'Loose things'])]);
+		$block = self::combo([self::itemMember($item)]);
+		for ($i = 0; $i < $levels; $i++) {
+			$block = self::combo([self::comboMember($block, ['keep_layers' => false])]);
+		}
+		$items = $alice->get("/combos/$block/items")->json()['items'];
+		self::assertSame([$item], array_column($items, 'item'));
+		self::assertNull($items[0]['layer']);
+		self::assertCount($levels + 1, $items[0]['path']);
+	}
+
 	public function testTheFlattenedListGivesEachItemOnceWithItsLayer(): void {
 		$alice = self::as('alice');
 		[$under, $main, $outer] = array_slice(self::ids(self::all($alice, '/layers')), 0, 3);

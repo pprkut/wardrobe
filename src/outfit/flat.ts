@@ -125,9 +125,12 @@ function walk(combo: Members, into: LayerRef | null, path: string[], above: stri
 				return []
 			}
 			// As a block it is in the layer that was chosen, or else in the
-			// one most of its items are in.
-			const target = into ?? (member.keep_layers ? null : own ?? common(walk(nested, null, [], within, known, sizes)))
-			return walk(nested, target, here, within, known, sizes)
+			// one most of its items are in. That is found in what was walked
+			// already: walking twice would double with each level.
+			const target = into ?? (member.keep_layers ? null : own)
+			const entries = walk(nested, target, here, within, known, sizes)
+			const most = target === null && !member.keep_layers ? common(entries) : null
+			return most === null ? entries : entries.map((entry) => ({ ...entry, layer: most }))
 		}
 		const item = member.type === 'item' ? known.item(member.item_wardrobe ?? combo.wardrobe, member.item ?? '') : null
 		const category = item === undefined ? undefined : categoryOf(member, item, combo.wardrobe, known)

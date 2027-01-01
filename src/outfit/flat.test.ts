@@ -95,6 +95,23 @@ test('a combo that is larger than the server allows is not taken apart, nor one 
 	expect(flatten(all.get('d9')!, { ...known, combo: (_, id) => all.get(id) }).items).toHaveLength(1)
 })
 
+test('a block in a block in a block is taken apart as fast, also where nothing in it has a layer', () => {
+	const category = { ...world.categories[0]!, default_layer: null }
+	const blank = combos[0]!.members[0]!
+	const all = new Map<string, Combo>()
+	for (let i = 0; i <= 40; i++) {
+		all.set(`b${i}`, {
+			...combos[0]!,
+			id: `b${i}`,
+			members: [i === 0 ? { ...blank, layer: null } : { ...blank, id: `m${i}`, type: 'combo', item: null, combo: `b${i - 1}`, layer: null, keep_layers: false }],
+		})
+	}
+	const { items } = flatten(all.get('b40')!, { ...known, category: () => category, combo: (_, id) => all.get(id) })
+	expect(items).toHaveLength(1)
+	expect(items[0]).toMatchObject({ layer: null })
+	expect(items[0]!.path).toHaveLength(41)
+}, 5000)
+
 test('a gap says only the layer that the combo names, and a combo inside itself ends', () => {
 	const gap = { ...combos[0]!.members[0]!, id: 'g1', missing: true, item: null, item_wardrobe: null }
 	const loop = { ...combos[0]!, id: 'loop', members: [gap, { ...gap, id: 'g2', layer: 'outer' }, { ...gap, id: 'l', type: 'combo', missing: false, combo: 'loop', combo_wardrobe: 'mine' }] } as Combo

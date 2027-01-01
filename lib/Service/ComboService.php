@@ -690,13 +690,23 @@ class ComboService extends EntityService {
 			}
 			if ($member['kind'] === 'combo') {
 				$childId = (int)$member['child_combo_id'];
-				$target = $into;
-				if ($target === null && !(bool)$member['keep_layers']) {
-					// As a block: in the layer that was chosen, or else
-					// in the one most of its items are in.
-					$target = $own ?? $this->commonLayer($this->walk($viewer, $childId, null, [], $seen));
+				if ($this->size($viewer, $childId) === 0) {
+					// The limit doesn't count what holds nothing, however
+					// often it is nested.
+					continue;
 				}
-				array_push($entries, ...$this->walk($viewer, $childId, $target, $here, $seen));
+				$block = !(bool)$member['keep_layers'];
+				$nested = $this->walk($viewer, $childId, $into ?? ($block ? $own : null), $here, $seen);
+				if ($into === null && $block && $own === null) {
+					// A block without a chosen layer is in the one most of
+					// its items are in. Found in what was walked already:
+					// walking twice would double with each level.
+					$common = $this->commonLayer($nested);
+					if ($common !== null) {
+						$nested = array_map(static fn (array $entry): array => [...$entry, 'layer' => $common], $nested);
+					}
+				}
+				array_push($entries, ...$nested);
 				continue;
 			}
 			if ($member['kind'] === 'item') {
