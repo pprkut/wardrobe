@@ -421,3 +421,87 @@ test('without the last category and the brands an item can be added all the same
 	await submit(wrapper)
 	expect(w.server.rows.items).toHaveLength(1)
 })
+
+/**
+ * A page whose item is there, and whose photo was refused.
+ */
+async function refused() {
+	const w = world()
+	const { wrapper, router } = await show(ItemAdd, w.server)
+	await field(wrapper, 'Category').setValue(w.tops.id)
+	await field(wrapper, 'Name').setValue('Blue shirt')
+	await choose(wrapper, image('odd.jpg'))
+	w.server.fail('PUT', /\/original$/, 422, { code: 'invalid_image', message: 'Not an image we can read.' })
+	await submit(wrapper)
+	return { ...w, wrapper, router, made: w.server.rows.items[0]! }
+}
+
+test.each(['Save', 'Go on without a photo'])('an item that was deleted elsewhere meanwhile is made anew with "%s"', async (name) => {
+	const { server, wrapper, router, made } = await refused()
+	server.rows.items.splice(0)
+	if (name === 'Save') {
+		await submit(wrapper)
+	} else {
+		await button(wrapper, name).trigger('click')
+		await flushPromises()
+	}
+	expect(server.rows.items).toHaveLength(1)
+	expect(server.rows.items[0]).toMatchObject({ name: 'Blue shirt' })
+	expect(server.rows.items[0]!.id).not.toBe(made.id)
+	expect(server.rows.photos.map((photo) => photo.item)).toEqual(name === 'Save' ? [server.rows.items[0]!.id] : [])
+	expect(router.currentRoute.value.params.id).toBe(server.rows.items[0]!.id)
+})
+
+test('a retry keeps what was changed elsewhere, and sends what was changed here', async () => {
+	const { server, wrapper, tops, shoes, made } = await refused()
+	Object.assign(made, { name: 'From the phone', brand: 'Harbour', category: shoes.id, notes: 'Kept.', etag: 'newer' })
+	await field(wrapper, 'Brand').setValue('Northwind')
+	// The first retry doesn't get through: what was changed here is not forgotten.
+	server.fail('PUT', /^\/items\//, 0, {})
+	await submit(wrapper)
+	await submit(wrapper)
+	expect(server.rows.items).toHaveLength(1)
+	expect(server.rows.items[0]).toMatchObject({ name: 'From the phone', brand: 'Northwind', category: shoes.id, notes: 'Kept.' })
+	expect(shoes.id).not.toBe(tops.id)
+})
+
+test('after lost answers the item is as the form says', async () => {
+	const w = world()
+	const { wrapper } = await show(ItemAdd, w.server)
+	await field(wrapper, 'Category').setValue(w.tops.id)
+	await field(wrapper, 'Name').setValue('First')
+	const online = goOffline(w.server, /^\/items\//, true)
+	await submit(wrapper)
+	await field(wrapper, 'Name').setValue('Second')
+	await submit(wrapper)
+	online()
+	await submit(wrapper)
+	expect(w.server.rows.items.map((item) => item.name)).toEqual(['Second'])
+})
+
+test.each(['Save', 'Save and add another'])('who wanted to leave during "%s" and stays gets an empty form for the next item', async (name) => {
+	const w = world()
+	const { wrapper, router } = await show(ItemAdd, w.server)
+	await router.push({ name: 'item-new' })
+	await field(wrapper, 'Category').setValue(w.tops.id)
+	await field(wrapper, 'Name').setValue('First')
+	await choose(wrapper, image('first.jpg'))
+	const release = hold(w.server, /^\/items\//)
+	await (name === 'Save' ? wrapper.find('form').trigger('submit') : button(wrapper, name).trigger('click'))
+	const left = router.push({ name: 'outfits' })
+	await flushPromises()
+	// Back again before the save is done.
+	const back = router.push({ name: 'item-new' })
+	await release()
+	await Promise.all([left, back])
+	await flushPromises()
+	expect(router.currentRoute.value.name).toBe('item-new')
+	expect(field(wrapper, 'Name').element.value).toBe('')
+	expect(wrapper.find('.wdr-add__photo img').exists()).toBe(false)
+	expect(wrapper.find('[role="status"]').text()).toBe('"First" is saved. Here is the next one.')
+
+	await field(wrapper, 'Name').setValue('Second')
+	await submit(wrapper)
+	expect(w.server.rows.items.map((item) => item.name)).toEqual(['First', 'Second'])
+	expect(w.server.rows.photos.map((photo) => photo.item)).toEqual([w.server.rows.items[0]!.id])
+})
