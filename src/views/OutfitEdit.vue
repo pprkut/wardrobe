@@ -785,6 +785,8 @@ onMounted(() => {
 			store.api.all<Item>('/items', { state: 'all', sort: 'name' }),
 			store.api.all<Combo>('/combos'),
 			props.id === undefined ? null : store.api.get<Combo>(`/combos/${props.id}`, { wardrobe: props.wardrobe }),
+			// A layer that isn't known would be taken for none.
+			store.loadLayers(),
 		])
 		items.value = allItems
 		combos.value = allCombos

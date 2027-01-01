@@ -109,6 +109,15 @@ export class Store {
 		Object.assign(this, { wardrobes, layers, places, careKinds, categories, attributes, loaded: true })
 	}
 
+	/**
+	 * Reads the layers and categories again, for who goes by them in what
+	 * is written: others may have changed them since the app was loaded.
+	 */
+	async loadLayers(): Promise<void> {
+		const [layers, categories] = await Promise.all([this.api.all<Layer>('/layers'), this.api.all<Category>('/categories')])
+		Object.assign(this, { layers, categories })
+	}
+
 	/** The user's own wardrobe. */
 	get own(): Wardrobe | undefined {
 		return this.wardrobes.find((wardrobe) => wardrobe.permission === 'owner')
