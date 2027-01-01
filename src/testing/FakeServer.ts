@@ -408,8 +408,9 @@ export class FakeServer implements Transport {
 	 * the layer it is worn in.
 	 *
 	 * @param combo the combo
+	 * @param once whether an item that is in it twice is there once
 	 */
-	private flat(combo: Row) {
+	private flat(combo: Row, once = true) {
 		const items: Array<Record<string, unknown>> = []
 		const slots: Array<Record<string, unknown>> = []
 		const missing: Array<Record<string, unknown>> = []
@@ -422,7 +423,7 @@ export class FakeServer implements Transport {
 			return found === undefined ? null : found.default_layer
 		}
 		const most = (inner: Row): unknown => {
-			const layers = this.flat(inner).items.flatMap((entry) => (entry.layer === null ? [] : [entry.layer as { id: string, position: number }]))
+			const layers = this.flat(inner, false).items.flatMap((entry) => (entry.layer === null ? [] : [entry.layer as { id: string, position: number }]))
 			const count = (layer: { id: string }) => layers.filter((other) => other.id === layer.id).length
 			return layers.sort((a, b) => count(b) - count(a) || a.position - b.position)[0]?.id ?? null
 		}
@@ -433,7 +434,7 @@ export class FakeServer implements Transport {
 					missing.push({ layer: ref(forced ?? member.layer), path: here })
 				} else if (member.type === 'item') {
 					const item = this.rows.items.find((row) => row.id === member.item)
-					if (item !== undefined && !items.some((entry) => entry.item === item.id)) {
+					if (item !== undefined && !(once && items.some((entry) => entry.item === item.id))) {
 						items.push({ item: item.id, wardrobe: item.wardrobe, state: item.state, layer: ref(forced ?? member.layer ?? usual(item.category)), path: here })
 					}
 				} else if (member.type === 'slot') {
