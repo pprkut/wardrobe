@@ -25,8 +25,8 @@ The maintainer reviewed and merged them in December 2026. Nothing was
 tried on a real instance yet.
 
 Next: the rework of the web UI, milestones 12 to 14 in `milestones.md`,
-one branch at a time from `master`. Milestones 12 and 13 are built; 14 is
-next. After them the app is installed on the maintainer's server. What
+one branch at a time from `master`. All three are built. Next the app is
+installed on the maintainer's server. What
 guesses from an image (automatic cut-out, reading colour, brand or type
 from a photo) is parked.
 
@@ -738,10 +738,10 @@ arrangement is acceptable is the maintainer's to say:
 |---|---|
 | ![A T-shirt, a jacket beside it, jeans, a cap and an open slot for shoes](pictures/outfit-rainy-day.png) | ![The same without the jacket](pictures/outfit-rainy-day-without-outerwear.png) |
 | "Rainy day", nothing placed: T-shirt and jacket share the upper body, the slot for shoes is open | The same with the layer "Outerwear" switched off |
-| ![The jacket dragged to the right and the T-shirt moved](pictures/outfit-rainy-day-arranged.png) | ![A dress, sneakers, a cap and a bag](pictures/outfit-summer.png) |
-| After dragging the jacket aside and moving the T-shirt with the keyboard | "Summer": a dress takes the whole body (from the list, smaller) |
-| ![A block of T-shirt and jeans under a jacket, with sneakers, a cap, a bag and a scarf](pictures/outfit-weekend.png) | ![The block of T-shirt and jeans moved to the left, in front of the jacket](pictures/outfit-weekend-block-moved.png) |
-| "Weekend": the block "Basics" (T-shirt, jeans) is arranged by itself, so the jacket covers the T-shirt | The block moved to the left with the keyboard: both pieces move, and are in front |
+| ![The jacket dragged to the right, smaller and turned, and the jeans moved](pictures/outfit-rainy-day-arranged.png) | ![A dress, sneakers, a cap and a bag](pictures/outfit-summer.png) |
+| The jacket dragged aside, scaled and turned, the jeans moved with the keyboard (since milestone 14) | "Summer": a dress takes the whole body (from the list, smaller) |
+| ![A block of T-shirt and jeans under a jacket, with sneakers, a cap, a bag and a scarf](pictures/outfit-weekend.png) | ![The block of T-shirt and jeans moved to the left, under the jacket](pictures/outfit-weekend-block-moved.png) |
+| "Weekend": the block "Basics" (T-shirt, jeans) is arranged by itself, so the jacket covers the T-shirt | The block moved to the left with the keyboard: both pieces move, and stay in their layers (since milestone 14) |
 
 The mask editor, after painting around the block that stands for a
 garment and a dab in the corner:
@@ -1182,3 +1182,60 @@ An import could say that files are in use and to try again.
 
 Needs the maintainer: taking a photo with a real phone's camera. The tests
 only show that the browser is asked for it.
+
+### 14. Making an outfit from pictures — `m14-outfit-editor`
+
+Built:
+
+- Layers decide what is in front, always; a `z` only orders what is in the
+  same layer. Rule 7 of `docs/outfit-layout.md`, with a changed and a new
+  example (`07-placement`, `11-between`) for the Android app.
+- The client takes a combo apart as the server does (`flat.ts`). Eleven
+  combos in `api/fixtures/combo-items.json`, with nested and borrowed
+  things, are run against the server, the client and the tests' fake.
+- One editor (`OutfitEdit.vue`), with the picture in the middle:
+  - Beside it a grid of pictures (`OutfitPicker.vue`), with the search and
+    a filter by category: items, combos by their picture, and categories for
+    an open slot. A click puts one in, a second takes it out.
+  - On the other side the layers, the outermost first, each with small
+    pictures of what is in it, to drag or move with Alt and the arrows, and
+    to hide while looking.
+  - In the picture pieces are dragged, and the selected one is scaled and
+    turned by its grips, or with the keys as before.
+- "Arrange the picture" is gone from the outfit's page, which now lists the
+  layers from the outermost in, too.
+- An outfit without a name is called after what is in it.
+- Nothing is stored before "Save". Leaving during a save waits for it, and a
+  new outfit whose answer got lost is not made twice.
+
+Decided: [decision 0016](decisions/0016-outfit-editor.md).
+
+![The editor: pictures to choose from, the outfit, and its layers](pictures/outfit-editor.png)
+
+Left out, and why:
+
+- Dragging a picture from the grid into a layer: a click puts it where
+  things like it go, and the list moves it from there.
+- Selecting several pieces at once.
+- A question before unsaved changes are dropped (decision 0016).
+- Keeping hidden layers: hiding is for looking, in the editor and on the
+  page.
+
+Measured:
+
+- 213 tests of the web UI (170 before) and 221 of the API (220 before), all
+  passing. Eight of them move the pieces of an outfit about at random, with a
+  nested combo and a borrowed thing, and compare the editor with the page.
+- `just web-smoke` makes an outfit from nothing by pictures, one of them
+  with the keyboard, scales and turns a piece with the pointer, and compares
+  the picture before saving with the outfit's page after it, as the browser
+  has them. It found that a grip couldn't be reached where a piece went over
+  the picture's edge, which the tests didn't.
+
+Open: on a narrow screen the picture is below the grid, so a click there may
+change something out of sight; it is said to a screen reader, and the tile
+is marked. Whether the picture should stay in sight is for someone with a
+phone to say.
+
+Needs the maintainer: a look at the editor with real photos, and on a phone
+(`just serve`): whether scaling and turning with a finger works well.

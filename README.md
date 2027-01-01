@@ -39,7 +39,9 @@ yours to rename, extend or delete.
 - **Outfits.** An outfit is made of items, of other combinations (a
   "building block" is a combination that is not in the list of outfits)
   and of open slots, such as "any shoes", that are filled when you wear
-  it. "Wear this" records it for a day, with swaps for that day only.
+  it. Click the pictures of what belongs to it, drag the pieces to where
+  you want them, and put them over and under each other in the list of
+  layers; nothing is kept until you save. "Wear this" records it for a day, with swaps for that day only.
 - **Calendar, packing lists, statistics.** What was worn and what is
   planned by month and week; lists to pack for a trip; and what is worn
   most, least, not at all, and what a wear costs.

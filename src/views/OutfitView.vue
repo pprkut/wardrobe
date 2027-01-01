@@ -22,9 +22,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						<NcButton :to="{ name: 'outfit-edit', params: { wardrobe, id } }">
 							{{ t('wardrobe', 'Edit') }}
 						</NcButton>
-						<NcButton :pressed="arranging" @update:pressed="arranging = $event">
-							{{ t('wardrobe', 'Arrange the picture') }}
-						</NcButton>
 						<NcButton variant="error" :disabled="task.busy.value" @click="confirming = true">
 							{{ t('wardrobe', 'Delete') }}
 						</NcButton>
@@ -47,27 +44,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			</p>
 
 			<div class="wdr-outfit-page">
-				<div class="wdr-outfit-page__picture">
-					<OutfitPicture
-						:outfit
-						:hidden
-						:editable="arranging"
-						:size="1024"
-						@place="place" />
-					<template v-if="arranging">
-						<p class="wdr-hint">
-							{{ t('wardrobe', 'Drag a piece to where it belongs. With the keyboard: Tab to a piece, the arrow keys to move it, + and - for its size, R to turn it, Delete to have it arranged automatically.') }}
-						</p>
-						<NcButton v-if="placed" :disabled="task.busy.value" @click="arrangeAll">
-							{{ t('wardrobe', 'Arrange everything automatically') }}
-						</NcButton>
-					</template>
-				</div>
+				<OutfitPicture :outfit :hidden :size="1024" />
 				<div>
 					<section :aria-label="t('wardrobe', 'What it is made of')">
 						<h3>{{ t('wardrobe', 'What it is made of') }}</h3>
 						<p v-if="outfit.layers.length > 1" class="wdr-hint">
-							{{ t('wardrobe', 'From the body outwards. A layer that isn\'t ticked is left out of the picture.') }}
+							{{ t('wardrobe', 'From the outermost in. A layer that isn\'t ticked is left out of the picture.') }}
 						</p>
 						<div v-for="level in levels" :key="level.position ?? 'none'" class="wdr-level">
 							<label v-if="level.position !== null" class="wdr-check">
@@ -110,7 +92,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 </template>
 
 <script setup lang="ts">
-import type { Combo, Placement } from '../api/types.ts'
 import type { Leaf, Outfit } from '../outfit/load.ts'
 
 import { computed, onMounted, ref } from 'vue'
@@ -120,7 +101,8 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import OutfitPicture from '../components/OutfitPicture.vue'
 import SharedMark from '../components/SharedMark.vue'
 import { n, t } from '../l10n.ts'
-import { buildOutfit, loadOutfit } from '../outfit/load.ts'
+import { layout } from '../outfit/layout.ts'
+import { loadOutfit } from '../outfit/load.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 
@@ -132,70 +114,28 @@ const task = useTask()
 const outfit = ref<Outfit | null>(null)
 /** Where the layers are that are switched off. */
 const hidden = ref<number[]>([])
-const arranging = ref(false)
 const confirming = ref(false)
 
 const editable = computed(() => store.canEdit(props.wardrobe))
-/** What it is made of by layer, and last what is in none. */
+/** What it is made of by layer, from the front to the back, as the editor lists it. What is in no layer is in front. */
 const levels = computed((): Array<{ position: number | null, name: string, leaves: Leaf[] }> => {
-	const all = Object.values(outfit.value?.leaves ?? {})
+	const all = layout(outfit.value?.members ?? []).flatMap((placed) => outfit.value?.leaves[placed.path.join('/')] ?? []).reverse()
 	const loose = all.filter((leaf) => leaf.layer === null)
 	return [
+		...(loose.length > 0 ? [{ position: null, name: t('wardrobe', 'In no layer'), leaves: loose }] : []),
 		...(outfit.value?.layers ?? []).map((position, index) => ({
 			position,
 			name: t('wardrobe', 'Layer {number}', { number: index + 1 }),
 			leaves: all.filter((leaf) => leaf.layer?.position === position),
-		})),
-		...(loose.length > 0 ? [{ position: null, name: t('wardrobe', 'In no layer'), leaves: loose }] : []),
+		})).reverse(),
 	]
 })
-const placed = computed(() => outfit.value?.combo.members.some((member) => member.placement !== null) ?? false)
 
 /**
  * @param layer where the layer to show or to hide is
  */
 function toggle(layer: number): void {
 	hidden.value = hidden.value.includes(layer) ? hidden.value.filter((other) => other !== layer) : [...hidden.value, layer]
-}
-
-/**
- * Stores the combo with other placements, and shows it as it is then.
- *
- * @param change what happens to the placement of each member
- */
-async function replace(change: (member: Combo['members'][number]) => Placement | null): Promise<void> {
-	const current = outfit.value
-	if (current === null) {
-		return
-	}
-	await task.run(async () => {
-		const { combo } = current
-		const stored = await store.api.put<Combo>(`/combos/${combo.id}`, {
-			wardrobe: combo.wardrobe,
-			name: combo.name,
-			note: combo.note,
-			tags: combo.tags,
-			listed: combo.listed,
-			members: combo.members.map((member) => ({ ...member, placement: change(member) })),
-		}, combo.etag)
-		// What is in it is the same, so what the server worked out holds.
-		outfit.value = await buildOutfit(store.api, store, stored, current.flat)
-	})
-}
-
-/**
- * @param member the member that was moved
- * @param placement where to, or null to let the picture arrange it
- */
-function place(member: string, placement: Placement | null): Promise<void> {
-	return replace((candidate) => (candidate.id === member ? placement : candidate.placement))
-}
-
-/**
- * Gives every member back to the arrangement.
- */
-function arrangeAll(): Promise<void> {
-	return replace(() => null)
 }
 
 /**

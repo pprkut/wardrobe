@@ -2,10 +2,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Api } from './api/api.ts'
-import type { Photo } from './api/types.ts'
+import type { Item, Photo } from './api/types.ts'
 
 import { ApiError } from './api/api.ts'
 import { newId } from './uuid.ts'
+
+/**
+ * The address of an item's picture as it is put on top of others: cut out,
+ * if it is. Null without a photo.
+ *
+ * @param api the API
+ * @param item the item
+ * @param size the longer side, in pixels
+ */
+export function cutout(api: Api, item: Item | null, size: 128 | 256 | 512 | 1024): string | null {
+	return item === null || item.photo === null
+		? null
+		: api.image({ ...item.photo, wardrobe: item.wardrobe }, size, item.photo.has_mask ? 'cutout' : 'displayed')
+}
 
 /** The kinds of image the server reads. */
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']

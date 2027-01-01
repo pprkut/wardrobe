@@ -7,7 +7,7 @@ import type { FakeServer } from '../testing/FakeServer.ts'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import ItemAdd from './ItemAdd.vue'
-import { button, cleanup, field, show, unnamed, world } from '../testing/mount.ts'
+import { button, cleanup, field, hold, show, unnamed, world } from '../testing/mount.ts'
 
 const shown = vi.fn<(file: File) => string>((file) => `blob:${file.name}`)
 const hidden = vi.fn()
@@ -256,30 +256,6 @@ test('a photo is dropped anywhere on the page, or taken with the camera', async 
 	wrapper.unmount()
 	expect(drag('drop', image('late.jpg')).defaultPrevented).toBe(false)
 })
-
-/**
- * Holds the answer to a request until it is let go.
- *
- * @param server the server
- * @param path which request
- */
-function hold(server: FakeServer, path: RegExp): () => Promise<void> {
-	const request = server.request.bind(server)
-	let release = () => {}
-	const gate = new Promise<void>((resolve) => {
-		release = resolve
-	})
-	vi.spyOn(server, 'request').mockImplementation(async (method, to, options) => {
-		if (method === 'PUT' && path.test(to)) {
-			await gate
-		}
-		return request(method, to, options)
-	})
-	return async () => {
-		release()
-		await flushPromises()
-	}
-}
 
 test('who leaves during a save gets where they wanted, and the photo is saved', async () => {
 	const w = world()

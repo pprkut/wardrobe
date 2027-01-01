@@ -154,3 +154,58 @@ test('a piece is drawn with its cut-out, also when the photo has a pretty image 
 	})
 	expect(wrapper.find('img[alt="Striped shirt"]').attributes('src')).toContain('/cutout?')
 })
+
+test('the grips scale and turn a piece around its centre', async () => {
+	const { wrapper, members, outfit } = await picture({ editable: true }, (outfit) => {
+		outfit.members[0]!.placement = { x: 0.5, y: 0.5, scale: 1, rotation: 0, z: 0 }
+	})
+	wrapper.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect
+	expect(wrapper.find('.wdr-outfit__frame').exists()).toBe(false)
+	await wrapper.find(`[data-path="${members[0]}"]`).trigger('focus')
+	expect(centre(wrapper.find('.wdr-outfit__frame').attributes('style') ?? '')).toEqual([50, 50])
+	const pull = async (grip: string, from: [number, number], to: [number, number], more = {}) => {
+		const handle = wrapper.find(`.wdr-outfit__grip--${grip}`)
+		await handle.trigger('pointerdown', { pointerId: 1, clientX: from[0], clientY: from[1] })
+		await handle.trigger('pointermove', { pointerId: 1, clientX: to[0], clientY: to[1], ...more })
+		await handle.trigger('pointerup', { pointerId: 1, clientX: to[0], clientY: to[1] })
+		return (wrapper.emitted('place') as Array<[string, unknown]>).at(-1)
+	}
+	// Also over the edge of the picture the grips can be reached.
+	await wrapper.setProps({ outfit: { ...outfit, members: outfit.members.map((member, index) => (index === 0 ? { ...member, placement: { x: 1.1, y: 0.5, scale: 1, rotation: 0, z: 0 } } : member)) } })
+	expect(wrapper.find('.wdr-outfit__grip--scale').attributes('style')).toContain('left: 97%')
+	await wrapper.setProps({ outfit })
+	// Twice as far from the centre is twice as large.
+	expect(await pull('scale', [180, 240], [210, 280])).toEqual([members[0], { x: 0.5, y: 0.5, scale: 2, rotation: 0, z: 0 }])
+	// From above the centre to the right of it is a quarter.
+	expect(await pull('turn', [150, 150], [200, 200])).toEqual([members[0], { x: 0.5, y: 0.5, scale: 1, rotation: 90, z: 0 }])
+	expect(await pull('turn', [150, 150], [199, 190], { shiftKey: true })).toMatchObject([members[0], { rotation: 75 }])
+
+	// Beside the pieces nothing is selected.
+	await wrapper.find('.wdr-outfit__pieces').trigger('pointerdown')
+	expect(wrapper.find('.wdr-outfit__frame').exists()).toBe(false)
+})
+
+test('a combo is scaled and turned around what is seen of it', async () => {
+	const { wrapper, members } = await picture({ editable: true, selected: null })
+	wrapper.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect
+	await wrapper.findAll('button.wdr-outfit__member')[1]!.trigger('focus')
+	const middle = () => {
+		const style = wrapper.find('.wdr-outfit__frame').attributes('style') ?? ''
+		const value = (name: string) => Number(new RegExp(`${name}: ([-0-9.]+)%`).exec(style)?.[1])
+		return [value('left') + value('width') / 2, value('top') + value('height') / 2]
+	}
+	const before = middle()
+	const centreY = before[1]! * 4
+	const handle = wrapper.find('.wdr-outfit__grip--scale')
+	await handle.trigger('pointerdown', { pointerId: 1, clientX: 150, clientY: centreY + 50 })
+	await handle.trigger('pointermove', { pointerId: 1, clientX: 150, clientY: centreY + 100 })
+	// While it grows it stays where it is.
+	expect(middle()[0]).toBeCloseTo(before[0]!)
+	expect(middle()[1]).toBeCloseTo(before[1]!)
+	await handle.trigger('pointercancel', { pointerId: 1 })
+	expect(wrapper.emitted('place')).toBeUndefined()
+	await handle.trigger('pointerdown', { pointerId: 1, clientX: 150, clientY: centreY + 50 })
+	await handle.trigger('pointermove', { pointerId: 1, clientX: 150, clientY: centreY + 100 })
+	await handle.trigger('pointerup', { pointerId: 1 })
+	expect(wrapper.emitted('place')).toMatchObject([[members[1], { scale: 2, rotation: 0 }]])
+})

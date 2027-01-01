@@ -5,7 +5,7 @@ import type { ComboMember, Layer } from '../api/types.ts'
 import type { Arrangement } from './layers.ts'
 
 import { expect, test } from 'vitest'
-import { add, BLOCKS, LOOSE, piecesIn, plan, put, putNew, refresh, step, take } from './layers.ts'
+import { add, BLOCKS, hold, LOOSE, piecesIn, plan, put, putNew, refresh, step, take } from './layers.ts'
 
 const layer = (id: string, position: number): Layer => ({ id, wardrobe: 'mine', name: id, position, created_at: '', updated_at: '', etag: '' })
 const LAYERS = [layer('under', 0), layer('main', 1), layer('outer', 2), layer('extra', 3)]
@@ -191,4 +191,27 @@ test('after a failure halfway, trying again does the rest', () => {
 	expect(again.members.map((entry) => entry.layer)).toEqual(first.members.map((entry) => entry.layer))
 	const after = [...moved.map((candidate) => again.shift.find((entry) => entry.layer.id === candidate.id) ?? { layer: candidate, position: candidate.position })].map((entry) => [entry.layer.id, entry.position])
 	expect(new Set([...after.map((entry) => entry[1]), ...again.create.map((entry) => entry.position)]).size).toBe(after.length + again.create.length)
+})
+
+test('a combo that keeps its layers has levels of its own, which others can go into and past', () => {
+	const all = dressed()
+	add(all, member('basics', { type: 'combo', item: null, combo: 'c' }), null)
+	hold(all, new Map([['basics', [0, 2]]]))
+	// Something of it is under everything, and something with the coat.
+	expect(all.levels.map((level) => level.position)).toEqual([0, 1, 2])
+	expect(layersOf(all)).toMatchObject({ shift: [], create: [] })
+	// The coat isn't alone, so it can go under what the combo has there.
+	const coat = () => all.levels.find((level) => level.key === all.pieces.find((piece) => piece.member.id === 'coat')!.place)!.position
+	step(all, 'coat', 1, LAYERS, USED)
+	expect(all.pieces.map((piece) => piece.member.id)).toEqual(['shirt', 'vest', 'basics', 'coat'])
+	expect(coat()).toBe(2)
+	step(all, 'coat', 1, LAYERS, USED)
+	expect(coat()).toBe(2.5)
+	// Where only the combo is, a piece is put into that layer.
+	put(all, 'vest', all.levels[0]!.key)
+	expect(layersOf(all).members).toContain('vest under')
+	// The levels go with the combo.
+	put(all, 'vest', all.levels[1]!.key)
+	take(all, 'basics')
+	expect(all.levels.map((level) => level.position)).toEqual([1, 2.5])
 })

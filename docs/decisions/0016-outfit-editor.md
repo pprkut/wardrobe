@@ -40,3 +40,53 @@ nested combo counted as the one most of it was in. Kept at first, that made
 orders that couldn't be drawn: with a combo mostly in an outer layer,
 nothing could be put over the piece it had further in. Now that layers
 decide at the end, the list alone is enough.
+
+### What is edited is a plan, and the picture shows what it would become
+
+The editor holds an arrangement (`src/outfit/layers.ts`, decision 0009).
+For the picture it makes the same plan that saving would carry out, takes
+the result apart as the server would, and draws that (`src/outfit/draft.ts`).
+So there is no second idea of what an unsaved outfit looks like, and new
+layers, layers that move, and borrowed things are right without cases of
+their own.
+
+It does need the server's flattening in the client (`src/outfit/flat.ts`).
+An endpoint that flattens what is sent to it would have kept the rules in
+one place, at the price of a request for each drag and none without a
+connection, which the Android app needs. The examples in
+`api/fixtures/combo-items.json` are run against the server and the client,
+and against the fake the tests of the web UI use.
+
+### A nested combo is listed by itself and in the layers it reaches
+
+A combo that keeps its layers has a line of its own, which is what is moved
+or taken out. Its pieces are also shown in the layers they are in, without a
+handle, as the list would otherwise not say what is over what. Other pieces
+can be put before and after them.
+
+### The list reads from the front to the back
+
+The outermost layer is first, and within a layer what is in front. What is
+in no layer is drawn over everything, so it is at the top. The outfit's page
+lists its layers the same way.
+
+### An outfit needs no name
+
+The API asks for one, and an outfit made of pictures has none yet. Without
+one it is called after the first three things in it, which the empty field
+shows.
+
+### Nothing is stored before "Save"
+
+Layers of the wardrobe included: they are written when the outfit is. A new
+outfit keeps its id over several tries, so an answer that got lost doesn't
+leave it twice. Leaving the page without saving drops everything, without a
+question: trying things out is what the page is for.
+
+## Consequences
+
+- The Android app has to follow rule 7, and can use both sets of examples.
+- The editor reads every item and combo the user may see when it is opened,
+  as it did before. A large wardrobe makes that slow before anything else.
+- Opening an outfit and saving it may write other `z` than it had, which
+  say the same.

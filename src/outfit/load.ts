@@ -50,18 +50,6 @@ export async function loadOutfit(api: Api, store: Store, wardrobe: string, id: s
 		api.get<Combo>(`/combos/${id}`, { wardrobe }),
 		api.get<FlatCombo>(`/combos/${id}/items`, { wardrobe }),
 	])
-	return buildOutfit(api, store, combo, flat)
-}
-
-/**
- * The same for a combo that is already read.
- *
- * @param api the API
- * @param store the lists
- * @param combo the combo
- * @param flat the combo taken apart, as the server gives it
- */
-export async function buildOutfit(api: Api, store: Store, combo: Combo, flat: FlatCombo): Promise<Outfit> {
 	const combos = new Map<string, Combo>([[`${combo.wardrobe}/${combo.id}`, combo]])
 	const items = new Map<string, Item>()
 	const read = async (outer: Combo): Promise<void> => {

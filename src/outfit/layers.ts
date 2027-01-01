@@ -35,6 +35,8 @@ export interface Piece {
 	/** The key of its level, or `BLOCKS` or `LOOSE`. */
 	place: string
 	usual: Usual | null
+	/** For a combo that keeps its layers: the positions its pieces are at. */
+	inner?: number[]
 }
 
 export interface Arrangement {
@@ -52,6 +54,34 @@ let made = 0
  */
 export function piecesIn(all: Arrangement, place: string): Piece[] {
 	return all.pieces.filter((piece) => piece.place === place)
+}
+
+/**
+ * What is in a level: the pieces put there, and the combos that keep their
+ * own layers and have something in it.
+ *
+ * @param all the arrangement
+ * @param level the level
+ */
+export function within(all: Arrangement, level: Level): Piece[] {
+	return all.pieces.filter((piece) => piece.place === level.key || (piece.place === BLOCKS && piece.inner?.includes(level.position)))
+}
+
+/**
+ * Says where the pieces of the combos are that keep their own layers, so
+ * that there is a level for each.
+ *
+ * @param all the arrangement
+ * @param inner the positions, by the member
+ */
+export function hold(all: Arrangement, inner: Map<string, number[]>): void {
+	for (const piece of all.pieces.filter((candidate) => candidate.place === BLOCKS)) {
+		piece.inner = inner.get(piece.member.id) ?? []
+		for (const position of piece.inner) {
+			levelAt(all, position)
+		}
+	}
+	tidy(all)
 }
 
 /**
@@ -144,7 +174,7 @@ export function take(all: Arrangement, id: string): void {
  * @param all the arrangement
  */
 function tidy(all: Arrangement): void {
-	all.levels = all.levels.filter((level) => piecesIn(all, level.key).length > 0)
+	all.levels = all.levels.filter((level) => within(all, level).length > 0)
 }
 
 /**
@@ -157,7 +187,7 @@ function tidy(all: Arrangement): void {
  */
 export function splits(all: Arrangement, id: string, index: number): boolean {
 	return ![all.levels[index - 1], all.levels[index]].some((level) => {
-		const inside = level === undefined ? [] : piecesIn(all, level.key)
+		const inside = level === undefined ? [] : within(all, level)
 		return inside.length === 1 && inside[0]!.member.id === id
 	})
 }
@@ -208,13 +238,13 @@ export function step(all: Arrangement, id: string, by: -1 | 1, layers: Layer[], 
 	if (piece === undefined) {
 		return
 	}
-	const beside = piecesIn(all, piece.place)
+	const level = all.levels.findIndex((candidate) => candidate.key === piece.place)
+	const beside = level === -1 ? piecesIn(all, piece.place) : within(all, all.levels[level]!)
 	const next = beside[beside.indexOf(piece) + by]
 	if (next !== undefined) {
 		put(all, id, piece.place, next.member.id, by === 1)
 		return
 	}
-	const level = all.levels.findIndex((candidate) => candidate.key === piece.place)
 	const outside = piece.member.type === 'combo' ? BLOCKS : LOOSE
 	if (level === -1) {
 		// Outside of all levels, which is shown below them.
@@ -234,7 +264,7 @@ export function step(all: Arrangement, id: string, by: -1 | 1, layers: Layer[], 
 	}
 	const target = all.levels[level + by]
 	if (target !== undefined) {
-		put(all, id, target.key, by === 1 ? piecesIn(all, target.key)[0]!.member.id : null)
+		put(all, id, target.key, by === 1 ? within(all, target)[0]!.member.id : null)
 	} else if (by === 1) {
 		put(all, id, outside)
 	}
@@ -261,8 +291,11 @@ export interface Plan {
 export function plan(all: Arrangement, layers: Layer[], newId: () => string): Plan {
 	const own = [...layers].sort((a, b) => a.position - b.position)
 	const ownAt = (position: number) => own.find((layer) => layer.position === position)
-	const between = all.levels.some((level) => !Number.isInteger(level.position))
-	const needed = all.levels.filter((level) => ownAt(level.position) === undefined
+	// Where only pieces of a combo are that keeps its layers, nothing is
+	// needed: those layers are there.
+	const filled = all.levels.filter((level) => piecesIn(all, level.key).length > 0)
+	const between = filled.some((level) => !Number.isInteger(level.position))
+	const needed = filled.filter((level) => ownAt(level.position) === undefined
 		// A level of borrowed things only is no layer of this wardrobe,
 		// unless something else is put there, or the others move.
 		&& (between || piecesIn(all, level.key).some((piece) => piece.usual?.position !== level.position)))
