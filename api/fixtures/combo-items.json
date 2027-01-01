@@ -28,6 +28,7 @@
   "combos": [
     {"id": "basics", "wardrobe": "mine", "members": [{"id": "a1", "type": "item", "item": "vest"}, {"id": "a2", "type": "item", "item": "coat"}, {"id": "a3", "type": "item", "item": "shirt"}, {"id": "a4", "type": "item", "item": "jumper"}]},
     {"id": "pair", "wardrobe": "mine", "members": [{"id": "b1", "type": "item", "item": "coat"}, {"id": "b2", "type": "item", "item": "vest"}, {"id": "b3", "type": "item", "item": "bag"}]},
+    {"id": "doubled", "wardrobe": "mine", "members": [{"id": "e1", "type": "item", "item": "coat"}, {"id": "e2", "type": "item", "item": "coat"}, {"id": "e3", "type": "item", "item": "vest"}]},
     {"id": "loose", "wardrobe": "mine", "members": [{"id": "c1", "type": "item", "item": "bag"}, {"id": "c2", "type": "slot", "category": "tops"}]},
     {"id": "their-set", "wardrobe": "theirs", "members": [{"id": "d1", "type": "item", "item": "their-shirt"}, {"id": "d2", "type": "item", "item": "their-coat"}, {"id": "d3", "type": "slot", "category": "their-tops", "layer": "their-outer"}]},
     {"id": "usual", "wardrobe": "mine", "members": [{"id": "m1", "type": "item", "item": "coat"}, {"id": "m2", "type": "item", "item": "vest", "layer": "outer"}, {"id": "m3", "type": "item", "item": "bag"}, {"id": "m4", "type": "slot", "category": "tops"}, {"id": "m5", "type": "slot", "category": "bags", "layer": "under"}, {"id": "m6", "type": "item", "item": "their-coat"}, {"id": "m7", "type": "item", "item": "their-shirt", "layer": "under"}]},
@@ -35,6 +36,7 @@
     {"id": "first", "wardrobe": "mine", "members": [{"id": "m1", "type": "item", "item": "shirt", "layer": "outer"}, {"id": "m2", "type": "combo", "combo": "basics"}]},
     {"id": "most", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "basics", "keep_layers": false}]},
     {"id": "tie", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "pair", "keep_layers": false}]},
+    {"id": "counted-twice", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "doubled", "keep_layers": false}]},
     {"id": "nowhere", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "loose", "keep_layers": false}]},
     {"id": "chosen", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "basics", "keep_layers": false, "layer": "under"}]},
     {"id": "kept-with-layer", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "basics", "layer": "under"}]},
@@ -48,6 +50,7 @@
     "first": {"items": [["m1", "shirt", "outer"], ["m2/a1", "vest", "under"], ["m2/a2", "coat", "outer"], ["m2/a4", "jumper", "main"]], "slots": []},
     "most": {"items": [["m1/a1", "vest", "main"], ["m1/a2", "coat", "main"], ["m1/a3", "shirt", "main"], ["m1/a4", "jumper", "main"]], "slots": []},
     "tie": {"items": [["m1/b1", "coat", "under"], ["m1/b2", "vest", "under"], ["m1/b3", "bag", "under"]], "slots": []},
+    "counted-twice": {"items": [["m1/e1", "coat", "outer"], ["m1/e3", "vest", "outer"]], "slots": []},
     "nowhere": {"items": [["m1/c1", "bag", null]], "slots": [["m1/c2", "tops", "main"]]},
     "chosen": {"items": [["m1/a1", "vest", "under"], ["m1/a2", "coat", "under"], ["m1/a3", "shirt", "under"], ["m1/a4", "jumper", "under"]], "slots": []},
     "kept-with-layer": {"items": [["m1/a1", "vest", "under"], ["m1/a2", "coat", "outer"], ["m1/a3", "shirt", "main"], ["m1/a4", "jumper", "main"]], "slots": []},
