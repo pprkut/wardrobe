@@ -1223,7 +1223,7 @@ Left out, and why:
 
 Measured:
 
-- 252 tests of the web UI (170 before) and 221 of the API (220 before), all
+- 253 tests of the web UI (170 before) and 221 of the API (220 before), all
   passing. Eight of them move the pieces of an outfit about at random, with a
   nested combo and a borrowed thing, and compare the editor with the page.
   Run once with 80 instead of 8, the order was right in all of them.

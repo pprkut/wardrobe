@@ -556,6 +556,26 @@ test('a combo that is too large has no picture, and can\'t be added', async () =
 	expect(wrapper.find('.wdr-error').text()).toBe('')
 })
 
+test('a piece is dragged within its own limits, also while another one is selected', async () => {
+	const w = dressed()
+	const { wrapper } = await show(OutfitEdit, w.server)
+	await pick(wrapper, 'Striped shirt', 'Grey trousers')
+	wrapper.find('.wdr-editor__picture .wdr-outfit').element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect
+	const piece = (name: string) => wrapper.find(`${PICTURE}[aria-label^="${name}"]`)
+	const pull = async (name: string, down: number) => {
+		await piece(name).trigger('pointerdown', { pointerId: 1, clientX: 150, clientY: 200 })
+		await piece(name).trigger('pointermove', { pointerId: 1, clientX: 150, clientY: 200 + down })
+		await piece(name).trigger('pointerup', { pointerId: 1 })
+		const style = piece(name).attributes('style')!
+		const value = (key: string) => Number(new RegExp(`${key}: ([-0-9.]+)%`).exec(style)![1])
+		return value('top') + value('height') / 2
+	}
+	// What was added last is selected: the trousers.
+	expect(await pull('Striped shirt', 2000)).toBeCloseTo(100)
+	expect(await pull('Grey trousers', -2000)).toBeCloseTo(0)
+	expect(await pull('Striped shirt', -2000)).toBeCloseTo(0)
+})
+
 test('Enter on what only changes the view doesn\'t save the outfit', async () => {
 	const w = dressed()
 	const { wrapper } = await show(OutfitEdit, w.server)
