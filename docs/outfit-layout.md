@@ -113,7 +113,9 @@ first), the centre `x`, `y`, the size `width`, `height`, and `rotation`.
 - **Layers switched off** in the view are not drawn; everything else
   stays where it is.
 - **Dragging** sets a placement: `x` and `y` of where the member is
-  dropped, and `scale` and `rotation` as they were (1 and 0 at first).
+  dropped, and `scale` and `rotation` as they were. At first that is the
+  size it was drawn at, the `shrink` of rule 3, and no rotation; for a
+  nested combo 1 and 0.
   It changes nothing about what is in front: `z` is the one the placement
   had, or at first the member's own z.
 - **The order within a layer** is the order of the members. Who changes it

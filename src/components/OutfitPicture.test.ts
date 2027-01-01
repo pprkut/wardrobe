@@ -210,6 +210,29 @@ test.each([1.02, 1.1, 1.2, -0.1])('a grip that is held inside the picture works 
 	expect((await pull('turn', halfHeight, halfHeight)).rotation).toBeCloseTo(90, 3)
 })
 
+test('a piece that shares its zone keeps the size it is drawn at when it is first moved or turned', async () => {
+	const { w, outfit } = await picture()
+	// The jacket next to the shirt, both without a place of their own.
+	const own = { ...outfit.members[0]!, id: 'second' } as Outfit['members'][number]
+	const two = { ...outfit, members: [outfit.members[0]!, own], leaves: { ...outfit.leaves, second: { ...outfit.leaves[outfit.members[0]!.id]!, path: ['second'] } } }
+	const { wrapper } = await show(OutfitPicture, w.server, { outfit: two, editable: true })
+	wrapper.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect
+	const piece = wrapper.find('[data-path="second"]')
+	const width = () => /width: [^;]+/.exec(wrapper.find('[data-path="second"]').attributes('style')!)![0]
+	const before = width()
+	await piece.trigger('pointerdown', { pointerId: 1, clientX: 150, clientY: 150 })
+	await piece.trigger('pointermove', { pointerId: 1, clientX: 180, clientY: 150 })
+	expect(width()).toBe(before)
+	await piece.trigger('pointerup', { pointerId: 1 })
+	const turn = wrapper.find('.wdr-outfit__grip--turn')
+	await turn.trigger('pointerdown', { pointerId: 1, clientX: 200, clientY: 80 })
+	await turn.trigger('pointermove', { pointerId: 1, clientX: 260, clientY: 120 })
+	expect(width()).toBe(before)
+	await turn.trigger('pointerup', { pointerId: 1 })
+	await piece.trigger('keydown', { key: 'ArrowLeft' })
+	expect((wrapper.emitted('place') as Array<[string, { scale: number }]>).map(([, placement]) => placement.scale)).toEqual([0.85, 0.85, 0.85])
+})
+
 test('a click that shakes a little selects a piece and moves nothing', async () => {
 	const { wrapper, members } = await picture({ editable: true })
 	wrapper.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect

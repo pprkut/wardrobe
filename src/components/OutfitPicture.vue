@@ -64,7 +64,7 @@ import type { Leaf, Outfit } from '../outfit/load.ts'
 
 import { computed, reactive, ref } from 'vue'
 import { t } from '../l10n.ts'
-import { layout, PICTURE_ASPECT } from '../outfit/layout.ts'
+import { layout, ownSize, PICTURE_ASPECT } from '../outfit/layout.ts'
 import { withAspects } from '../outfit/load.ts'
 import { cutout } from '../photos.ts'
 import { useStore } from '../store.ts'
@@ -222,15 +222,19 @@ function measured(key: string, event: Event): void {
  * @param id the member
  */
 function current(id: string): Placement {
-	const member = props.outfit.members.find((candidate) => candidate.id === id)
+	const member = members.value.find((candidate) => candidate.id === id)
 	if (member?.placement) {
 		return { ...member.placement }
 	}
 	// Moving changes nothing about what is in front.
 	const z = props.outfit.members.findIndex((candidate) => candidate.id === id)
 	// A block is where its own picture is; an item where it was drawn.
-	const placed = member?.type === 'combo' ? undefined : drawn.value.find((candidate) => candidate.key === id)
-	return { x: placed?.x ?? 0.5, y: placed?.y ?? 0.5, scale: 1, rotation: 0, z }
+	const placed = drawn.value.find((candidate) => candidate.key === id)
+	if (placed === undefined || member === undefined || member.type === 'combo' || member.type === 'gap') {
+		return { x: 0.5, y: 0.5, scale: 1, rotation: 0, z }
+	}
+	// Where several share a zone they are drawn smaller than alone.
+	return { x: placed.x, y: placed.y, scale: placed.width / ownSize(member).width, rotation: 0, z }
 }
 
 /**
