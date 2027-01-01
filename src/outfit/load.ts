@@ -87,15 +87,17 @@ export function assemble(store: Store, combo: Combo, flat: FlatCombo, known: Pic
 	const flatSlots = new Map(flat.slots.map((entry) => [entry.path.join('/'), entry]))
 	const leaves: Record<string, Leaf> = {}
 
-	const walk = (outer: Combo, prefix: string[], seen: string[]): Member[] => outer.members.flatMap((member): Member[] => {
+	const walk = (outer: Combo, prefix: string[], seen: string[]): Member[] => outer.members.map((member): Member => {
 		const path = [...prefix, member.id]
 		const key = path.join('/')
+		// Where nothing is drawn, the place in the order still counts.
+		const gap: Member = { id: member.id, type: 'gap', placement: null }
 		if (member.type === 'combo') {
 			const nested = member.combo === null ? undefined : known.combo(member.combo_wardrobe ?? outer.wardrobe, member.combo)
 			const nestedKey = `${nested?.wardrobe}/${nested?.id}`
 			return nested === undefined || seen.includes(nestedKey)
-				? []
-				: [{ id: member.id, type: 'combo', placement: member.placement, members: walk(nested, path, [...seen, nestedKey]) }]
+				? gap
+				: { id: member.id, type: 'combo', placement: member.placement, members: walk(nested, path, [...seen, nestedKey]) }
 		}
 		// An item is in the flattened list once; where it is a second
 		// time, it is not drawn again.
@@ -104,15 +106,15 @@ export function assemble(store: Store, combo: Combo, flat: FlatCombo, known: Pic
 		if (entry !== undefined && item !== undefined) {
 			const category = store.category(item.wardrobe, item.category) ?? null
 			leaves[key] = { path, type: 'item', name: itemName(item, category ?? undefined), item, category, layer: entry.layer }
-			return [{ id: member.id, type: 'item', zone: zoneOf(store, category), layer: entry.layer?.position ?? null, aspect: null, placement: member.placement }]
+			return { id: member.id, type: 'item', zone: zoneOf(store, category), layer: entry.layer?.position ?? null, aspect: null, placement: member.placement }
 		}
 		const slot = flatSlots.get(key)
 		if (slot === undefined) {
-			return []
+			return gap
 		}
 		const category = store.category(slot.wardrobe, slot.category) ?? null
 		leaves[key] = { path, type: 'slot', name: category?.name ?? '', item: null, category, layer: slot.layer }
-		return [{ id: member.id, type: 'slot', zone: zoneOf(store, category), layer: slot.layer?.position ?? null, aspect: null, placement: member.placement }]
+		return { id: member.id, type: 'slot', zone: zoneOf(store, category), layer: slot.layer?.position ?? null, aspect: null, placement: member.placement }
 	})
 
 	const members = walk(combo, [], [`${combo.wardrobe}/${combo.id}`])
@@ -146,7 +148,10 @@ export function zoneOf(store: Store, category: Category | null): Zone | null {
  * @param prefix the path so far
  */
 export function withAspects(members: Member[], aspects: Record<string, number>, prefix: string[] = []): Member[] {
-	return members.map((member) => (member.type === 'combo'
-		? { ...member, members: withAspects(member.members, aspects, [...prefix, member.id]) }
-		: { ...member, aspect: aspects[[...prefix, member.id].join('/')] ?? null }))
+	return members.map((member) => {
+		if (member.type === 'combo') {
+			return { ...member, members: withAspects(member.members, aspects, [...prefix, member.id]) }
+		}
+		return member.type === 'gap' ? member : { ...member, aspect: aspects[[...prefix, member.id].join('/')] ?? null }
+	})
 }

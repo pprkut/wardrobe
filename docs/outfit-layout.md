@@ -28,11 +28,14 @@ The members of the combo, in their order. Each is one of:
 | an item | `zone`: the `body_zone` of its category, or null. `layer`: the `position` of the layer it is worn in (as `GET /combos/{id}/items` gives it), or null. `aspect`: width by height of the image it is displayed with, or null if it has none. `placement` or null. |
 | a slot | as an item, with the zone of its category and no image. |
 | a combo | its own `members`, and a `placement` or null. |
+| a gap | what isn't drawn: a member that is `missing`, or an item that was there before. Only its place in the list counts. |
 
 ## The rules
 
 1. **Order.** The place of a member in the list, counted from 0, is its
-   *own z*. Where items and slots share a zone they are sorted by layer,
+   *own z*. Gaps count, so the order of the others is the same whether or
+   not something is shared at the time. (What the API leaves out of
+   someone else's combo altogether can't be counted.) Where items and slots share a zone they are sorted by layer,
    lowest first, those without a layer last, and those of the same layer
    stay in the order they are listed.
 
@@ -115,7 +118,7 @@ first), the centre `x`, `y`, the size `width`, `height`, and `rotation`.
   had, or at first the member's own z.
 - **The order within a layer** is the order of the members. Who changes it
   lists them in the new order, and gives each that has a placement its
-  place in the list as `z`.
+  place in the list as `z`, gaps included.
 - **A retired item** is arranged like any other; a client may mark it.
 
 ## The examples
@@ -136,6 +139,7 @@ within 0.0001 of each and has the same paths in the same order.
 | `09-nested-placed` | a nested combo moved, shrunk and turned, with a combo and a placement inside |
 | `10-accessories` | the stacked zones at the sides |
 | `11-between` | something worn between two pieces of a nested combo, and `z` within one layer |
+| `12-gap` | members that aren't drawn, which count in the order |
 
 A new rule comes with a new example; a changed rule changes the examples
 in the same commit, and the Android app follows.

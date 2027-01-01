@@ -14,10 +14,11 @@ Within `v1`, changes only add.
   between the pieces of a nested combo. The `z` of a placement only orders
   what is in the same layer; before, it put a member in front of
   everything. Within a layer, a member without a placement is drawn by its
-  place in the list. No shape changed. `docs/outfit-layout.md` has a new
+  place in the list, where members that are `missing` count, too. No shape
+  changed. `docs/outfit-layout.md` has a new
   rule 7 and a simpler rule 1,
   `fixtures/layout/07-placement.json` another output, and
-  `11-between.json` is new.
+  `11-between.json` and `12-gap.json` are new.
 - `fixtures/combo-items.json`: examples of how `GET /combos/{id}/items`
   takes a combo apart, for clients that show a combo which isn't stored
   yet. Nothing of `openapi.yaml` changed.

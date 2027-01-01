@@ -82,8 +82,9 @@ export function draft(store: Store, combo: Combo, all: Arrangement, known: Known
 	const then: Known = { ...known, layer: (wardrobe, id) => (wardrobe === combo.wardrobe ? layers.get(id) : known.layer(wardrobe, id)) }
 	const outfit = assemble(store, saved, flatten(saved, then), known)
 
-	// The order of the list is what is in front within a layer.
-	const z = new Map(outfit.members.map((member, index) => [member.id, index]))
+	// The order of the list is what is in front within a layer. What isn't
+	// drawn counts, so that nothing changes when it is there again.
+	const z = new Map(members.map((member, index) => [member.id, index]))
 	const spots: Draft['spots'] = {}
 	const blocks = new Set(all.pieces.filter((piece) => piece.place === BLOCKS).map((piece) => piece.member.id))
 	for (const [path, leaf] of Object.entries(outfit.leaves)) {
@@ -131,18 +132,24 @@ function before(position: number, places: Array<{ now: number, then: number }>):
 
 /**
  * The members of a stored combo in an order that says what is in front in
- * each layer: as they are listed if that does, or else as they are drawn.
- * What isn't drawn stays where it is in the list.
+ * each layer: as they are listed if that does, or else by their z. What
+ * isn't drawn has its place among them, as it may be again: which layer it
+ * is in isn't known, so its z counts against all others.
  *
  * @param outfit the outfit
  */
 export function inDrawnOrder(outfit: Outfit): ComboMember[] {
-	const paths = (members: Member[]) => layout(members).map((placed) => placed.path.join('/')).join(' ')
-	if (paths(outfit.members) === paths(withOrder(outfit.members, new Map(outfit.members.map((member, index) => [member.id, index]))))) {
-		return outfit.combo.members
-	}
-	const drawn = drawnOrder(outfit.members).map((member) => member.id)
-	const members = new Map(outfit.combo.members.map((member) => [member.id, member]))
-	const seen = new Set(drawn)
-	return outfit.combo.members.map((member) => (seen.has(member.id) ? members.get(drawn.shift()!)! : member))
+	const listed = withOrder(outfit.members, new Map(outfit.members.map((member, index) => [member.id, index])))
+	return !outfit.members.some((member) => member.type === 'gap') && paths(outfit.members) === paths(listed)
+		? outfit.combo.members
+		: drawnOrder(outfit.combo.members)
+}
+
+/**
+ * The paths of what is drawn, from the back to the front.
+ *
+ * @param members the members
+ */
+function paths(members: Member[]): string {
+	return layout(members).map((placed) => placed.path.join('/')).join(' ')
 }

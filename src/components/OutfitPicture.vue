@@ -120,7 +120,7 @@ const moving = ref<Drag | null>(null)
 const members = computed((): Member[] => {
 	const known = withAspects(props.outfit.members, aspects)
 	const move = moving.value
-	return move === null ? known : known.map((member) => (member.id === move.member ? { ...member, placement: move.to } : member))
+	return move === null ? known : known.map((member) => (member.id === move.member && member.type !== 'gap' ? { ...member, placement: move.to } : member))
 })
 
 const drawn = computed((): Drawn[] => layout(members.value).flatMap((placed): Drawn[] => {
