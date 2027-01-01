@@ -254,6 +254,50 @@ test('a drag ends when its piece is gone, or when the pointer goes up elsewhere'
 	expect(wrapper.emitted('place')).toHaveLength(2)
 })
 
+test('a piece can\'t be moved out of reach, by pointer or keyboard, nor can what is seen of a combo', async () => {
+	const { wrapper, outfit, members } = await picture({ editable: true })
+	wrapper.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect
+	type Placed = { x: number, y: number, scale: number, rotation: number, z: number }
+	let now = outfit
+	const pieces = Object.keys(outfit.leaves)
+	const block = pieces.find((path) => path.startsWith(`${members[1]}/`))!
+	const press = async (path: string, key: string, times: number) => {
+		for (let i = 0; i < times; i++) {
+			const count = wrapper.emitted('place')?.length ?? 0
+			await wrapper.find(`[data-path="${path}"]`).trigger('focus')
+			await wrapper.find(`[data-path="${path}"]`).trigger('keydown', { key, shiftKey: true })
+			const [member, placement] = (wrapper.emitted('place') as Array<[string, Placed]>).at(-1) ?? []
+			if ((wrapper.emitted('place')?.length ?? 0) > count) {
+				expect(Math.max(Math.abs(placement!.x), Math.abs(placement!.y))).toBeLessThanOrEqual(10)
+				now = { ...now, members: now.members.map((one) => (one.id === member ? { ...one, placement: placement! } as typeof one : one)) }
+				await wrapper.setProps({ outfit: now })
+			}
+		}
+	}
+	const seen = () => {
+		const style = wrapper.find('.wdr-outfit__frame').attributes('style')!
+		const value = (name: string) => Number(new RegExp(`${name}: ([-0-9.]+)%`).exec(style)?.[1])
+		return [value('left') + value('width') / 2, value('top') + value('height') / 2]
+	}
+	await press(members[0]!, 'ArrowRight', 130)
+	expect(seen()[0]).toBeCloseTo(100)
+	await press(members[0]!, 'ArrowUp', 130)
+	expect(seen()[1]).toBeCloseTo(0)
+	await press(block, 'ArrowDown', 130)
+	expect(seen()[1]).toBeCloseTo(100, 1)
+	// Larger and larger it stays there, too, until the server's limits.
+	await press(block, '+', 60)
+	expect(seen()[1]).toBeGreaterThanOrEqual(-0.1)
+	expect(seen()[1]).toBeLessThanOrEqual(100.1)
+
+	const shirt = wrapper.find(`[data-path="${members[0]}"]`)
+	await shirt.trigger('pointerdown', { pointerId: 1, clientX: 290, clientY: 10 })
+	await shirt.trigger('pointermove', { pointerId: 1, clientX: 9000, clientY: -9000 })
+	await shirt.trigger('pointermove', { pointerId: 1, clientX: -9000, clientY: 9000 })
+	await shirt.trigger('pointerup', { pointerId: 1 })
+	expect((wrapper.emitted('place') as Array<[string, Placed]>).at(-1)![1]).toMatchObject({ x: 0, y: 1 })
+})
+
 test('a click that shakes a little selects a piece and moves nothing', async () => {
 	const { wrapper, members } = await picture({ editable: true })
 	wrapper.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect

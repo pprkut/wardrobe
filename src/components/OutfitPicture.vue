@@ -137,8 +137,15 @@ const drawn = computed((): Drawn[] => layout(members.value).flatMap((placed): Dr
 }))
 
 /** Around the member that is selected: a piece as it is turned, a combo with all that is drawn of it. */
-const frame = computed((): Box | null => {
-	const pieces = props.editable ? drawn.value.filter((placed) => placed.path[0] === selected.value) : []
+const frame = computed((): Box | null => (props.editable && selected.value !== null ? around(selected.value) : null))
+
+/**
+ * The box around what is drawn of a member.
+ *
+ * @param id the member
+ */
+function around(id: string): Box | null {
+	const pieces = drawn.value.filter((placed) => placed.path[0] === id)
 	if (pieces.length === 0) {
 		return null
 	}
@@ -156,7 +163,7 @@ const frame = computed((): Box | null => {
 	const [left, right] = [Math.min(...sides.map((side) => side.left)), Math.max(...sides.map((side) => side.right))]
 	const [top, bottom] = [Math.min(...sides.map((side) => side.top)), Math.max(...sides.map((side) => side.bottom))]
 	return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top, rotation: 0 }
-})
+}
 
 /**
  * What the selected member is scaled and turned by: at a corner of its
@@ -232,6 +239,30 @@ function current(id: string): Placement {
 }
 
 /**
+ * A new placement that leaves the member in reach: the centre of what is
+ * seen of it stays in the picture, or is no further out than it was. Null
+ * if the server wouldn't take it, as for a combo that is scaled up so much
+ * that the centre of its own picture is far away.
+ *
+ * @param from where it is
+ * @param to where it would be
+ * @param pivot the centre of what is seen of it now
+ * @param pivot.x
+ * @param pivot.y
+ */
+function reachable(from: Placement, to: Placement, pivot: Pick<Box, 'x' | 'y'>): Placement | null {
+	const angle = (to.rotation - from.rotation) * Math.PI / 180
+	const by = to.scale / from.scale
+	const [dx, dy] = [(pivot.x - from.x) * PICTURE_ASPECT * by, (pivot.y - from.y) * by]
+	const inside = (at: number, before: number) => Math.min(Math.max(1, before), Math.max(Math.min(0, before), at))
+	const across = (dx * Math.cos(angle) - dy * Math.sin(angle)) / PICTURE_ASPECT
+	const down = dx * Math.sin(angle) + dy * Math.cos(angle)
+	const x = inside(to.x + across, pivot.x) - across
+	const y = inside(to.y + down, pivot.y) - down
+	return Math.max(Math.abs(x), Math.abs(y)) > 10 ? null : { ...to, x, y }
+}
+
+/**
  * @param event the pointer going down
  * @param act what the drag does
  * @param member what it does it to
@@ -268,11 +299,11 @@ function drag(event: PointerEvent): void {
 	}
 	move.begun = true
 	if (move.act === 'move') {
-		move.to = {
+		move.to = reachable(move.from, {
 			...move.to,
 			x: move.from.x + (event.clientX - move.startX) / box.width,
 			y: move.from.y + (event.clientY - move.startY) / box.height,
-		}
+		}, move.pivot) ?? move.to
 		return
 	}
 	// From what it turns around to the pointer, at first and now, as if
@@ -294,13 +325,13 @@ function drag(event: PointerEvent): void {
 	const by = scale / move.from.scale
 	const dx = (move.from.x - move.pivot.x) * box.width * by
 	const dy = (move.from.y - move.pivot.y) * box.height * by
-	move.to = {
+	move.to = reachable(move.from, {
 		...move.to,
 		x: move.pivot.x + (dx * Math.cos(angle) - dy * Math.sin(angle)) / box.width,
 		y: move.pivot.y + (dx * Math.sin(angle) + dy * Math.cos(angle)) / box.height,
 		scale,
 		rotation: (move.from.rotation + turned) % 360,
-	}
+	}, move.pivot) ?? move.to
 }
 
 /**
@@ -381,7 +412,11 @@ function key(event: KeyboardEvent, placed: Drawn): void {
 	}
 	event.preventDefault()
 	const change = changes[event.key]
-	emit('place', placed.path[0], change === null || change === undefined ? null : round({ ...at, ...change }))
+	const to = change === null || change === undefined ? null : reachable(at, { ...at, ...change }, around(placed.path[0]) ?? at)
+	// Where it can't go any further nothing happens.
+	if (to !== null || change === null) {
+		emit('place', placed.path[0], to === null ? null : round(to))
+	}
 }
 </script>
 
