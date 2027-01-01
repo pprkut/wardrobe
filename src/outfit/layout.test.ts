@@ -6,7 +6,7 @@ import type { Member, Placed } from './layout.ts'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { drawnOrder, layout, zInOrder } from './layout.ts'
+import { drawnOrder, layout } from './layout.ts'
 
 interface Example {
 	name: string
@@ -57,35 +57,31 @@ test.each(files)('the example %s is arranged as it says', (file) => {
 	}
 })
 
-const item = (id: string, layer: number | null, z: number | null = null): Member => ({
-	id, type: 'item', zone: 'top', layer, aspect: null, placement: z === null ? null : { x: 0.5, y: 0.5, scale: 1, rotation: 0, z },
-})
-/**
- * The members with the z for the order they are listed in, as drawn.
- *
- * @param members the members
- */
-function listed(members: Member[]): string[] {
-	const z = zInOrder(members)
-	return layout(members.map((member) => (member.placement === null ? member : { ...member, placement: { ...member.placement, z: z.get(member.id)! } })))
-		.map((placed) => placed.path.join('/'))
+function item(id: string, layer: number | null, z: number | null = null): Member {
+	return {
+		id,
+		type: 'item',
+		zone: 'top',
+		layer,
+		aspect: null,
+		placement: z === null ? null : { x: 0.5, y: 0.5, scale: 1, rotation: 0, z },
+	}
 }
 
-test('the z for an order keeps that order in every layer, and what is stored is read in the order it is drawn', () => {
+test('within a layer the list says what is in front, or the z of a placement', () => {
+	const paths = (members: Member[]) => layout(members).map((placed) => placed.path.join('/'))
+	expect(paths([item('d', null), item('a', 1), item('b', 2), item('c', 1)])).toEqual(['a', 'c', 'b', 'd'])
 	const members = [item('d', null, 4), item('a', 1, 9), item('b', 2, 0), item('c', 1), item('e', 1, -3), item('f', 2)]
-	expect(listed(members)).toEqual(['a', 'c', 'e', 'b', 'f', 'd'])
-	// As stored: the z decides in a layer, not the list.
-	const drawn = layout(members).map((placed) => placed.path[0])
-	expect(drawn).toEqual(['e', 'c', 'a', 'b', 'f', 'd'])
-	expect(listed(drawnOrder(members))).toEqual(drawn)
+	expect(paths(members)).toEqual(['e', 'c', 'a', 'b', 'f', 'd'])
+	expect(drawnOrder(members).map((member) => member.id)).toEqual(['e', 'b', 'c', 'd', 'f', 'a'])
 })
 
-test('a z goes under and over a nested combo that is in several layers', () => {
-	const set: Member = { id: 'set', type: 'combo', placement: null, members: [item('shirt', 1), item('coat', 3)] }
-	const moved: Member = { ...set, placement: { x: 0.5, y: 0.5, scale: 1, rotation: 0, z: 0 } }
-	expect(listed([item('scarf', 3, 7), set])).toEqual(['set/shirt', 'scarf', 'set/coat'])
-	expect(listed([set, item('scarf', 3, -7)])).toEqual(['set/shirt', 'set/coat', 'scarf'])
-	expect(listed([item('scarf', 3), moved])).toEqual(['set/shirt', 'scarf', 'set/coat'])
+test('a piece is under or over a nested combo by the list, in whichever layer', () => {
+	// Most of the set is further out than the shirt and the belt.
+	const set: Member = { id: 'set', type: 'combo', placement: null, members: [item('skirt', 1), item('coat', 3), item('scarf', 3)] }
+	const paths = (members: Member[]) => layout(members).map((placed) => placed.path.join('/'))
+	expect(paths([item('shirt', 1), set, item('belt', 1)])).toEqual(['shirt', 'set/skirt', 'belt', 'set/coat', 'set/scarf'])
+	expect(paths([item('hat', 3), set])).toEqual(['set/skirt', 'hat', 'set/coat', 'set/scarf'])
 })
 
 test('everything of the examples without placements is inside the picture, and nothing is hidden completely', () => {
