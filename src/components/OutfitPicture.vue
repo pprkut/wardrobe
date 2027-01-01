@@ -50,7 +50,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			:style="grip.style"
 			:title="grip.title"
 			aria-hidden="true"
-			@pointerdown="grab($event, grip.act, selected)"
+			@pointerdown="grab($event, grip.act, selected, grip.off)"
 			@pointermove="drag"
 			@pointerup="drop"
 			@pointercancel="letGo" />
@@ -106,6 +106,8 @@ interface Drag {
 	startY: number
 	/** What it is scaled and turned around, in parts of the picture. */
 	pivot: { x: number, y: number }
+	/** How far the grip is from where it would be, if that is outside of the picture. */
+	off: { x: number, y: number }
 	from: Placement
 	to: Placement
 }
@@ -173,15 +175,17 @@ const grips = computed(() => {
 	const angle = box.rotation * Math.PI / 180
 	const at = (across: number, down: number) => {
 		const [dx, dy] = [across * box.width * PICTURE_ASPECT, down * box.height]
-		const within = (part: number) => `${Math.min(0.97, Math.max(0.03, part)) * 100}%`
+		const within = (part: number) => Math.min(0.97, Math.max(0.03, part))
+		const x = box.x + (dx * Math.cos(angle) - dy * Math.sin(angle)) / PICTURE_ASPECT
+		const y = box.y + dx * Math.sin(angle) + dy * Math.cos(angle)
 		return {
-			left: within(box.x + (dx * Math.cos(angle) - dy * Math.sin(angle)) / PICTURE_ASPECT),
-			top: within(box.y + dx * Math.sin(angle) + dy * Math.cos(angle)),
+			style: { left: `${within(x) * 100}%`, top: `${within(y) * 100}%` },
+			off: { x: x - within(x), y: y - within(y) },
 		}
 	}
 	return [
-		{ act: 'scale' as const, title: t('wardrobe', 'Make it larger or smaller'), style: at(0.5, 0.5) },
-		{ act: 'turn' as const, title: t('wardrobe', 'Turn it'), style: at(0, -0.5) },
+		{ act: 'scale' as const, title: t('wardrobe', 'Make it larger or smaller'), ...at(0.5, 0.5) },
+		{ act: 'turn' as const, title: t('wardrobe', 'Turn it'), ...at(0, -0.5) },
 	]
 })
 
@@ -231,15 +235,16 @@ function current(id: string): Placement {
  * @param event the pointer going down
  * @param act what the drag does
  * @param member what it does it to
+ * @param off how far the grip is from where it would be
  */
-function grab(event: PointerEvent, act: Act, member: string | null | undefined): void {
+function grab(event: PointerEvent, act: Act, member: string | null | undefined, off = { x: 0, y: 0 }): void {
 	if (!props.editable || !member || event.button > 0 || moving.value !== null) {
 		return
 	}
 	selected.value = member
 	const from = current(member)
 	const pivot = frame.value ?? from
-	moving.value = { member, act, pointer: event.pointerId, startX: event.clientX, startY: event.clientY, pivot: { x: pivot.x, y: pivot.y }, from, to: { ...from } }
+	moving.value = { member, act, pointer: event.pointerId, startX: event.clientX, startY: event.clientY, pivot: { x: pivot.x, y: pivot.y }, off, from, to: { ...from } }
 	;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
 }
 
@@ -260,12 +265,15 @@ function drag(event: PointerEvent): void {
 		}
 		return
 	}
-	// From what it turns around to the pointer, at first and now.
-	const centre = { x: box.left + move.pivot.x * box.width, y: box.top + move.pivot.y * box.height }
+	// From what it turns around to the pointer, at first and now, as if
+	// the grip were where it belongs.
+	const centre = { x: box.left + (move.pivot.x - move.off.x) * box.width, y: box.top + (move.pivot.y - move.off.y) * box.height }
 	const first = { x: move.startX - centre.x, y: move.startY - centre.y }
 	const now = { x: event.clientX - centre.x, y: event.clientY - centre.y }
-	const wanted = move.act === 'scale' ? move.from.scale * Math.hypot(now.x, now.y) / Math.max(1, Math.hypot(first.x, first.y)) : move.from.scale
-	const scale = Math.min(20, Math.max(0.05, wanted))
+	// By how far the pointer is out in the direction of the grip, so that
+	// beyond the centre it doesn't grow again. The limits are the API's.
+	const out = (now.x * first.x + now.y * first.y) / Math.max(1, first.x ** 2 + first.y ** 2)
+	const scale = move.act === 'scale' ? Math.min(100, Math.max(0.01, move.from.scale * out)) : move.from.scale
 	let turned = move.act === 'turn' ? (Math.atan2(now.y, now.x) - Math.atan2(first.y, first.x)) * 180 / Math.PI : 0
 	if (event.shiftKey && move.act === 'turn') {
 		turned = Math.round((move.from.rotation + turned) / 15) * 15 - move.from.rotation
