@@ -695,6 +695,19 @@ test('a save that fails leaves borrowed things where they are', async () => {
 	expect(w.server.writes.filter((write) => write.includes('/layers/'))).toEqual([])
 })
 
+test('a layer that was made elsewhere since the app was loaded is kept', async () => {
+	const w = dressed()
+	const row = w.server.rows.combos.find((candidate) => candidate.id === w.outfit.id)!
+	const { wrapper } = await show(OutfitEdit, w.server, { wardrobe: OWN, id: w.outfit.id }, () => {
+		const layer = w.server.seed('layers', { name: 'Made on a phone', position: 7 })
+		;(row.members as Array<Record<string, unknown>>)[0]!.layer = layer.id
+	})
+	expect(levels(wrapper)).toContain('Layer 3: Striped shirt')
+	await field(wrapper, 'Name').setValue('Another name')
+	const sent = await saved(wrapper, w.server)
+	expect(sent[0]!.layer).toBe(w.server.rows.layers.at(-1)!.id)
+})
+
 test('a new outfit whose answer got lost is there once', async () => {
 	const w = dressed()
 	const { wrapper, router } = await show(OutfitEdit, w.server)
