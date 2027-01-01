@@ -1343,6 +1343,8 @@ paths:
           $ref: "#/components/responses/NotAnApiRequest"
         "422":
           $ref: "#/components/responses/Invalid"
+        "423":
+          $ref: "#/components/responses/Locked"
         "507":
           description: >
             `storage_failed`: a photo could not be read, or not be
@@ -2315,6 +2317,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "423":
+          $ref: "#/components/responses/Locked"
         "507":
           description: >
             `storage_failed`: the file could not be stored in the owner's files.
@@ -2408,6 +2412,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "423":
+          $ref: "#/components/responses/Locked"
         "507":
           description: >
             `storage_failed`.
@@ -2480,6 +2486,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "412":
           $ref: "#/components/responses/NotAnApiRequest"
+        "423":
+          $ref: "#/components/responses/Locked"
 
   /photos/{id}/displayed:
     parameters:
@@ -2504,6 +2512,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "412":
           $ref: "#/components/responses/NotAnApiRequest"
+        "423":
+          $ref: "#/components/responses/Locked"
 
   /photos/{id}/pretty:
     parameters:
@@ -2758,6 +2768,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "412":
           $ref: "#/components/responses/NotAnApiRequest"
+        "423":
+          $ref: "#/components/responses/Locked"
 
   /pretty-attempts/{id}/image:
     parameters:
@@ -3135,6 +3147,15 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           $ref: "#/components/responses/Invalid"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "507":
+          description: >
+            `storage_failed`: a file of a photo could not be stored. Nothing was read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /settings:
     get:
@@ -3381,6 +3402,17 @@ components:
             message: The request is not valid.
             fields:
               permission: Must be one of view, edit.
+    Locked:
+      description: >
+        `files_locked`: something else is at the same files of the
+        wardrobe's owner. The same request works a little later.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: files_locked
+            message: The files are in use at the moment. Try again.
     NotFound:
       description: >
         The thing doesn't exist, or this user may not see it. The two are

@@ -313,6 +313,29 @@ final class TransferTest extends ApiTestCase {
 		self::assertSame($names, $files());
 	}
 
+	public function testWhileFilesAreLockedNothingIsStoredAndTheAnswerSaysSo(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		self::photo($item, 'alice', Pictures::jpeg(60, 40));
+		$archive = $alice->get('/export')->body;
+		self::assertSame(204, $alice->delete("/items/$item")->status);
+		$other = self::item();
+		$photo = self::uuid();
+		self::assertSame(201, $alice->put("/photos/$photo", ['item' => $other])->status);
+
+		self::server()->whileLocked('alice', 'Wardrobe', static function () use ($alice, $archive, $item, $photo): void {
+			$import = $alice->upload('POST', '/import?mode=skip', $archive, 'application/zip');
+			self::assertError(423, 'files_locked', $import);
+			self::assertStringNotContainsString($item, $import->body);
+			self::assertSame(404, $alice->get("/items/$item")->status);
+			self::assertError(423, 'files_locked', $alice->upload('PUT', "/photos/$photo/original", Pictures::jpeg(30, 30), 'image/jpeg'));
+		});
+
+		self::assertSame(200, $alice->upload('POST', '/import?mode=skip', $archive, 'application/zip')->status);
+		self::assertSame(200, $alice->get("/items/$item")->status);
+		self::assertSame(200, $alice->upload('PUT', "/photos/$photo/original", Pictures::jpeg(30, 30), 'image/jpeg')->status);
+	}
+
 	public function testAGapInAnOutfitIsNotExported(): void {
 		$own = self::item();
 		$hat = self::item([], 'carol');

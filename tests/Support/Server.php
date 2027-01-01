@@ -158,6 +158,39 @@ final class Server {
 		return [proc_close($process), $output];
 	}
 
+	/**
+	 * Does something while another process has a folder of a user locked,
+	 * as one that is writing there.
+	 *
+	 * @param callable(): void $work
+	 */
+	public function whileLocked(string $user, string $folder, callable $work): void {
+		$code = <<<'PHP'
+			require $argv[1] . '/lib/base.php';
+			$node = \OCP\Server::get(\OCP\Files\IRootFolder::class)->getUserFolder($argv[2])->get($argv[3]);
+			$node->lock(\OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE);
+			echo "locked\n";
+			fgets(STDIN);
+			$node->unlock(\OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE);
+			PHP;
+		$command = [PHP_BINARY, '-r', $code, '--', $this->serverDir, $user, $folder];
+		$process = proc_open($command, [['pipe', 'r'], ['pipe', 'w'], ['file', '/dev/null', 'w']], $pipes, $this->serverDir);
+		if (!is_resource($process)) {
+			throw new \RuntimeException('The process that locks a folder could not be started');
+		}
+		try {
+			$said = fgets($pipes[1]);
+			if ($said !== "locked\n") {
+				throw new \RuntimeException('The folder could not be locked: ' . $said);
+			}
+			$work();
+		} finally {
+			fclose($pipes[0]);
+			fclose($pipes[1]);
+			proc_close($process);
+		}
+	}
+
 	private function instanceId(): string {
 		$config = @file_get_contents($this->serverDir . '/config/config.php');
 		return $this->baseUrl . '#' . sha1((string)$config);
