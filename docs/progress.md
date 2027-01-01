@@ -1153,8 +1153,9 @@ Found in the review, and changed:
   without them if they can't be read.
 - A photo may be dropped anywhere in the window, not only as far down as
   the form goes.
-- Changing "Show" put the page up anew and lost what was entered. The
-  route says now that it doesn't depend on that choice (`anyScope`).
+- Changing "Show" put every page up anew and lost what was entered, here
+  and in all other forms. Now only the routes of the five views that list
+  by that choice do so (`followsScope`).
 - A category that was made elsewhere since the app was opened was chosen
   without being shown. Now the user chooses one.
 
@@ -1167,8 +1168,13 @@ Left out, and why:
 
 Measured:
 
-- 163 tests of the web UI, all passing. `just web-smoke` adds its first
+- 164 tests of the web UI, all passing. `just web-smoke` adds its first
   item from a photo, a category and one click.
+
+Open: once in several runs of `just web-smoke` the import answered with an
+error 500, as Nextcloud had a file locked (`LockedException`, which the app
+doesn't handle). Two runs after it passed. What held the lock isn't known.
+An import could say that files are in use and to try again.
 
 Needs the maintainer: taking a photo with a real phone's camera. The tests
 only show that the browser is asked for it.

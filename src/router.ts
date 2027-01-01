@@ -28,32 +28,33 @@ import WearOutfit from './views/WearOutfit.vue'
 declare module 'vue-router' {
 	interface RouteMeta {
 		/**
-		 * The view is the same whatever the lists are to show, and holds
-		 * what the user entered: another choice doesn't put it up anew.
+		 * The view lists what the user chose to see (`store.mine`), so
+		 * another choice puts it up anew. The others stay as they are,
+		 * with what was entered.
 		 */
-		anyScope?: boolean
+		followsScope?: boolean
 	}
 }
 
 export const routes: RouteRecordRaw[] = [
 	{ path: '/', redirect: { name: 'items' } },
-	{ path: '/items', name: 'items', component: ItemsView },
-	{ path: '/items/new', name: 'item-new', component: ItemAdd, meta: { anyScope: true } },
+	{ path: '/items', name: 'items', component: ItemsView, meta: { followsScope: true } },
+	{ path: '/items/new', name: 'item-new', component: ItemAdd },
 	{ path: '/items/:wardrobe/:id', name: 'item', component: ItemView, props: true },
 	{ path: '/items/:wardrobe/:id/edit', name: 'item-edit', component: ItemEdit, props: true },
 	{ path: '/photos/:wardrobe/:id/mask', name: 'photo-mask', component: MaskEdit, props: true },
 	{ path: '/photos/:wardrobe/:id/pretty', name: 'photo-pretty', component: PrettyView, props: true },
-	{ path: '/outfits', name: 'outfits', component: OutfitsView },
+	{ path: '/outfits', name: 'outfits', component: OutfitsView, meta: { followsScope: true } },
 	{ path: '/outfits/new', name: 'outfit-new', component: OutfitEdit },
 	{ path: '/outfits/:wardrobe/:id', name: 'outfit', component: OutfitView, props: true },
 	{ path: '/outfits/:wardrobe/:id/edit', name: 'outfit-edit', component: OutfitEdit, props: true },
 	{ path: '/outfits/:wardrobe/:id/wear', name: 'outfit-wear', component: WearOutfit, props: true },
-	{ path: '/calendar', name: 'calendar', component: CalendarView },
+	{ path: '/calendar', name: 'calendar', component: CalendarView, meta: { followsScope: true } },
 	{ path: '/calendar/new', name: 'wear-new', component: WearEdit },
 	{ path: '/calendar/:wardrobe/:id', name: 'wear-edit', component: WearEdit, props: true },
-	{ path: '/packing-lists', name: 'packing-lists', component: PackingListsView },
+	{ path: '/packing-lists', name: 'packing-lists', component: PackingListsView, meta: { followsScope: true } },
 	{ path: '/packing-lists/:wardrobe/:id', name: 'packing-list', component: PackingListView, props: true },
-	{ path: '/statistics', name: 'statistics', component: StatisticsView },
+	{ path: '/statistics', name: 'statistics', component: StatisticsView, meta: { followsScope: true } },
 	{ path: '/categories', name: 'categories', component: CategoriesView },
 	{ path: '/storage-places', name: 'storage-places', component: SimpleListView, props: { kind: 'storage-places' } },
 	{ path: '/care-kinds', name: 'care-kinds', component: SimpleListView, props: { kind: 'care-kinds' } },

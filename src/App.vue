@@ -42,9 +42,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<div v-else-if="!store.loaded" class="wdr-page" role="status">
 				<NcLoadingIcon :name="t('wardrobe', 'Loading your wardrobe')" />
 			</div>
-			<!-- A view reads what it shows when it is put up, so another address is another view, and so is another choice of what to show, unless the view doesn't depend on it. -->
+			<!-- A view reads what it shows when it is put up, so another address is another view, and so is another choice of what to show for the views that follow it. -->
 			<RouterView v-else v-slot="{ Component, route }">
-				<component :is="Component" :key="route.meta.anyScope ? route.path : `${route.path} ${store.scope}`" />
+				<component :is="Component" :key="route.meta.followsScope ? `${route.path} ${store.scope}` : route.path" />
 			</RouterView>
 		</NcAppContent>
 	</NcContent>
