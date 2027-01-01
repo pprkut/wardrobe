@@ -1223,10 +1223,13 @@ Left out, and why:
 
 Measured:
 
-- 228 tests of the web UI (170 before) and 221 of the API (220 before), all
+- 241 tests of the web UI (170 before) and 221 of the API (220 before), all
   passing. Eight of them move the pieces of an outfit about at random, with a
   nested combo and a borrowed thing, and compare the editor with the page.
   Run once with 80 instead of 8, the order was right in all of them.
+- Eight outfits stored at random, with items that are in them several times:
+  opening and saving them changes nothing in the picture. Run once with
+  2000, none changed.
 - `just web-smoke` makes an outfit from nothing by pictures, one of them
   with the keyboard, scales and turns a piece with the pointer, and compares
   the picture before saving with the outfit's page after it, as the browser
@@ -1239,7 +1242,9 @@ neighbouring layers of a borrowed combo ended in front of both; what is
 missing didn't count in the order; the grips jumped where they are held
 inside the picture, and turning could change the size; a combo could be
 added to hidden layers; and the keyboard didn't get past a nested combo's
-pieces in no layer.
+pieces in no layer. A second one found that a click which shakes a little
+moved a piece, and that opening an outfit could draw another copy of an item
+that is in it twice.
 
 Open: on a narrow screen the picture is below the grid, so a click there may
 change something out of sight; it is said to a screen reader, and the tile

@@ -201,8 +201,8 @@ import OutfitPicture from '../components/OutfitPicture.vue'
 import { ApiError } from '../api/api.ts'
 import { useDrag } from '../drag.ts'
 import { t } from '../l10n.ts'
-import { draft, drawable, everything, inDrawnOrder, putBetween, settle } from '../outfit/draft.ts'
-import { add, BLOCKS, fits, LOOSE, piecesIn, plan, put, refresh, splits, step, take as takeOut, within } from '../outfit/layers.ts'
+import { draft, drawable, everything, inDrawnOrder, keepFirst, putBetween, settle } from '../outfit/draft.ts'
+import { add, agree, BLOCKS, fits, LOOSE, piecesIn, plan, put, refresh, splits, step, take as takeOut, within } from '../outfit/layers.ts'
 import { layout } from '../outfit/layout.ts'
 import { cutout } from '../photos.ts'
 import { useStore } from '../store.ts'
@@ -432,6 +432,7 @@ function gap(index: number) {
  * and nothing is left of what is gone.
  */
 function tidy(): void {
+	keepFirst(all, { id: outfitId, wardrobe: home.value }, known.value)
 	settle(all, now.value.spots)
 	hidden.value = hidden.value.filter((key) => all.levels.some((level) => level.key === key))
 	if (selected.value !== null && placeOf(selected.value) === undefined) {
@@ -634,6 +635,10 @@ function place(id: string, placement: Placement | null): void {
 	const piece = all.pieces.find((candidate) => candidate.member.id === id)
 	if (piece !== undefined) {
 		piece.member.placement = placement
+		if (placement === null) {
+			agree(all)
+		}
+		tidy()
 	}
 }
 
@@ -644,6 +649,8 @@ function arrangeAll(): void {
 	for (const { member } of all.pieces) {
 		member.placement = null
 	}
+	agree(all)
+	tidy()
 }
 
 /**
@@ -681,7 +688,7 @@ async function writeLayers(): Promise<ComboMember[]> {
  * Stores the combo, as it is in the picture.
  */
 async function write(): Promise<void> {
-	// The order within the layers, which is in the placements.
+	// The order within the layers, which is in the list and the placements.
 	const placements = new Map(now.value.outfit.combo.members.map((member) => [member.id, member.placement]))
 	const body = {
 		wardrobe: home.value,
@@ -689,8 +696,10 @@ async function write(): Promise<void> {
 		note: form.note.trim() === '' ? null : form.note,
 		tags: form.tags.split(',').map((tag) => tag.trim()).filter((tag, index, tags) => tag !== '' && tags.indexOf(tag) === index),
 		listed: form.listed,
-		members: (await writeLayers()).map((member) => ({ ...member, placement: placements.get(member.id) ?? null })),
+		members: [] as ComboMember[],
 	}
+	const members = new Map((await writeLayers()).map((member) => [member.id, member]))
+	body.members = [...placements].map(([id, placement]) => ({ ...members.get(id)!, placement }))
 	try {
 		await store.api.put<Combo>(`/combos/${outfitId}`, body, etag.value)
 	} catch (error) {
@@ -741,6 +750,7 @@ function arrange(combo: Combo): void {
 		const usual = usualOf(member) ?? (member.layer === null && at !== null ? { layer: at.id, wardrobe: at.wardrobe, position: at.position } : null)
 		add(all, { ...member }, usual, named?.position ?? null)
 	}
+	keepFirst(all, combo, known.value, combo.members.map((member) => member.id))
 	tidy()
 }
 

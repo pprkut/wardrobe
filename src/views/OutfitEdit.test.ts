@@ -443,6 +443,89 @@ test('saving changes no order for when something that is missing is shared again
 	expect(drawn(page, '.wdr-outfit__member').map(([path]) => path)).toEqual(stored.map((member) => member.id))
 })
 
+/**
+ * Opens a stored outfit, saves it with another name, and says what its page
+ * shows before, what the editor shows, and what the page shows after.
+ *
+ * @param server the server
+ * @param outfit its id
+ */
+async function renamed(server: FakeServer, outfit: string) {
+	const page = async () => drawn((await show(OutfitView, server, { wardrobe: OWN, id: outfit })).wrapper, '.wdr-outfit__member')
+	const before = await page()
+	cleanup()
+	const { wrapper } = await show(OutfitEdit, server, { wardrobe: OWN, id: outfit })
+	const editor = drawn(wrapper, PICTURE)
+	await field(wrapper, 'Name').setValue('Another name')
+	await wrapper.find('form').trigger('submit')
+	await flushPromises()
+	cleanup()
+	return { before, editor, after: await page() }
+}
+
+test('an item that is also in a combo stays where it was put, and in front of what it was', async () => {
+	const w = dressed()
+	const row = w.server.seed('combos', {
+		name: 'Twice',
+		members: [
+			{ id: id(), type: 'item', item: w.trousers.id, placement: { x: 0.3, y: 0.4, scale: 1.5, rotation: 20, z: 9 } },
+			{ id: id(), type: 'combo', combo: w.block.id },
+			{ id: id(), type: 'item', item: w.shirt.id },
+		],
+	})
+	const [own, , shirt] = (row.members as Array<{ id: string }>).map((member) => member.id)
+	const { before, editor, after } = await renamed(w.server, row.id as string)
+	expect(before.map(([path]) => path).slice(0, 2)).toEqual([shirt, own])
+	expect(editor).toEqual(before)
+	expect(after).toEqual(before)
+
+	// Given back to the arrangement it is still the one that is drawn.
+	const { wrapper } = await show(OutfitEdit, w.server, { wardrobe: OWN, id: row.id })
+	await wrapper.find(`${PICTURE}[data-path="${own}"]`).trigger('keydown', { key: 'Delete' })
+	expect(drawn(wrapper, PICTURE).map(([path]) => path)).toContain(own)
+	await saved(wrapper, w.server)
+})
+
+test('an item that was put somewhere stays when a combo with it is added, wherever it is moved', async () => {
+	const w = dressed()
+	const { wrapper } = await show(OutfitEdit, w.server)
+	await pick(wrapper, 'Grey trousers')
+	await wrapper.find(PICTURE).trigger('keydown', { key: 'ArrowRight' })
+	const own = drawn(wrapper, PICTURE)[0]!
+	await pick(wrapper, 'Striped shirt')
+	await field(wrapper, 'Combos').setValue(true)
+	await pick(wrapper, 'Rainy basics')
+	for (let i = 0; i < 2; i++) {
+		await button(wrapper, 'Move Grey trousers').trigger('keydown', { key: 'ArrowUp', altKey: true })
+		await flushPromises()
+		expect(drawn(wrapper, PICTURE)).toContainEqual(own)
+	}
+	await saved(wrapper, w.server)
+})
+
+test.each([1, 2, 3, 4, 5, 6, 7, 8])('opening and saving changes nothing in the picture, whatever is stored (%i)', async (seed) => {
+	const w = dressed()
+	let state = seed * 7919
+	const random = (below: number) => {
+		state = (state * 48271) % 2147483647
+		return state % below
+	}
+	const things = [w.shirt, w.other, w.trousers, w.jacket, w.pair]
+	const placement = () => (random(2) === 0 ? null : { x: 0.2 + random(7) / 10, y: 0.2 + random(7) / 10, scale: 1, rotation: 0, z: random(12) - 3 })
+	const some = (count: number) => Array.from({ length: count }, () => ({ id: id(), type: 'item', item: things[random(things.length)]!.id, placement: placement() }))
+	const combos = [w.block, ...['One', 'Two'].map((name) => w.server.seed('combos', { name, members: some(3) }))]
+	const members: Array<Record<string, unknown>> = [
+		...some(4),
+		...combos.map((combo) => ({ id: id(), type: 'combo', combo: combo.id, keep_layers: random(3) > 0, placement: placement() })),
+		{ id: id(), type: 'item', item: null, missing: true, placement: placement() },
+	].map((member) => ({ member, at: random(1000) })).sort((a, b) => a.at - b.at).map(({ member }) => member)
+	const row = w.server.seed('combos', { name: 'Stored', members })
+	const { before, editor, after } = await renamed(w.server, row.id as string)
+	expect(before.length).toBeGreaterThan(1)
+	expect(editor).toEqual(before)
+	expect(after).toEqual(before)
+})
+
 test('a combo that is added is seen, also where its layers were hidden', async () => {
 	const w = dressed()
 	const { wrapper } = await show(OutfitEdit, w.server)

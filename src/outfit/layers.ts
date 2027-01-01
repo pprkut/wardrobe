@@ -37,6 +37,14 @@ export interface Piece {
 	usual: Usual | null
 	/** For a combo that keeps its layers: the positions its pieces are at; null for what is in no layer. */
 	inner?: Array<number | null>
+	/**
+	 * The members that hold something this one has, too. It is drawn once,
+	 * where it comes first in the list, so the combo has to list these
+	 * later, also where they are behind this one.
+	 */
+	first?: string[]
+	/** Its place in the list of the combo when that was last worked out. */
+	listed?: number
 }
 
 export interface Arrangement {
@@ -167,6 +175,93 @@ export function put(all: Arrangement, id: string, place: string, next: string | 
 	others.splice(at === -1 ? others.length : at + (after ? 1 : 0), 0, piece)
 	all.pieces = others
 	tidy(all)
+}
+
+/**
+ * The pieces in the order the combo lists them, and the z that puts each at
+ * its place in the arrangement. Mostly the two orders are the same, and the
+ * z is the place in the list. Where something comes first in the list that
+ * isn't furthest back, the z of what has a placement makes up for it. That
+ * can't always be done, as what has none goes by the list.
+ *
+ * @param all the arrangement
+ * @return z is null if it can't be done
+ */
+function listed(all: Arrangement): { list: Piece[], z: Map<string, number> | null } {
+	const rest = [...all.pieces]
+	const list: Piece[] = []
+	const held = (piece: Piece) => rest.some((other) => other !== piece && other.first?.includes(piece.member.id))
+	while (rest.length > 0) {
+		// Those without a placement stay in their order if possible.
+		const loose = rest.findIndex((piece) => piece.member.placement === null)
+		let next = rest.findIndex((piece, index) => (piece.member.placement !== null || index === loose) && !held(piece))
+		if (next === -1) {
+			next = Math.max(0, rest.findIndex((piece) => !held(piece)))
+		}
+		list.push(...rest.splice(next, 1))
+	}
+	const z = heights(all, list)
+	if (z === null) {
+		// As it was listed before, which can do it if nothing was moved.
+		const before = [...all.pieces].sort((a, b) => (a.listed ?? Infinity) - (b.listed ?? Infinity) || 0)
+		const then = heights(all, before)
+		if (then !== null) {
+			return { list: before, z: then }
+		}
+	}
+	return { list, z }
+}
+
+/**
+ * The z that puts each piece at its place in the arrangement, if the combo
+ * lists them in an order; null if there is none.
+ *
+ * @param all the arrangement
+ * @param list the pieces as they are listed
+ */
+function heights(all: Arrangement, list: Piece[]): Map<string, number> | null {
+	const at = new Map(list.map((piece, index) => [piece.member.id, index]))
+	if (list.every((piece, index) => piece === all.pieces[index])) {
+		return at
+	}
+	const z = new Map<string, number>()
+	let last = { z: -list.length, at: Infinity }
+	for (const { member } of all.pieces) {
+		const index = at.get(member.id)!
+		const lowest = index > last.at ? last.z : last.z + 1
+		if (member.placement === null && index < lowest) {
+			return null
+		}
+		last = { z: member.placement === null ? index : lowest, at: index }
+		z.set(member.id, last.z)
+	}
+	return z
+}
+
+/**
+ * The order of the members in the combo, and the z for those that have a
+ * placement.
+ *
+ * @param all the arrangement
+ */
+export function numbered(all: Arrangement): { order: string[], z: Map<string, number> } {
+	const { list, z } = listed(all)
+	// If it can't be done, what was moved goes before what is drawn.
+	const order = (z === null ? all.pieces : list).map((piece) => piece.member.id)
+	return { order, z: z ?? new Map(order.map((id, index) => [id, index])) }
+}
+
+/**
+ * After a placement is gone: a piece that is still to be drawn where it is
+ * may have to go further back for it.
+ *
+ * @param all the arrangement
+ */
+export function agree(all: Arrangement): void {
+	const { list, z } = listed(all)
+	if (z === null) {
+		all.pieces = list
+	}
 }
 
 /**

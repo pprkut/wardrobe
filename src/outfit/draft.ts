@@ -4,12 +4,12 @@
 import type { Combo, ComboMember, Item, Layer, LayerRef } from '../api/types.ts'
 import type { Store } from '../store.ts'
 import type { Known } from './flat.ts'
-import type { Arrangement, Level } from './layers.ts'
+import type { Arrangement, Level, Piece } from './layers.ts'
 import type { Member } from './layout.ts'
 import type { Outfit } from './load.ts'
 
 import { flatten } from './flat.ts'
-import { BLOCKS, hold, plan, put, putNew, splits, within } from './layers.ts'
+import { BLOCKS, hold, numbered, plan, put, putNew, splits, within } from './layers.ts'
 import { drawnOrder, layout } from './layout.ts'
 import { assemble } from './load.ts'
 
@@ -65,7 +65,11 @@ export function drawable(store: Store, combo: Combo, known: Known): Outfit {
 export function draft(store: Store, combo: Combo, all: Arrangement, known: Known): Draft {
 	const own = store.layers.filter((layer) => layer.wardrobe === combo.wardrobe)
 	let count = 0
-	const { shift, create, members } = plan(all, own, () => `new-${++count}`)
+	const { shift, create, members: pieces } = plan(all, own, () => `new-${++count}`)
+	// What isn't drawn counts in the order, so that nothing changes when it
+	// is there again.
+	const { order, z } = numbered(all)
+	const members = order.map((id) => pieces.find((member) => member.id === id)!)
 	/** The layers of the wardrobe then, and where each is among the levels now. */
 	const layers = new Map<string, LayerRef>()
 	const places: Array<{ now: number, then: number }> = []
@@ -82,9 +86,6 @@ export function draft(store: Store, combo: Combo, all: Arrangement, known: Known
 	const then: Known = { ...known, layer: (wardrobe, id) => (wardrobe === combo.wardrobe ? layers.get(id) : known.layer(wardrobe, id)) }
 	const outfit = assemble(store, saved, flatten(saved, then), known)
 
-	// The order of the list is what is in front within a layer. What isn't
-	// drawn counts, so that nothing changes when it is there again.
-	const z = new Map(members.map((member, index) => [member.id, index]))
 	const spots: Draft['spots'] = {}
 	const blocks = new Set(all.pieces.filter((piece) => piece.place === BLOCKS).map((piece) => piece.member.id))
 	for (const [path, leaf] of Object.entries(outfit.leaves)) {
@@ -152,6 +153,37 @@ export function inDrawnOrder(outfit: Outfit): ComboMember[] {
  */
 function paths(members: Member[]): string {
 	return layout(members).map((placed) => placed.path.join('/')).join(' ')
+}
+
+/**
+ * Says to the arrangement which of its pieces have to be listed before
+ * which others: where an item is in several, it is drawn for the first one,
+ * and that has to stay so wherever they are moved.
+ *
+ * @param all the arrangement
+ * @param combo the outfit
+ * @param known what there is
+ * @param order the ids of its members as they are listed
+ */
+export function keepFirst(all: Arrangement, combo: Pick<Combo, 'id' | 'wardrobe'>, known: Known, order = numbered(all).order): void {
+	const owners = new Map<string, Piece>()
+	const pieces = new Map(all.pieces.map((piece) => [piece.member.id, piece]))
+	const first = new Map<Piece, Set<string>>()
+	for (const id of order) {
+		const piece = pieces.get(id)!
+		for (const { wardrobe, item } of flatten({ ...combo, members: [piece.member] }, known).items) {
+			const owner = owners.get(`${wardrobe}/${item}`)
+			if (owner === undefined) {
+				owners.set(`${wardrobe}/${item}`, piece)
+			} else {
+				first.set(owner, (first.get(owner) ?? new Set()).add(id))
+			}
+		}
+	}
+	for (const piece of all.pieces) {
+		piece.listed = order.indexOf(piece.member.id)
+		piece.first = [...first.get(piece) ?? []]
+	}
 }
 
 /**
