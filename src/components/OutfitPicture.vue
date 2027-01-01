@@ -371,8 +371,8 @@ function key(event: KeyboardEvent, placed: Drawn): void {
 	border-radius: var(--border-radius-large);
 }
 
-/* Where nothing is dragged, a finger scrolls the page. */
-.wdr-outfit--editable {
+/* A finger drags the pieces, and scrolls the page everywhere else. */
+.wdr-outfit--editable .wdr-outfit__member {
 	touch-action: none;
 }
 

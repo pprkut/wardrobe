@@ -229,6 +229,44 @@ async function outfits(page, shot, loaded) {
 	await shot('outfit-editor')
 	await shot('outfit-editor-wide', 1920)
 	await shot('outfit-editor-narrow', 400)
+	// On a phone a finger on a piece drags it, and scrolls the page beside
+	// the pieces.
+	await page.setViewportSize({ width: 400, height: 800 })
+	await page.locator('.wdr-editor__picture .wdr-outfit').scrollIntoViewIfNeeded()
+	await page.waitForTimeout(500)
+	const touch = await page.context().newCDPSession(page)
+	await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+	const swipe = async (wanted) => {
+		const at = await page.evaluate((selector) => {
+			const box = document.querySelector('.wdr-editor__picture .wdr-outfit').getBoundingClientRect()
+			for (let y = Math.max(box.top, 200) + 10; y < Math.min(box.bottom, window.innerHeight) - 10; y += 10) {
+				for (let x = box.left + 10; x < box.right - 10; x += 10) {
+					if (document.elementFromPoint(x, y)?.matches(selector)) {
+						return { x, y, top: box.top }
+					}
+				}
+			}
+			return null
+		}, wanted)
+		expect(at !== null, `There is no ${wanted} to swipe on.`)
+		await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] })
+		for (let step = 1; step <= 8; step++) {
+			await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y + step * 15 }] })
+			await page.waitForTimeout(20)
+		}
+		// Taken back, so that nothing is moved.
+		await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+		await page.waitForTimeout(300)
+		return (await page.locator('.wdr-editor__picture .wdr-outfit').boundingBox()).y - at.top
+	}
+	const beside = await swipe('.wdr-outfit__pieces')
+	expect(beside > 50, `A swipe beside the pieces scrolled the page by ${beside} pixels.`)
+	const on = await swipe('.wdr-outfit__member, .wdr-outfit__member *')
+	expect(on === 0, `A swipe on a piece scrolled the page by ${on} pixels.`)
+	await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+	await touch.detach()
+	await page.setViewportSize({ width: 1280, height: 900 })
+	await page.evaluate(() => document.querySelector('.app-content').scrollTo(0, 0))
 
 	// The jacket is dragged aside, made smaller by its corner and turned;
 	// the jeans are moved by keyboard. Nothing of it is stored.
