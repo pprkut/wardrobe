@@ -1223,14 +1223,23 @@ Left out, and why:
 
 Measured:
 
-- 213 tests of the web UI (170 before) and 221 of the API (220 before), all
+- 228 tests of the web UI (170 before) and 221 of the API (220 before), all
   passing. Eight of them move the pieces of an outfit about at random, with a
   nested combo and a borrowed thing, and compare the editor with the page.
+  Run once with 80 instead of 8, the order was right in all of them.
 - `just web-smoke` makes an outfit from nothing by pictures, one of them
   with the keyboard, scales and turns a piece with the pointer, and compares
   the picture before saving with the outfit's page after it, as the browser
   has them. It found that a grip couldn't be reached where a piece went over
   the picture's edge, which the tests didn't.
+
+The review found, and it is fixed on the branch: the pieces of a nested combo
+were listed by its list and not as drawn; a piece dropped between two
+neighbouring layers of a borrowed combo ended in front of both; what is
+missing didn't count in the order; the grips jumped where they are held
+inside the picture, and turning could change the size; a combo could be
+added to hidden layers; and the keyboard didn't get past a nested combo's
+pieces in no layer.
 
 Open: on a narrow screen the picture is below the grid, so a click there may
 change something out of sight; it is said to a screen reader, and the tile
