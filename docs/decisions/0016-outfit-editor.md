@@ -91,7 +91,9 @@ lists its layers the same way.
 
 The API asks for one, and an outfit made of pictures has none yet. Without
 one it is called after the first three things in it, which the empty field
-shows.
+shows. Only things of the outfit's own wardrobe count: whoever may see the
+outfit reads its name, and may not see what is borrowed from others. If
+nothing else is in it, it needs a name.
 
 ### Nothing is stored before "Save"
 
