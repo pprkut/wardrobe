@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Combo, ComboMember, Item, LayerRef } from '../api/types.ts'
+import type { Combo, ComboMember, Item, Layer, LayerRef } from '../api/types.ts'
 import type { Store } from '../store.ts'
 import type { Known } from './flat.ts'
-import type { Arrangement } from './layers.ts'
+import type { Arrangement, Level } from './layers.ts'
 import type { Member } from './layout.ts'
 import type { Outfit } from './load.ts'
 
 import { flatten } from './flat.ts'
-import { BLOCKS, plan } from './layers.ts'
+import { BLOCKS, hold, plan, put, putNew, splits, within } from './layers.ts'
 import { drawnOrder, layout } from './layout.ts'
 import { assemble } from './load.ts'
 
@@ -152,4 +152,78 @@ export function inDrawnOrder(outfit: Outfit): ComboMember[] {
  */
 function paths(members: Member[]): string {
 	return layout(members).map((placed) => placed.path.join('/')).join(' ')
+}
+
+/**
+ * Says to the arrangement in which layers the pieces are of the combos that
+ * keep their own.
+ *
+ * @param all the arrangement
+ * @param spots where they are, from its draft
+ */
+export function settle(all: Arrangement, spots: Draft['spots']): void {
+	const inner = new Map<string, Array<number | null>>()
+	for (const [path, position] of Object.entries(spots)) {
+		const id = path.split('/')[0]!
+		inner.set(id, [...new Set([...inner.get(id) ?? [], position])])
+	}
+	hold(all, inner)
+}
+
+/**
+ * Puts a piece into a new layer between two others. The layers of other
+ * wardrobes don't make room for it, so between two of those there may be
+ * none. Then it goes into one of the two, at the side of the other one,
+ * which looks the same and needs no layer.
+ *
+ * @param all the arrangement
+ * @param id the member
+ * @param index how many levels are further in than the new one
+ * @param by the way it goes on the keyboard: -1 towards the body, 1 away from it
+ * @param layers the layers of the wardrobe
+ * @param used the layers that some category uses
+ * @param now makes the draft of the arrangement as it is
+ */
+export function putBetween(all: Arrangement, id: string, index: number, by: -1 | 1 | null, layers: Layer[], used: Set<string>, now: () => Draft): void {
+	const piece = all.pieces.find((candidate) => candidate.member.id === id)
+	if (piece === undefined || !splits(all, id, index)) {
+		return
+	}
+	const order = () => layout(now().outfit.members).map((placed) => placed.path)
+	const [below, above] = [all.levels[index - 1], all.levels[index]]
+	const mine = (path: string[]) => path[0] === id
+	// What is drawn now, and what of it has to be behind the piece.
+	const first = now()
+	const others = order().filter((path) => !mine(path)).map((path) => path.join('/'))
+	const behind = new Set(others.filter((key) => {
+		const place = all.pieces.find((candidate) => candidate.member.id === key.split('/')[0])!.place
+		const position = key in first.spots ? first.spots[key]! : all.levels.find((level) => level.key === place)?.position ?? null
+		return position !== null && below !== undefined && position <= below.position
+	}))
+	const before = { levels: [...all.levels], pieces: all.pieces.map((candidate) => ({ ...candidate })) }
+
+	putNew(all, id, index, layers, used)
+	settle(all, now().spots)
+	const drawn = order()
+	const rest = drawn.filter((path) => !mine(path)).map((path) => path.join('/'))
+	const there = new Set(rest)
+	const level = all.levels.find((candidate) => candidate.key === all.pieces.find((one) => one.member.id === id)!.place)
+	if (level !== undefined && within(all, level).length === 1
+		&& rest.join(' ') === others.filter((key) => there.has(key)).join(' ')
+		&& drawn.every((path, at) => mine(path) || drawn.every((own, mineAt) => !mine(own) || (at < mineAt) === behind.has(path.join('/'))))) {
+		return
+	}
+
+	// There is no room.
+	all.levels = before.levels
+	all.pieces = before.pieces
+	const has = (candidate: Level | undefined) => candidate !== undefined
+		&& (piece.usual?.position === candidate.position || layers.some((layer) => layer.position === candidate.position))
+	const outwards = by === null ? has(above) || !has(below) : by === 1
+	if (above !== undefined && (outwards || below === undefined)) {
+		put(all, id, above.key, within(all, above).find((candidate) => candidate.member.id !== id)?.member.id ?? null)
+	} else if (below !== undefined) {
+		put(all, id, below.key)
+	}
+	settle(all, now().spots)
 }

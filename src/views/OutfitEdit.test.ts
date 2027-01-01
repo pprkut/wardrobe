@@ -119,7 +119,7 @@ async function saved(wrapper: VueWrapper, server: FakeServer): Promise<Array<Rec
 			// A combo that is worn in one layer is one line in the editor.
 			.flatMap((name) => {
 				const combo = server.rows.combos.find((row) => row.name === name)
-				return combo === undefined ? [name] : (combo.members as Array<{ item: string }>).map((member) => String(server.rows.items.find((item) => item.id === member.item)!.name)).reverse()
+				return combo === undefined ? [name] : (combo.members as Array<{ item?: string }>).map((member) => String(server.rows.items.find((item) => item.id === member.item)?.name ?? 'Any of: Shoes')).reverse()
 			})])
 	expect(before.length).toBeGreaterThan(0)
 	await wrapper.find('form').trigger('submit')
@@ -295,8 +295,8 @@ test('with nested combos and borrowed things, the outfit\'s page shows what the 
 		'Layer 1: Grey trousers In Rainy basics, Knitted vest In Bob in winter, Striped shirt',
 	])
 
-	// The shirt between the two pieces of a combo, in a layer that has to
-	// be made; the combo of this wardrobe is turned as a whole.
+	// The shirt between the two pieces of a combo, where there is no room
+	// for a layer: it goes behind the coat in its one. The combo of this wardrobe is turned as a whole.
 	await field(wrapper, 'Items').setValue(true)
 	await pick(wrapper, 'Plain shirt')
 	expect(await drag(wrapper, 'Plain shirt', 'new:1')).toBe('inside')
@@ -304,7 +304,7 @@ test('with nested combos and borrowed things, the outfit\'s page shows what the 
 	expect(names(wrapper).indexOf('Plain shirt')).toBeLessThan(names(wrapper).indexOf('Rain jacket'))
 	await wrapper.find(`${PICTURE}[aria-label^="Grey trousers"]`).trigger('keydown', { key: 'R' })
 	const first = await saved(wrapper, w.server)
-	expect(first.map((member) => member.type)).toEqual(['item', 'combo', 'combo', 'item'])
+	expect(first.map((member) => member.type)).toEqual(['item', 'item', 'combo', 'combo'])
 	cleanup()
 
 	// The same combo in one layer, next to a piece of the other one.
@@ -316,6 +316,21 @@ test('with nested combos and borrowed things, the outfit\'s page shows what the 
 	expect(second.find((member) => member.combo === w.block.id)).toMatchObject({ keep_layers: false })
 })
 
+/**
+ * Another user's coat and vest, in a combo and in neighbouring layers.
+ *
+ * @param server the server
+ */
+function winter(server: FakeServer): void {
+	const { wardrobe: bobs } = server.share({ id: 'bob', display_name: 'Bob' })
+	const worn = (name: string, position: number) => {
+		const layer = server.seed('layers', { wardrobe: bobs, name, position })
+		const category = server.seed('categories', { wardrobe: bobs, name, body_zone: 'top', default_layer: layer.id })
+		return { id: id(), type: 'item', item: server.seed('items', { wardrobe: bobs, category: category.id, name }).id, item_wardrobe: bobs }
+	}
+	server.seed('combos', { wardrobe: bobs, name: 'Bob in winter', members: [worn('Knitted vest', 4), worn('Long coat', 5)] })
+}
+
 test.each([1, 2, 3, 4, 5, 6, 7, 8])('however pieces are moved about, the page shows the same as the editor (%i)', async (seed) => {
 	const w = dressed()
 	const { wardrobe: bobs } = w.server.share({ id: 'bob', display_name: 'Bob' })
@@ -324,16 +339,21 @@ test.each([1, 2, 3, 4, 5, 6, 7, 8])('however pieces are moved about, the page sh
 	// Most of the combo is further out than the shirts.
 	const windy = w.server.seed('items', { category: w.jackets.id, name: 'Wind jacket' })
 	;(w.server.rows.combos.find((row) => row.id === w.block.id)!.members as unknown[]).push({ ...w.block.members[0], id: id(), item: windy.id })
+	// One without room between its layers, and one in no layer.
+	winter(w.server)
+	w.server.seed('layers', { name: 'Fourth', position: 4 })
+	w.server.seed('layers', { name: 'Fifth', position: 5 })
+	w.server.seed('combos', { name: 'Any shoes', members: [{ id: id(), type: 'slot', category: w.shoes.id }] })
 	const { wrapper } = await show(OutfitEdit, w.server)
 	await pick(wrapper, 'Striped shirt', 'Borrowed scarf', 'Plain shirt', 'Walking boots')
 	await field(wrapper, 'Combos').setValue(true)
-	await pick(wrapper, 'Rainy basics')
+	await pick(wrapper, 'Rainy basics', 'Bob in winter', 'Any shoes')
 	let state = seed * 7919
 	const random = (below: number) => {
 		state = (state * 48271) % 2147483647
 		return state % below
 	}
-	for (let moves = 0; moves < 15; moves++) {
+	for (let moves = 0; moves < 25; moves++) {
 		const handles = wrapper.findAll('.wdr-tree__handle')
 		await handles[random(handles.length)]!.trigger('keydown', { key: random(2) === 0 ? 'ArrowUp' : 'ArrowDown', altKey: true })
 		await flushPromises()
@@ -348,6 +368,108 @@ test.each([1, 2, 3, 4, 5, 6, 7, 8])('however pieces are moved about, the page sh
 	// Nor does opening it again change anything.
 	const again = await show(OutfitEdit, w.server, { wardrobe: OWN, id: written(w.server) })
 	expect(drawn(again.wrapper, PICTURE)).toEqual(before)
+})
+
+test('the pieces of a nested combo are listed as they are drawn, whatever its list says', async () => {
+	const w = dressed()
+	const placement = { x: 0.5, y: 0.5, scale: 1, rotation: 0 }
+	w.server.seed('combos', {
+		name: 'Two shirts',
+		members: [
+			{ id: id(), type: 'item', item: w.shirt.id, placement: { ...placement, z: 5 } },
+			{ id: id(), type: 'item', item: w.other.id, placement: { ...placement, z: 1 } },
+		],
+	})
+	const { wrapper } = await show(OutfitEdit, w.server)
+	await field(wrapper, 'Combos').setValue(true)
+	await pick(wrapper, 'Two shirts')
+	expect(names(wrapper)).toEqual(['Plain shirt', 'Striped shirt'])
+	expect(levels(wrapper).at(-1)).toBe('Layer 1: Striped shirt In Two shirts, Plain shirt In Two shirts')
+	await saved(wrapper, w.server)
+})
+
+test.each(['dragged', 'moved with the keyboard'])('a piece %s gets between two pieces of a borrowed combo, without a layer that isn\'t needed', async (how) => {
+	const w = dressed()
+	winter(w.server)
+	// As many layers as the other wardrobe has, so there is no room.
+	w.server.seed('layers', { name: 'Fourth', position: 4 })
+	w.server.seed('layers', { name: 'Fifth', position: 5 })
+	const { wrapper } = await show(OutfitEdit, w.server)
+	await field(wrapper, 'Combos').setValue(true)
+	await pick(wrapper, 'Bob in winter')
+	await field(wrapper, 'Items').setValue(true)
+	await pick(wrapper, 'Plain shirt')
+	expect(names(wrapper)).toEqual(['Plain shirt', 'Knitted vest', 'Long coat'])
+	if (how === 'dragged') {
+		expect(await drag(wrapper, 'Plain shirt', 'new:2')).toBe('inside')
+	} else {
+		for (let i = 0; i < 5 && names(wrapper)[1] !== 'Plain shirt'; i++) {
+			await button(wrapper, 'Move Plain shirt').trigger('keydown', { key: 'ArrowUp', altKey: true })
+			await flushPromises()
+		}
+	}
+	expect(names(wrapper)).toEqual(['Knitted vest', 'Plain shirt', 'Long coat'])
+	await saved(wrapper, w.server)
+	expect(w.server.writes.filter((write) => write.includes('/layers/'))).toEqual([])
+})
+
+test('saving changes no order for when something that is missing is shared again', async () => {
+	const w = dressed()
+	const vest = w.server.seed('items', { category: w.tops.id, name: 'Vest' })
+	const polo = w.server.seed('items', { category: w.tops.id, name: 'Polo' })
+	const gone = { type: 'item', item: null, missing: true }
+	const placement = (z: number) => ({ x: 0.5, y: 0.5, scale: 1, rotation: 0, z })
+	const row = w.server.seed('combos', {
+		name: 'Shirts',
+		members: [
+			{ id: id(), ...gone },
+			{ id: id(), ...gone, placement: placement(1) },
+			{ id: id(), type: 'item', item: w.shirt.id, placement: placement(2) },
+			{ id: id(), type: 'item', item: w.other.id },
+		],
+	})
+	const { wrapper } = await show(OutfitEdit, w.server, { wardrobe: OWN, id: row.id })
+	// What is missing counts in the order, also while it isn't drawn.
+	expect(names(wrapper)).toEqual(['Striped shirt', 'Plain shirt'])
+	await wrapper.find('form').trigger('submit')
+	await flushPromises()
+	const members = w.server.sent('PUT', /^\/combos\//).body.members as Array<{ placement: { z: number } | null }>
+	expect(members.map((member) => member.placement?.z ?? null)).toEqual([null, 1, 2, null])
+
+	const stored = w.server.rows.combos.find((candidate) => candidate.id === row.id)!.members as Array<Record<string, unknown>>
+	Object.assign(stored[0]!, { item: vest.id, missing: false })
+	Object.assign(stored[1]!, { item: polo.id, missing: false })
+	const { wrapper: page } = await show(OutfitView, w.server, { wardrobe: OWN, id: row.id })
+	expect(drawn(page, '.wdr-outfit__member').map(([path]) => path)).toEqual(stored.map((member) => member.id))
+})
+
+test('a combo that is added is seen, also where its layers were hidden', async () => {
+	const w = dressed()
+	const { wrapper } = await show(OutfitEdit, w.server)
+	await pick(wrapper, 'Striped shirt')
+	await wrapper.find('.wdr-levels section input[type="checkbox"]').setValue(false)
+	expect(names(wrapper)).toEqual([])
+	await field(wrapper, 'Combos').setValue(true)
+	await pick(wrapper, 'Rainy basics')
+	expect(names(wrapper)).toEqual(['Striped shirt', 'Grey trousers', 'Rain jacket'])
+})
+
+test('on the keyboard a piece in no layer also gets past what a nested combo has there', async () => {
+	const w = dressed()
+	w.server.seed('combos', { name: 'Any shoes', members: [{ id: id(), type: 'slot', category: w.shoes.id }] })
+	const { wrapper } = await show(OutfitEdit, w.server)
+	await pick(wrapper, 'Walking boots')
+	await field(wrapper, 'Combos').setValue(true)
+	await pick(wrapper, 'Any shoes')
+	expect(names(wrapper)).toEqual(['Walking boots', 'Shoes'])
+	const move = async (key: string) => {
+		await button(wrapper, 'Move Walking boots').trigger('keydown', { key, altKey: true })
+		await flushPromises()
+		return names(wrapper)
+	}
+	expect(await move('ArrowUp')).toEqual(['Shoes', 'Walking boots'])
+	expect(await move('ArrowDown')).toEqual(['Walking boots', 'Shoes'])
+	expect(levels(wrapper)[0]).toBe('In no layer: Any of: Shoes In Any shoes, Walking boots')
 })
 
 test('editing keeps the members with their ids, and sends the version that was read', async () => {

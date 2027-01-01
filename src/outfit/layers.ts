@@ -35,8 +35,8 @@ export interface Piece {
 	/** The key of its level, or `BLOCKS` or `LOOSE`. */
 	place: string
 	usual: Usual | null
-	/** For a combo that keeps its layers: the positions its pieces are at. */
-	inner?: number[]
+	/** For a combo that keeps its layers: the positions its pieces are at; null for what is in no layer. */
+	inner?: Array<number | null>
 }
 
 export interface Arrangement {
@@ -68,17 +68,29 @@ export function within(all: Arrangement, level: Level): Piece[] {
 }
 
 /**
+ * What is in no level: the pieces put there, and the combos that keep their
+ * own layers and have something in none.
+ *
+ * @param all the arrangement
+ */
+function outside(all: Arrangement): Piece[] {
+	return all.pieces.filter((piece) => piece.place === LOOSE || (piece.place === BLOCKS && piece.inner?.includes(null)))
+}
+
+/**
  * Says where the pieces of the combos are that keep their own layers, so
  * that there is a level for each.
  *
  * @param all the arrangement
  * @param inner the positions, by the member
  */
-export function hold(all: Arrangement, inner: Map<string, number[]>): void {
+export function hold(all: Arrangement, inner: Map<string, Array<number | null>>): void {
 	for (const piece of all.pieces.filter((candidate) => candidate.place === BLOCKS)) {
 		piece.inner = inner.get(piece.member.id) ?? []
 		for (const position of piece.inner) {
-			levelAt(all, position)
+			if (position !== null) {
+				levelAt(all, position)
+			}
 		}
 	}
 	tidy(all)
@@ -232,26 +244,29 @@ export function putNew(all: Arrangement, id: string, index: number, layers: Laye
  * @param by -1 towards the body, 1 away from it
  * @param layers the layers of the wardrobe
  * @param used the layers that some category uses
+ * @param between puts it into a new level, by how many are further in
  */
-export function step(all: Arrangement, id: string, by: -1 | 1, layers: Layer[], used: Set<string>): void {
+export function step(all: Arrangement, id: string, by: -1 | 1, layers: Layer[], used: Set<string>, between = (index: number) => putNew(all, id, index, layers, used)): void {
 	const piece = all.pieces.find((candidate) => candidate.member.id === id)
 	if (piece === undefined) {
 		return
 	}
 	const level = all.levels.findIndex((candidate) => candidate.key === piece.place)
-	const beside = level === -1 ? piecesIn(all, piece.place) : within(all, all.levels[level]!)
+	let beside = piece.place === LOOSE ? outside(all) : piecesIn(all, piece.place)
+	if (level !== -1) {
+		beside = within(all, all.levels[level]!)
+	}
 	const next = beside[beside.indexOf(piece) + by]
 	if (next !== undefined) {
 		put(all, id, piece.place, next.member.id, by === 1)
 		return
 	}
-	const outside = piece.member.type === 'combo' ? BLOCKS : LOOSE
 	if (level === -1) {
 		// Outside of all levels, which is shown below them.
 		if (by === -1) {
 			const last = all.levels.at(-1)
 			if (last === undefined) {
-				putNew(all, id, 0, layers, used)
+				between(0)
 			} else {
 				put(all, id, last.key)
 			}
@@ -259,14 +274,16 @@ export function step(all: Arrangement, id: string, by: -1 | 1, layers: Layer[], 
 		return
 	}
 	if (beside.length > 1) {
-		putNew(all, id, by === 1 ? level + 1 : level, layers, used)
+		between(by === 1 ? level + 1 : level)
 		return
 	}
 	const target = all.levels[level + by]
 	if (target !== undefined) {
 		put(all, id, target.key, by === 1 ? within(all, target)[0]!.member.id : null)
+	} else if (by === 1 && piece.member.type === 'combo') {
+		put(all, id, BLOCKS)
 	} else if (by === 1) {
-		put(all, id, outside)
+		put(all, id, LOOSE, outside(all)[0]?.member.id ?? null)
 	}
 }
 

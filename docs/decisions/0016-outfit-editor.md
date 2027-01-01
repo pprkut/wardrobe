@@ -44,6 +44,11 @@ decide at the end, the list alone is enough.
 What isn't drawn keeps its place in that order: if an item that was shared
 is gone, saving the outfit must not change what is in front once it is back.
 
+The layers of another wardrobe don't make room for a new one. Between two
+of them that are next to each other there is none, so a piece dropped there
+goes into one of the two, at the side of the other one. That looks the
+same, and no layer is made.
+
 ### What is edited is a plan, and the picture shows what it would become
 
 The editor holds an arrangement (`src/outfit/layers.ts`, decision 0009).

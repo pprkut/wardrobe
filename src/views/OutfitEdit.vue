@@ -191,7 +191,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Combo, ComboMember, Item, Layer, Placement } from '../api/types.ts'
 import type { Landing } from '../order.ts'
 import type { Arrangement, Level, Piece, Usual } from '../outfit/layers.ts'
-import type { Outfit } from '../outfit/load.ts'
+import type { Leaf, Outfit } from '../outfit/load.ts'
 
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -201,8 +201,9 @@ import OutfitPicture from '../components/OutfitPicture.vue'
 import { ApiError } from '../api/api.ts'
 import { useDrag } from '../drag.ts'
 import { t } from '../l10n.ts'
-import { draft, drawable, everything, inDrawnOrder } from '../outfit/draft.ts'
-import { add, BLOCKS, fits, hold, LOOSE, piecesIn, plan, put, putNew, refresh, splits, step, take as takeOut, within } from '../outfit/layers.ts'
+import { draft, drawable, everything, inDrawnOrder, putBetween, settle } from '../outfit/draft.ts'
+import { add, BLOCKS, fits, LOOSE, piecesIn, plan, put, refresh, splits, step, take as takeOut, within } from '../outfit/layers.ts'
+import { layout } from '../outfit/layout.ts'
 import { cutout } from '../photos.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
@@ -282,6 +283,8 @@ const now = computed(() => draft(store, {
 	updated_at: '',
 	etag: '',
 }, all, known.value))
+/** The paths of what is drawn, from the back to the front. */
+const order = computed(() => layout(now.value.outfit.members).map((placed) => placed.path.join('/')))
 /** Every combo with its picture. */
 const pictures = computed(() => new Map(combos.value.map((combo) => [`${combo.wardrobe}/${combo.id}`, drawable(store, combo, known.value)])))
 /** The combos that can be in this one: not itself, nor one that holds it. */
@@ -397,7 +400,8 @@ function innerOf(piece: Piece, level: Level | null): Entry[] {
 	if (piece.place !== BLOCKS) {
 		return []
 	}
-	return Object.entries(now.value.outfit.leaves)
+	return order.value
+		.map((path): [string, Leaf] => [path, now.value.outfit.leaves[path]!])
 		.filter(([path, leaf]) => leaf.path[0] === piece.member.id && now.value.spots[path] === (level?.position ?? null))
 		.map(([path, leaf]) => ({
 			key: `inner:${level?.key ?? LOOSE}:${path}`,
@@ -427,15 +431,8 @@ function gap(index: number) {
  * After every change: there is a layer for each that a combo brings along,
  * and nothing is left of what is gone.
  */
-function settle(): void {
-	const inner = new Map<string, number[]>()
-	for (const [path, position] of Object.entries(now.value.spots)) {
-		const id = path.split('/')[0]!
-		if (position !== null) {
-			inner.set(id, [...new Set([...inner.get(id) ?? [], position])])
-		}
-	}
-	hold(all, inner)
+function tidy(): void {
+	settle(all, now.value.spots)
 	hidden.value = hidden.value.filter((key) => all.levels.some((level) => level.key === key))
 	if (selected.value !== null && placeOf(selected.value) === undefined) {
 		selected.value = null
@@ -478,7 +475,7 @@ function land(id: string, target: string, part: number): Landing | null {
 function drop(id: string, to: Landing): void {
 	const [kind, rest = '', path = ''] = to.id.split(':')
 	if (kind === 'new') {
-		putNew(all, id, Number(rest), layers.value, used.value)
+		putBetween(all, id, Number(rest), null, layers.value, used.value, () => now.value)
 	} else if (kind === 'group') {
 		put(all, id, rest)
 	} else if (kind === 'inner') {
@@ -486,7 +483,7 @@ function drop(id: string, to: Landing): void {
 	} else {
 		put(all, id, placeOf(to.id)!, to.id, to.where === 'after')
 	}
-	settle()
+	tidy()
 	say(id)
 }
 
@@ -495,8 +492,8 @@ function drop(id: string, to: Landing): void {
  * @param by -1 towards the body, 1 away from it
  */
 async function moveBy(id: string, by: -1 | 1): Promise<void> {
-	step(all, id, by, layers.value, used.value)
-	settle()
+	step(all, id, by, layers.value, used.value, (index) => putBetween(all, id, index, by, layers.value, used.value, () => now.value))
+	tidy()
 	say(id)
 	// What moves in the page loses the focus.
 	await nextTick()
@@ -563,9 +560,9 @@ function usualOf(member: ComboMember): Usual | null {
 function addMember(fields: Partial<ComboMember> & Pick<ComboMember, 'type'>): void {
 	const member: ComboMember = { id: newId(), missing: false, item: null, item_wardrobe: null, combo: null, combo_wardrobe: null, category: null, layer: null, keep_layers: true, placement: null, ...fields }
 	add(all, member, usualOf(member))
-	settle()
+	tidy()
 	// It would be in the outfit unseen.
-	hidden.value = hidden.value.filter((key) => key !== placeOf(member.id))
+	hidden.value = hidden.value.filter((key) => !all.levels.some((level) => level.key === key && within(all, level).some((piece) => piece.member.id === member.id)))
 	selected.value = member.id
 	say(member.id)
 }
@@ -578,7 +575,7 @@ function addMember(fields: Partial<ComboMember> & Pick<ComboMember, 'type'>): vo
 function takeAway(id: string): void {
 	const name = nameOf(all.pieces.find((piece) => piece.member.id === id)!.member)
 	takeOut(all, id)
-	settle()
+	tidy()
 	said.value = t('wardrobe', '{name} is taken out', { name })
 }
 
@@ -675,7 +672,7 @@ async function writeLayers(): Promise<ComboMember[]> {
 	} finally {
 		// Also if something failed: trying again goes on from here.
 		refresh(all, ids, layers.value)
-		settle()
+		tidy()
 	}
 	return members
 }
@@ -744,7 +741,7 @@ function arrange(combo: Combo): void {
 		const usual = usualOf(member) ?? (member.layer === null && at !== null ? { layer: at.id, wardrobe: at.wardrobe, position: at.position } : null)
 		add(all, { ...member }, usual, named?.position ?? null)
 	}
-	settle()
+	tidy()
 }
 
 /**
