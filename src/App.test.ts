@@ -70,23 +70,66 @@ test('going from one outfit to another shows the other', async () => {
 	expect(wrapper.find('h2').text()).toBe('Tuesday')
 })
 
-test('another choice of what to show leaves an item that is being added alone', async () => {
+test('another choice of what to show leaves every form as it is', async () => {
+	const w = dressed()
+	w.server.share({ id: 'bob', display_name: 'Bob' })
+	const own = w.shirt.wardrobe
+	const photo = w.server.rows.photos[0]!
+	const wear = w.server.seed('wear-events', { date: '2026-03-11', items: [{ item: w.shirt.id }] })
+	const bag = w.server.seed('packing-lists', { name: 'Gym bag' })
+	const { wrapper, router } = await show(App, w.server)
+	for (const path of [
+		'/items/new',
+		`/items/${own}/${w.shirt.id}`,
+		`/items/${own}/${w.shirt.id}/edit`,
+		`/photos/${own}/${photo.id}/mask`,
+		`/photos/${own}/${photo.id}/pretty`,
+		'/outfits/new',
+		`/outfits/${own}/${w.outfit.id}`,
+		`/outfits/${own}/${w.outfit.id}/edit`,
+		`/outfits/${own}/${w.outfit.id}/wear`,
+		'/calendar/new',
+		`/calendar/${own}/${wear.id}`,
+		`/packing-lists/${own}/${bag.id}`,
+		'/categories',
+		'/storage-places',
+		'/care-kinds',
+		'/sharing',
+		'/settings',
+		'/admin/prettifier',
+	]) {
+		await router.push(path)
+		await flushPromises()
+		const page = wrapper.find('.wdr-page').element
+		const scope = field(wrapper, 'Show')
+		await scope.setValue(scope.element.value === 'mine' ? 'all' : 'mine')
+		await flushPromises()
+		expect(wrapper.find('.wdr-page').element === page, path).toBe(true)
+	}
+
+	// What was entered is there, and not only the page.
+	await router.push(`/items/${own}/${w.shirt.id}/edit`)
+	await flushPromises()
+	await field(wrapper, 'Name').setValue('Checked shirt')
+	await field(wrapper, 'Show').setValue('mine')
+	await field(wrapper, 'Show').setValue('all')
+	await flushPromises()
+	expect(field(wrapper, 'Name').element.value).toBe('Checked shirt')
+})
+
+test('another choice of what to show is followed at once by the lists', async () => {
 	const w = dressed()
 	w.server.share({ id: 'bob', display_name: 'Bob' })
 	const { wrapper, router } = await show(App, w.server)
-	await router.push('/items/new')
-	await flushPromises()
-	await field(wrapper, 'Name').setValue('Felt hat')
-	const form = wrapper.find('.wdr-add').element
-	await field(wrapper, 'Show').setValue('mine')
-	await flushPromises()
-	expect(wrapper.find('.wdr-add').element).toBe(form)
-	expect(field(wrapper, 'Name').element.value).toBe('Felt hat')
-
-	// What was chosen holds for the lists that come after it.
-	await router.push('/items')
-	await flushPromises()
-	expect(w.server.sent('GET', /^\/items$/).query.mine).toBe(true)
+	for (const [path, asked] of [['/items', /^\/items$/], ['/outfits', /^\/combos$/], ['/calendar', /^\/wear-events$/], ['/packing-lists', /^\/packing-lists$/], ['/statistics', /^\/statistics$/]] as const) {
+		await field(wrapper, 'Show').setValue('all')
+		await router.push(path)
+		await flushPromises()
+		expect(w.server.sent('GET', asked).query.mine, path).toBeUndefined()
+		await field(wrapper, 'Show').setValue('mine')
+		await flushPromises()
+		expect(w.server.sent('GET', asked).query.mine, path).toBe(true)
+	}
 })
 
 test('an administrator is offered the settings of the prettifier, nobody else is', async () => {
