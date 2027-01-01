@@ -22,6 +22,7 @@ use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFolder;
 use OCP\Files\Storage\IStorage;
 use OCP\IConfig;
+use OCP\Lock\LockedException;
 
 /**
  * Where the files of the photos are (docs/spec.md §6): originals, masks
@@ -99,21 +100,38 @@ class PhotoFiles {
 			$file = $folder->nodeExists($name) ? $folder->get($name) : null;
 			if ($file instanceof File && $this->keeps) {
 				$this->old[] = $file;
-				$file = $folder->newFile(bin2hex(random_bytes(4)) . '-' . $name);
+				$file = $this->newFile($folder, bin2hex(random_bytes(4)) . '-' . $name, $data);
 				$this->renamed[] = ['file' => $file, 'name' => $name];
-				$this->made($file, false);
 			} elseif ($file === null) {
-				$file = $folder->newFile($name);
-				$this->made($file, false);
-			}
-			if (!$file instanceof File) {
+				$file = $this->newFile($folder, $name, $data);
+			} elseif ($file instanceof File) {
+				$file->putContent($data);
+			} else {
 				throw new NotPermittedException();
 			}
-			$file->putContent($data);
 			return (int)$file->getId();
 		} catch (NotPermittedException|NotFoundException|\OCP\Files\NotEnoughSpaceException|\OCP\Files\InvalidPathException $e) {
 			throw new ApiException(Http::STATUS_INSUFFICIENT_STORAGE, 'storage_failed', 'The file could not be stored in the owner\'s files.');
 		}
+	}
+
+	/**
+	 * Makes a file with its content in one step: an empty one is made by
+	 * touching it, where the server hides that something is locked.
+	 */
+	private function newFile(Folder $folder, string $name, string $data): File {
+		try {
+			$file = $folder->newFile($name, $data);
+		} catch (\Throwable $e) {
+			if ($this->keeps && !$e instanceof LockedException) {
+				// A part of it may be there, as on a full disk. Not if it
+				// was locked: what is there then is someone else's.
+				$this->made[] = ['storage' => $folder->getStorage(), 'path' => ltrim($folder->getInternalPath() . '/' . $name, '/'), 'folder' => false];
+			}
+			throw $e;
+		}
+		$this->made($file, false);
+		return $file;
 	}
 
 	private function made(Node $node, bool $folder): void {

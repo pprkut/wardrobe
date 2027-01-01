@@ -94,4 +94,10 @@ test('an archive is imported with a choice for what is there already, and what w
 	await flushPromises()
 	expect(wrapper.find('[role="status"]').text()).toBe('The file is not an archive of a wardrobe.')
 	expect(wrapper.find('table').exists()).toBe(false)
+
+	// Nor is it the archive's fault if the files are in use.
+	w.server.fail('POST', /^\/import$/, 423, { code: 'files_locked', message: 'The files are in use at the moment. Try again.' })
+	await wrapper.findAll('form')[1]!.trigger('submit')
+	await flushPromises()
+	expect(wrapper.find('[role="status"]').text()).toBe('The files are in use at the moment. Wait a little and try again.')
 })

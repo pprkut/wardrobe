@@ -1175,11 +1175,6 @@ Measured:
 - 170 tests of the web UI, all passing. `just web-smoke` adds its first
   item from a photo, a category and one click.
 
-Open: once in several runs of `just web-smoke` the import answered with an
-error 500, as Nextcloud had a file locked (`LockedException`, which the app
-doesn't handle). Two runs after it passed. What held the lock isn't known.
-An import could say that files are in use and to try again.
-
 Needs the maintainer: taking a photo with a real phone's camera. The tests
 only show that the browser is asked for it.
 
@@ -1254,11 +1249,6 @@ one: combos that several others hold were asked for again and again, a piece
 could be moved so far out that the outfit couldn't be saved, and Enter on a
 layer's checkbox saved it.
 
-Open: combos that hold nothing and are nested in each other, twice each,
-count as 0 for the server's limit, and `GET /combos/{id}/items` walks through
-all of them: 0.28 s at 18 levels and 0.49 s at 19, double with each level. The
-web UI skips them. The server should, too.
-
 Open: an item that is also in a combo of the outfit can't always be moved in
 front of it. Where neither has a placement the copy in the combo is drawn
 instead, which the editor says. `numbered()` in `layers.ts` wants one order
@@ -1274,3 +1264,19 @@ Needs the maintainer: a look at the editor with real photos, and on a phone
 (`just serve`): whether scaling and turning with a finger works well, and
 whether the page scrolls as expected around the pieces. `just web-smoke`
 swipes on an empty part of the picture, in an emulated window only.
+
+### Limits of the server — `server-limits`
+
+Two things the review of the web UI found:
+
+- `GET /combos/{id}/items` took combos apart that hold nothing but each other,
+  which the limit of 1000 things doesn't count, in twice the time for each
+  level. So did a block in a block in a block around something without a
+  layer, as each was walked twice. Both are fast now, in the web UI, too.
+- Where Nextcloud had files locked, an import or an upload of a photo answered
+  with an error 500. Now it is 423 `files_locked`, and the web UI says to try
+  again. An import whose files can't be stored says so, and no longer that
+  the archive isn't valid. What held the lock in `just web-smoke` isn't
+  known; the log has a warning with the place when it happens.
+
+The tests lock the folder from another process, and nest combos 40 levels deep.

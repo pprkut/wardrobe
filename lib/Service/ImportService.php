@@ -502,6 +502,10 @@ class ImportService {
 	 * An error of a service, with the place in the archive it is about.
 	 */
 	private function located(ApiException $e, string $name, string $uuid): ApiException {
+		if ($e->getStatus() >= Http::STATUS_INTERNAL_SERVER_ERROR) {
+			// Nothing is wrong with the archive.
+			return $e;
+		}
 		$body = $e->toBody();
 		$fields = [];
 		foreach (is_array($body['fields'] ?? null) ? $body['fields'] : [] as $field => $message) {

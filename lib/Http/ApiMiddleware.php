@@ -15,6 +15,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Middleware;
+use OCP\Lock\LockedException;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -47,6 +48,15 @@ class ApiMiddleware extends Middleware {
 		}
 		if ($exception instanceof ApiException) {
 			return ApiResponse::json($exception->toBody(), $exception->getStatus());
+		}
+		if ($exception instanceof LockedException) {
+			// Someone else is at the same files, and is done soon. Its
+			// message has the path of the file.
+			$this->logger->warning('Wardrobe: files were locked in ' . $methodName . ': ' . self::describe($exception), ['app' => 'wardrobe']);
+			return ApiResponse::json(
+				['code' => 'files_locked', 'message' => 'The files are in use at the moment. Try again.'],
+				Http::STATUS_LOCKED,
+			);
 		}
 		// The exception's own message may quote data (a database error quotes
 		// the values), and so may the arguments in its trace. Neither goes to

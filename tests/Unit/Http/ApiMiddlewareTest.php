@@ -16,6 +16,7 @@ use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\IRequest;
+use OCP\Lock\LockedException;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -63,6 +64,24 @@ final class ApiMiddlewareTest extends TestCase {
 		self::assertInstanceOf(JSONResponse::class, $response);
 		self::assertSame(500, $response->getStatus());
 		self::assertSame(['code' => 'internal_error', 'message' => 'An unexpected error happened.'], $response->getData());
+	}
+
+	public function testALockedFileIsSaidToBeInUseWithoutItsPath(): void {
+		$logged = [];
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects(self::never())->method('error');
+		$logger->expects(self::once())->method('warning')->willReturnCallback(
+			function (string $message, array $context) use (&$logged): void {
+				$logged = [$message, $context];
+			},
+		);
+
+		$response = (new ApiMiddleware($logger))->afterException($this->apiController(), 'import', new LockedException('files/a-private-name'));
+
+		self::assertInstanceOf(JSONResponse::class, $response);
+		self::assertSame(423, $response->getStatus());
+		self::assertSame(['code' => 'files_locked', 'message' => 'The files are in use at the moment. Try again.'], $response->getData());
+		self::assertStringNotContainsString('private', print_r($logged, true));
 	}
 
 	public function testOtherControllersAreLeftAlone(): void {
