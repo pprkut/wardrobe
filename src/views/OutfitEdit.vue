@@ -90,7 +90,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 									:class="{ 'wdr-tree__entry--inside': over?.row === group.key }"
 									:data-piece="group.key">
 									<label v-if="group.level !== null" class="wdr-check">
-										<input type="checkbox" :checked="!hidden.includes(group.level)" @change="toggleLayer(group.level)">
+										<!-- Enter would save the outfit, here as well as below. -->
+										<input
+											type="checkbox"
+											:checked="!hidden.includes(group.level)"
+											@keydown.enter.prevent
+											@change="toggleLayer(group.level)">
 										<strong>{{ group.name }}</strong>
 									</label>
 									<strong v-else>{{ group.name }}</strong>
@@ -177,7 +182,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 					</div>
 					<div class="wdr-field">
 						<label class="wdr-check">
-							<input v-model="form.listed" type="checkbox">
+							<input v-model="form.listed" type="checkbox" @keydown.enter.prevent>
 							{{ t('wardrobe', 'Show in the list of outfits (otherwise it is a building block for other outfits)') }}
 						</label>
 					</div>

@@ -10,19 +10,20 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 			<legend class="wdr-hidden">
 				{{ t('wardrobe', 'What to add') }}
 			</legend>
+			<!-- Enter would save the outfit, here and in the search. -->
 			<label v-for="(label, one) in kinds" :key="one" class="wdr-check">
 				<input
 					v-model="kind"
 					type="radio"
 					name="wdr-picker-kind"
-					:value="one">
+					:value="one"
+					@keydown.enter.prevent>
 				{{ label }}
 			</label>
 		</fieldset>
 		<div class="wdr-picker__filters">
 			<div class="wdr-field">
 				<label for="wdr-picker-q">{{ t('wardrobe', 'Search') }}</label>
-				<!-- Enter would save the outfit. -->
 				<input
 					id="wdr-picker-q"
 					v-model="q"
