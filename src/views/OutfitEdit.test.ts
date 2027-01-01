@@ -534,6 +534,28 @@ test.each([1, 2, 3, 4, 5, 6, 7, 8])('opening and saving changes nothing in the p
 	expect(after).toEqual(before)
 })
 
+test('a combo that is too large has no picture, and can\'t be added', async () => {
+	const w = dressed()
+	let last = w.block.id as string
+	for (let i = 1; i <= 30; i++) {
+		last = w.server.seed('combos', { name: `Nested ${i}`, members: [{ id: id(), type: 'combo', combo: last }, { id: id(), type: 'combo', combo: last }] }).id
+	}
+	// What holds the outfit itself can't be added, at any depth.
+	w.server.seed('combos', { name: 'Around it', members: [{ id: id(), type: 'combo', combo: w.outfit.id }] })
+	w.server.seed('combos', { name: 'Further around it', members: [{ id: id(), type: 'combo', combo: w.server.rows.combos.at(-1)!.id }] })
+	const { wrapper } = await show(OutfitEdit, w.server, { wardrobe: OWN, id: w.outfit.id })
+	const before = names(wrapper)
+	await field(wrapper, 'Combos').setValue(true)
+	expect(wrapper.findAll('.wdr-pick').filter((choice) => /around|Walk/.test(choice.attributes('title')!))).toEqual([])
+	expect(wrapper.find('.wdr-pick[title="Nested 30"]').findAll('.wdr-outfit__member')).toHaveLength(0)
+	expect(wrapper.find('.wdr-pick[title="Nested 2"]').findAll('.wdr-outfit__member').length).toBeGreaterThan(0)
+	await pick(wrapper, 'Nested 30')
+	expect(wrapper.find('.wdr-error').text()).toBe('An outfit can hold at most 1000 things, counted through the combos in it.')
+	expect(names(wrapper)).toEqual(before)
+	await pick(wrapper, 'Rainy basics')
+	expect(wrapper.find('.wdr-error').text()).toBe('')
+})
+
 test('a combo that is added is seen, also where its layers were hidden', async () => {
 	const w = dressed()
 	const { wrapper } = await show(OutfitEdit, w.server)

@@ -24,7 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				</div>
 			</header>
 			<p role="status" aria-live="polite" class="wdr-error">
-				{{ task.error.value }}
+				{{ task.error.value || full }}
 			</p>
 			<!-- What is changed while it is saved would be lost. -->
 			<div class="wdr-editor" :inert="task.busy.value">
@@ -202,6 +202,7 @@ import { ApiError } from '../api/api.ts'
 import { useDrag } from '../drag.ts'
 import { t } from '../l10n.ts'
 import { draft, drawable, everything, inDrawnOrder, keepFirst, putBetween, settle } from '../outfit/draft.ts'
+import { MAX_ENTRIES, tooLarge } from '../outfit/flat.ts'
 import { add, agree, BLOCKS, fits, LOOSE, piecesIn, plan, put, refresh, splits, step, take as takeOut, within } from '../outfit/layers.ts'
 import { layout } from '../outfit/layout.ts'
 import { cutout } from '../photos.ts'
@@ -254,6 +255,8 @@ const all = reactive<Arrangement>({ levels: [], pieces: [] })
 const hidden = ref<string[]>([])
 /** The member that is selected in the picture and in the list. */
 const selected = ref<string | null>(null)
+/** Why something wasn't added. */
+const full = ref('')
 /** Where a piece went, for who can't see it. */
 const said = ref('')
 const layerList = ref<HTMLElement | null>(null)
@@ -287,8 +290,21 @@ const now = computed(() => draft(store, {
 const order = computed(() => layout(now.value.outfit.members).map((placed) => placed.path.join('/')))
 /** Every combo with its picture. */
 const pictures = computed(() => new Map(combos.value.map((combo) => [`${combo.wardrobe}/${combo.id}`, drawable(store, combo, known.value)])))
+/** The combos that are this one, or have it in them at any depth. */
+const holding = computed(() => {
+	const found = new Set(combos.value.filter((combo) => combo.id === outfitId))
+	for (let size = 0; size !== found.size;) {
+		size = found.size
+		for (const combo of combos.value) {
+			if (!found.has(combo) && combo.members.some((member) => member.type === 'combo' && found.has(known.value.combo(member.combo_wardrobe ?? combo.wardrobe, member.combo ?? '')!))) {
+				found.add(combo)
+			}
+		}
+	}
+	return found
+})
 /** The combos that can be in this one: not itself, nor one that holds it. */
-const usable = computed(() => combos.value.filter((combo) => !holds(combo, [])).map((combo) => pictures.value.get(`${combo.wardrobe}/${combo.id}`)!))
+const usable = computed(() => combos.value.filter((combo) => !holding.value.has(combo)).map((combo) => pictures.value.get(`${combo.wardrobe}/${combo.id}`)!))
 /** What is in it, for who chooses more. */
 const taken = computed(() => {
 	const result = new Map<string, string | true>()
@@ -354,19 +370,6 @@ function placeOf(id: string): string | undefined {
  */
 function refOf(member: ComboMember): string {
 	return member.type === 'item' ? `${member.item_wardrobe ?? home.value}/${member.item}` : `${member.combo_wardrobe ?? home.value}/${member.combo}`
-}
-
-/**
- * Whether a combo is this one, or has it in it.
- *
- * @param combo the combo
- * @param above the combos it is in
- */
-function holds(combo: Combo, above: Combo[]): boolean {
-	return combo.id === outfitId || (!above.includes(combo) && combo.members.some((member) => {
-		const inner = member.type === 'combo' ? known.value.combo(member.combo_wardrobe ?? combo.wardrobe, member.combo ?? '') : undefined
-		return inner !== undefined && holds(inner, [...above, combo])
-	}))
 }
 
 /**
@@ -563,6 +566,13 @@ function usualOf(member: ComboMember): Usual | null {
  */
 function addMember(fields: Partial<ComboMember> & Pick<ComboMember, 'type'>): void {
 	const member: ComboMember = { id: newId(), missing: false, item: null, item_wardrobe: null, combo: null, combo_wardrobe: null, category: null, layer: null, keep_layers: true, placement: null, ...fields }
+	// The server would refuse it, and the picture couldn't be drawn.
+	full.value = tooLarge({ id: outfitId, wardrobe: home.value, members: [...all.pieces.map((piece) => piece.member), member] }, known.value)
+		? t('wardrobe', 'An outfit can hold at most {count} things, counted through the combos in it.', { count: MAX_ENTRIES })
+		: ''
+	if (full.value !== '') {
+		return
+	}
 	add(all, member, usualOf(member))
 	tidy()
 	// It would be in the outfit unseen.
@@ -580,6 +590,7 @@ function takeAway(id: string): void {
 	const name = nameOf(all.pieces.find((piece) => piece.member.id === id)!.member)
 	takeOut(all, id)
 	tidy()
+	full.value = ''
 	said.value = t('wardrobe', '{name} is taken out', { name })
 }
 

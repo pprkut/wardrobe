@@ -636,7 +636,8 @@
     "From the outermost in. Drag a piece into another layer, or between two layers to make a new one. On the keyboard, Alt with the arrow up or down moves it. A layer that isn't ticked is hidden while you look.": "Von außen nach innen. Ziehe ein Teil in eine andere Lage oder zwischen zwei Lagen, um eine neue zu machen. Mit der Tastatur verschiebt Alt mit Pfeil nach oben oder unten. Eine Lage ohne Häkchen ist ausgeblendet, solange du hier bist.",
     "Also in a combo, and shown there": "Auch in einer Kombination und dort gezeigt",
     "{name} is taken out": "{name} ist herausgenommen",
-    "From the outermost in. A layer that isn't ticked is left out of the picture.": "Von außen nach innen. Eine Lage ohne Häkchen fehlt im Bild."
+    "From the outermost in. A layer that isn't ticked is left out of the picture.": "Von außen nach innen. Eine Lage ohne Häkchen fehlt im Bild.",
+    "An outfit can hold at most {count} things, counted through the combos in it.": "Ein Outfit kann höchstens {count} Dinge enthalten, einschließlich derer in den Kombinationen darin."
   },
   "pluralForm": "nplurals=2; plural=(n != 1);"
 }

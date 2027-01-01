@@ -259,7 +259,9 @@ export class FakeServer implements Transport {
 		if (collection === 'combos' && third === 'items') {
 			return existing === undefined
 				? { status: 404, data: { code: 'not_found', message: 'Not found.' } }
-				: { status: 200, data: this.flat(existing) }
+				: this.size(existing) > 1000
+					? { status: 409, data: { code: 'combo_too_large', message: 'The combo holds more than 1000 things, counted through the combos in it.' } }
+					: { status: 200, data: this.flat(existing) }
 		}
 		if ((third === 'original' || third === 'mask') && method === 'PUT' && existing !== undefined) {
 			const file = options.body as Blob
@@ -402,6 +404,25 @@ export class FakeServer implements Transport {
 			}
 		}
 		return row
+	}
+
+	/**
+	 * How many things a combo holds, counted through the combos in it, up
+	 * to a little above the server's limit.
+	 *
+	 * @param combo the combo
+	 * @param sizes of the combos that were counted already
+	 */
+	private size(combo: Row, sizes = new Map<unknown, number>()): number {
+		if (!sizes.has(combo.id)) {
+			sizes.set(combo.id, 0)
+			const counts = (combo.members as Array<Record<string, unknown>>).map((member) => {
+				const inner = this.rows.combos.find((row) => row.id === member.combo)
+				return inner === undefined ? 1 : this.size(inner, sizes)
+			})
+			sizes.set(combo.id, Math.min(1001, counts.reduce((sum, count) => sum + count, 0)))
+		}
+		return sizes.get(combo.id)!
 	}
 
 	/**
@@ -554,7 +575,7 @@ export class FakeServer implements Transport {
 
 	private present(collection: Collection, row: Row): Row {
 		if (collection === 'combos') {
-			const flat = this.flat(row)
+			const flat = this.size(row) > 1000 ? { items: [], missing: [] } : this.flat(row)
 			return { ...row, unavailable_items: flat.items.filter((entry) => entry.state === 'retired').length + flat.missing.length }
 		}
 		if (collection !== 'items') {

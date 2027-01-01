@@ -42,6 +42,17 @@ test('the outfits are listed as pictures, and the building blocks on request', a
 	expect(wrapper.findAll('.wdr-card a').map((link) => link.text())).toEqual(['Rainy basics'])
 })
 
+test('a combo that grew too large is listed without a picture, next to the others', async () => {
+	const w = dressed()
+	let last = w.block.id as string
+	for (let i = 1; i <= 10; i++) {
+		last = w.server.seed('combos', { name: `Nested ${i}`, listed: i === 10, members: [{ type: 'combo', combo: last }, { type: 'combo', combo: last }] }).id
+	}
+	const { wrapper } = await show(OutfitsView, w.server)
+	expect(wrapper.findAll('.wdr-card').map((card) => [card.find('a').text(), card.findAll('.wdr-outfit__member').length])).toEqual([['Nested 10', 0], ['Walk in the rain', 4]])
+	expect(wrapper.find('[role="status"]').text()).toBe('2 found')
+})
+
 test('an empty list and a failure are said', async () => {
 	const w = dressed()
 	w.server.rows.combos.splice(0)

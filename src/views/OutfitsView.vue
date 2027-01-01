@@ -69,8 +69,9 @@ import { RouterLink } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import OutfitPicture from '../components/OutfitPicture.vue'
 import SharedMark from '../components/SharedMark.vue'
+import { ApiError } from '../api/api.ts'
 import { n, t } from '../l10n.ts'
-import { loadOutfit } from '../outfit/load.ts'
+import { assemble, loadOutfit } from '../outfit/load.ts'
 import { useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 
@@ -98,6 +99,23 @@ const status = computed(() => {
 })
 
 /**
+ * A combo with what its picture needs. One that grew too large, by what is
+ * in it, is listed without a picture, as the others are still there.
+ *
+ * @param combo the combo
+ */
+async function picture(combo: Combo): Promise<Outfit> {
+	try {
+		return await loadOutfit(store.api, store, combo.wardrobe, combo.id)
+	} catch (error) {
+		if (error instanceof ApiError && error.code === 'combo_too_large') {
+			return assemble(store, combo, { items: [], slots: [], missing: [] }, { item: () => undefined, combo: () => undefined })
+		}
+		throw error
+	}
+}
+
+/**
  * Reads the combos that the filters leave, each with what its picture
  * needs.
  */
@@ -106,7 +124,7 @@ async function load(): Promise<void> {
 	const mine = asked
 	await task.run(async () => {
 		const combos = await store.api.all<Combo>('/combos', { listed: !blocks.value, q: q.value, tag: tag.value, mine: store.mine })
-		const read = await Promise.all(combos.map((combo) => loadOutfit(store.api, store, combo.wardrobe, combo.id)))
+		const read = await Promise.all(combos.map(picture))
 		// An answer to an earlier question must not replace a later one.
 		if (mine !== asked) {
 			return
