@@ -493,46 +493,226 @@ button.wdr-tree__handle {
 	padding-block: 2px;
 }
 
-/* What it is made of stays in sight while something is added. */
-.wdr-outfit-edit {
+/* The editor: the picture with its layers beside it, and what to choose from. */
+.wdr-editor {
 	display: grid;
-	gap: calc(var(--default-grid-baseline) * 4) calc(var(--default-grid-baseline) * 8);
+	gap: calc(var(--default-grid-baseline) * 4) calc(var(--default-grid-baseline) * 6);
 	align-items: start;
 }
 
-@media (width >= 1100px) {
-	.wdr-outfit-edit {
-		grid-template-columns: minmax(300px, 440px) minmax(0, 800px);
-	}
-
-	.wdr-outfit-edit__pieces {
-		grid-row: 1 / span 2;
-		grid-column: 2;
-	}
+.wdr-editor > * {
+	min-width: 0;
 }
 
-.wdr-outfit-edit .wdr-group .wdr-row > .wdr-field {
-	flex: 1;
+.wdr-editor h3 {
+	margin-block-start: 0;
 }
 
-.wdr-outfit-edit .wdr-form .wdr-field > input:not([type='checkbox']),
-.wdr-outfit-edit .wdr-group .wdr-row select {
+.wdr-editor__name {
+	max-width: 480px;
+}
+
+.wdr-editor__picture {
 	width: 100%;
+	max-width: 420px;
+	justify-self: center;
 }
 
-.wdr-outfit-edit .wdr-group .wdr-row {
-	align-items: end;
+.wdr-editor__picture > .wdr-hint {
+	margin-block: calc(var(--default-grid-baseline) * 2);
 }
 
-/* The layers of an outfit, from the body outwards. */
+.wdr-editor__more {
+	max-width: 480px;
+}
+
+/* One below the other: less to scroll past between the choice and the picture. */
+@media (width < 800px) {
+	.wdr-editor .wdr-picker__grid,
+	.wdr-editor .wdr-picker__list {
+		max-height: 40vh;
+	}
+}
+
+@media (width >= 800px) {
+	.wdr-editor {
+		grid-template:
+			'name name'
+			'picture layers'
+			'picker picker'
+			'more more' / minmax(0, 1fr) minmax(0, 1fr);
+	}
+
+	.wdr-editor__name {
+		grid-area: name;
+	}
+
+	.wdr-editor__picture {
+		grid-area: picture;
+	}
+
+	.wdr-editor__layers {
+		grid-area: layers;
+	}
+
+	.wdr-editor__picker {
+		grid-area: picker;
+	}
+
+	.wdr-editor__more {
+		grid-area: more;
+	}
+}
+
+@media (width >= 1200px) {
+	.wdr-editor {
+		grid-template:
+			'name name name'
+			'picker picture layers'
+			'more more more' / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+	}
+}
+
+.wdr-picker {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--default-grid-baseline) * 2);
+}
+
+.wdr-picker__filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--default-grid-baseline) * 2);
+}
+
+.wdr-picker__filters > .wdr-field {
+	flex: 1 1 130px;
+}
+
+.wdr-editor .wdr-editor__name > input,
+.wdr-editor__more .wdr-field > input:not([type='checkbox']),
+.wdr-editor .wdr-picker__filters > .wdr-field > input,
+.wdr-editor .wdr-picker__filters > .wdr-field > select {
+	width: 100%;
+	min-width: 0;
+}
+
+.wdr-picker > .wdr-row {
+	gap: 0 calc(var(--default-grid-baseline) * 4);
+}
+
+.wdr-editor .wdr-picker > .wdr-row > .wdr-check,
+.wdr-editor .wdr-levels .wdr-check {
+	min-height: 28px;
+	margin: 0;
+}
+
+/* It scrolls by itself, so that the picture stays in sight. */
+.wdr-picker__grid,
+.wdr-picker__list {
+	max-height: 65vh;
+	overflow-y: auto;
+	list-style: none;
+	padding: 2px;
+}
+
+.wdr-picker__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+	gap: calc(var(--default-grid-baseline) * 2);
+}
+
+.wdr-picker__grid > li {
+	display: flex;
+	min-width: 0;
+}
+
+/* Nextcloud paints every button; these are pictures. */
+.wdr-picker__grid button.wdr-pick {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 2px;
+	width: 100%;
+	margin: 0;
+	padding: 4px;
+	font-weight: normal;
+	text-align: center;
+	color: var(--color-main-text);
+	background: var(--color-main-background);
+	border: 2px solid var(--color-border);
+	border-radius: var(--border-radius-large);
+}
+
+.wdr-picker__grid button.wdr-pick:hover:not(:disabled) {
+	border-color: var(--color-border-maxcontrast);
+}
+
+.wdr-picker__grid button.wdr-pick[aria-pressed='true'] {
+	border-color: var(--color-primary-element);
+	background: var(--color-primary-element-light);
+	color: var(--color-primary-element-light-text);
+}
+
+.wdr-picker__grid button.wdr-pick:focus-visible {
+	outline: 2px solid var(--color-main-text);
+}
+
+.wdr-pick__picture {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	aspect-ratio: 1;
+	object-fit: contain;
+}
+
+.wdr-pick__picture--none::before {
+	content: '–';
+	color: var(--color-text-maxcontrast);
+}
+
+.wdr-pick__outfit {
+	pointer-events: none;
+}
+
+.wdr-pick__name {
+	font-size: var(--font-size-small, 13px);
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+/* The layers of an outfit, the outermost first. */
 .wdr-levels {
 	border: 1px solid var(--color-border);
 	border-radius: var(--border-radius-large);
 }
 
 .wdr-levels__head {
-	display: block;
 	padding: 2px 8px;
+}
+
+/* In line with what has a handle. */
+.wdr-levels .wdr-levels__entry--inner {
+	padding-inline-start: 46px;
+}
+
+.wdr-levels .wdr-levels__entry--selected {
+	background: var(--color-background-hover);
+}
+
+/* As wide for a wide thing as for a high one, so the names are in line. */
+.wdr-levels__picture {
+	flex: none;
+	width: 36px;
+	height: 48px;
+	pointer-events: none;
+}
+
+.wdr-levels__picture img {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
 }
 
 /* Between two layers: where a new one is made. */
@@ -564,10 +744,6 @@ button.wdr-tree__handle {
 
 .wdr-levels .wdr-tree__handle {
 	min-height: 0;
-}
-
-.wdr-levels > section > .wdr-hint {
-	padding: 0 8px 6px;
 }
 
 .wdr-levels__name {

@@ -159,10 +159,10 @@ async function outfits(page, shot, loaded) {
 		return images.length > 0 && images.every((image) => image.complete && image.naturalWidth > 0)
 	})
 	const part = (name) => page.locator('.wdr-outfit').first().screenshot({ path: `${out}/${name}.png` })
-	const combo = () => page.evaluate(async (id) => {
+	const combo = (wanted = page.url().split('/').pop()) => page.evaluate(async (id) => {
 		const response = await fetch(`${window.OC.generateUrl('/apps/wardrobe/api/v1')}/combos/${id}`, { headers: { requesttoken: window.OC.requestToken } })
 		return response.json()
-	}, page.url().split('/').pop())
+	}, wanted)
 
 	// The mask editor, on the photo of the first item: paint, undo, save.
 	await page.goto(`${base}/index.php/apps/wardrobe/#/items`)
@@ -200,24 +200,92 @@ async function outfits(page, shot, loaded) {
 	expect(cut[0] < 300 * 0.9 && cut[1] < 400 * 0.9 && cut[0] > 100, `The cut-out is ${cut.join('x')}.`)
 	await shot('item-cut-out')
 
-	// An outfit made with the editor: items, and a slot for the shoes.
+	// An outfit made in the editor from nothing, by pictures only: items,
+	// the cap by keyboard, and a place for shoes.
 	await page.click('a:has-text("Outfits")')
 	await pictures()
 	await shot('outfits')
 	await page.click('a:has-text("New outfit")')
+	await loaded('.wdr-pick img')
+	await shot('outfit-editor-empty')
+	for (const key of ['tshirt', 'jeans', 'jacket']) {
+		await page.click(`button.wdr-pick[title="${GARMENTS[key].name}"]`)
+	}
+	await page.selectOption('#wdr-picker-category', { label: 'Clothing › Headwear › Caps' })
+	expect(await page.locator('.wdr-pick').count() === 1, 'The category of caps shows more than the cap.')
+	await page.focus('button.wdr-pick[title="Cap"]')
+	await page.keyboard.press('Enter')
+	await page.selectOption('#wdr-picker-category', '')
+	await page.check('label:has-text("Any of a category") input')
+	await page.fill('#wdr-picker-q', 'shoes')
+	await page.click('button[aria-label="Add a place for: Shoes"]')
+	await page.fill('#wdr-picker-q', '')
+	await page.check('label:text-is("Items") input')
+	await pictures()
+	const piece = (name) => page.locator(`button.wdr-outfit__member[aria-label^="${name}"]`)
+	const order = () => page.$$eval('.wdr-outfit__member', (pieces) => pieces.map((one) => one.dataset.path))
+	const where = () => page.$$eval('.wdr-outfit__member', (pieces) => pieces.map((one) => [one.dataset.path, one.getAttribute('style')]))
+	expect((await order()).length === 5, 'The picture in the editor has not five pieces.')
+	await shot('outfit-editor')
+	await shot('outfit-editor-wide', 1920)
+	await shot('outfit-editor-narrow', 400)
+
+	// The jacket is dragged aside, made smaller by its corner and turned;
+	// the jeans are moved by keyboard. Nothing of it is stored.
+	// Nextcloud's navigation slides back after the narrow window.
+	let frame = null
+	await until(async () => {
+		const last = JSON.stringify(frame)
+		frame = await page.locator('.wdr-editor__picture .wdr-outfit').boundingBox()
+		return JSON.stringify(frame) === last
+	}, 'The picture in the editor does not come to rest.')
+	const pull = async (from, dx, dy) => {
+		const box = await from.boundingBox()
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+		await page.mouse.down()
+		await page.mouse.move(box.x + box.width / 2 + frame.width * dx, box.y + box.height / 2 + frame.height * dy, { steps: 6 })
+		await page.mouse.up()
+	}
+	const first = await order()
+	await pull(piece('Rain jacket'), 0.2, 0.1)
+	const large = (await piece('Rain jacket').boundingBox()).width
+	await pull(page.locator('.wdr-outfit__grip--scale'), -0.06, -0.05)
+	expect((await piece('Rain jacket').boundingBox()).width < large * 0.95, 'Pulling the corner in made nothing smaller.')
+	await pull(page.locator('.wdr-outfit__grip--turn'), 0.08, 0.02)
+	expect(!(await piece('Rain jacket').getAttribute('style')).includes('rotate(0deg)'), 'Pulling the dot turned nothing.')
+	await piece('Blue jeans').focus()
+	await page.keyboard.press('ArrowRight')
+	expect(JSON.stringify(await order()) === JSON.stringify(first), 'Moving pieces changed what is in front.')
+	await shot('outfit-editor-arranged')
+	// Without the jacket's layer, what is under it.
+	await page.uncheck('.wdr-levels label:has-text("Layer 2") input')
+	expect(await page.locator('.wdr-outfit__member').count() === 4, 'Hiding a layer in the editor hid nothing.')
+	await page.check('.wdr-levels label:has-text("Layer 2") input')
+
+	// What the editor shows is what the outfit's page shows.
 	await page.fill('#wdr-outfit-name', 'Rainy day')
 	await page.fill('#wdr-outfit-tags', 'autumn')
-	for (const key of ['tshirt', 'jeans', 'jacket', 'cap']) {
-		await page.selectOption('#wdr-outfit-add-item', `${made.wardrobe}/${made.ids[key]}`)
-		await page.click('button:has-text("Add item")')
-	}
-	await page.selectOption('#wdr-outfit-add-slot', { label: 'Shoes' })
-	await page.click('button:has-text("Add slot")')
-	await shot('outfit-form')
+	const shown = await where()
 	await page.click('button[type="submit"]')
-	await page.waitForSelector('.wdr-outfit')
+	await page.waitForSelector('.wdr-outfit-page')
 	await pictures()
-	expect(await page.locator('.wdr-outfit__member').count() === 5, 'The outfit has not five pieces.')
+	const same = async () => JSON.stringify(await where()) === JSON.stringify(shown)
+	await until(same, 'The page of the outfit shows something else than the editor.').catch(async (error) => {
+		throw new Error(`${error.message}\nThe editor: ${JSON.stringify(shown)}\nThe page: ${JSON.stringify(await where())}`)
+	})
+	let stored = await combo()
+	expect(stored.members.filter((member) => member.placement !== null).length === 2, 'Not the two pieces that were moved have a placement.')
+	await part('outfit-rainy-day-arranged')
+
+	// Given back to the arrangement.
+	await page.click('a[href$="/edit"]')
+	await pictures()
+	await page.click('button:has-text("Arrange everything automatically")')
+	await page.click('button[type="submit"]')
+	await page.waitForSelector('.wdr-outfit-page')
+	await pictures()
+	stored = await combo()
+	expect(stored.members.every((member) => member.placement === null), 'Not everything was given back to the arrangement.')
 	await part('outfit-rainy-day')
 	await shot('outfit')
 	// Without the outer layer, what is under the jacket.
@@ -225,29 +293,6 @@ async function outfits(page, shot, loaded) {
 	expect(await page.locator('.wdr-outfit__member').count() === 4, 'Switching a layer off hid nothing.')
 	await part('outfit-rainy-day-without-outerwear')
 	await page.check('label:has-text("Layer 2") input')
-
-	// Arranging: the jacket is dragged aside, the cap moved by keyboard.
-	await page.click('button:has-text("Arrange the picture")')
-	const jacket = page.locator('button.wdr-outfit__member', { has: page.locator('img') }).filter({ hasText: '' }).nth(2)
-	const box = await jacket.boundingBox()
-	const frame = await page.locator('.wdr-outfit').boundingBox()
-	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-	await page.mouse.down()
-	await page.mouse.move(box.x + box.width / 2 + frame.width * 0.2, box.y + box.height / 2 + frame.height * 0.1, { steps: 6 })
-	await page.mouse.up()
-	await page.waitForFunction(() => [...document.querySelectorAll('button')].some((button) => button.textContent.includes('Arrange everything automatically')))
-	let stored = await combo()
-	const dragged = stored.members.filter((member) => member.placement !== null)
-	expect(dragged.length === 1, `Dragging placed ${dragged.length} members.`)
-	await page.locator('button.wdr-outfit__member').first().focus()
-	await page.keyboard.press('ArrowRight')
-	await until(async () => (await combo()).members.filter((member) => member.placement !== null).length === 2, 'The keyboard placed nothing.')
-	stored = await combo()
-	await pictures()
-	await part('outfit-rainy-day-arranged')
-	await page.click('button:has-text("Arrange everything automatically")')
-	await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((button) => button.textContent.includes('Arrange everything automatically')))
-	expect((await combo()).members.every((member) => member.placement === null), 'Not everything was given back to the arrangement.')
 
 	// Wearing it: the slot is filled, the cap left out.
 	await page.click('a:has-text("Wear this")')
@@ -285,10 +330,11 @@ async function outfits(page, shot, loaded) {
 	await page.waitForSelector('.wdr-outfit')
 	await pictures()
 	await part('outfit-weekend')
-	await page.click('button:has-text("Arrange the picture")')
-	// What is moved is drawn in front, so its pieces are found by their path.
-	const block = `button.wdr-outfit__member[data-path^="${(await combo()).members[0].id}/"]`
-	const places = () => page.$$eval(block, (pieces) => pieces.map((piece) => piece.getBoundingClientRect().x))
+	await page.click('a[href$="/edit"]')
+	await page.waitForSelector('.wdr-levels')
+	await pictures()
+	const block = `button.wdr-outfit__member[data-path^="${(await combo(made.weekend)).members[0].id}/"]`
+	const places = () => page.$$eval(block, (pieces) => pieces.map((one) => one.getBoundingClientRect().x))
 	const before = await places()
 	expect(before.length === 2, `The block has ${before.length} pieces.`)
 	await page.locator(block).first().focus()
@@ -300,10 +346,8 @@ async function outfits(page, shot, loaded) {
 	await part('outfit-weekend-block-moved')
 	await page.click('button:has-text("Arrange everything automatically")')
 
-	// The editor: the scarf is dropped between the jacket and the cap,
-	// which makes a layer.
-	await page.goto(`${base}/index.php/apps/wardrobe/#/outfits/${made.wardrobe}/${made.weekend}/edit`)
-	await page.waitForSelector('.wdr-levels')
+	// The scarf is dropped between the jacket and the cap, which makes a
+	// layer, and the picture follows.
 	await page.setViewportSize({ width: 1280, height: 1000 })
 	await page.locator('button[aria-label="Move Scarf"]').scrollIntoViewIfNeeded()
 	const grip = await page.locator('button[aria-label="Move Scarf"]').boundingBox()
@@ -313,13 +357,13 @@ async function outfits(page, shot, loaded) {
 	await page.mouse.move(between.x + 60, between.y + between.height / 2, { steps: 8 })
 	await page.screenshot({ path: `${out}/outfit-layers-dragging.png` })
 	await page.mouse.up()
-	const levels = await page.$$eval('.wdr-levels section', (sections) => sections.map((section) => [...section.querySelectorAll('.wdr-levels__name')].map((name) => name.textContent.trim()).join(', ')))
-	expect(levels[2] === 'Scarf' && levels[3] === 'Cap, Tote bag', `The layers are ${JSON.stringify(levels)}.`)
+	const levels = await page.$$eval('.wdr-levels > section', (sections) => sections.map((section) => `${section.getAttribute('aria-label')}: ${[...section.querySelectorAll('button.wdr-tree__handle')].map((handle) => handle.getAttribute('aria-label').replace('Move ', '')).join(', ')}`))
+	expect(levels.includes('Layer 3: Scarf') && levels.includes('Layer 4: Tote bag, Cap'), `The layers are ${JSON.stringify(levels)}.`)
 	await shot('outfit-layers')
 	await page.click('button[type="submit"]')
-	await page.waitForSelector('.wdr-outfit')
-	const layered = await page.$$eval('.wdr-level', (all) => all.map((level) => [...level.querySelectorAll('li')].map((piece) => piece.textContent.trim()).join(', ')))
-	expect(layered[2] === 'Scarf', `The stored layers are ${JSON.stringify(layered)}.`)
+	await page.waitForSelector('.wdr-outfit-page')
+	const layered = await page.$$eval('.wdr-level', (all) => all.map((level) => `${level.querySelector('strong').textContent}: ${[...level.querySelectorAll('li')].map((one) => one.textContent.trim()).join(', ')}`))
+	expect(layered.includes('Layer 3: Scarf'), `The stored layers are ${JSON.stringify(layered)}.`)
 	await shot('outfit-layered')
 
 	await page.goto(`${base}/index.php/apps/wardrobe/#/outfits`)

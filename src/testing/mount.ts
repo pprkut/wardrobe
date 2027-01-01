@@ -186,3 +186,27 @@ export function unnamed(wrapper: VueWrapper): string[] {
 	}
 	return problems
 }
+
+/**
+ * Holds the answer to a request until it is let go.
+ *
+ * @param server the server
+ * @param path which request
+ */
+export function hold(server: FakeServer, path: RegExp): () => Promise<void> {
+	const request = server.request.bind(server)
+	let release = () => {}
+	const gate = new Promise<void>((resolve) => {
+		release = resolve
+	})
+	server.request = async (method, to, options) => {
+		if (method === 'PUT' && path.test(to)) {
+			await gate
+		}
+		return request(method, to, options)
+	}
+	return async () => {
+		release()
+		await flushPromises()
+	}
+}

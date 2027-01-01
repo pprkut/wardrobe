@@ -7,6 +7,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 Milestone 8, December 2026.
 
+> Partly replaced by [decision 0016](0016-outfit-editor.md): what is in
+> front, when a move is stored, and the picture in the editor.
+
 ## Context
 
 `docs/spec.md` §6 and §8 ask for a picture of an outfit that arranges
