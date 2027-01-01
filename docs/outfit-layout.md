@@ -31,11 +31,10 @@ The members of the combo, in their order. Each is one of:
 
 ## The rules
 
-1. **Order, from the back to the front.** Members are sorted by layer,
-   lowest first, those without a layer last; members of the same layer
-   stay in the order they are listed. A combo counts as the layer most of
-   its items (at any depth) are in, the lowest of them if several are.
-   The place of a member in this order is its *own z*, counted from 0.
+1. **Order.** The place of a member in the list, counted from 0, is its
+   *own z*. Where items and slots share a zone they are sorted by layer,
+   lowest first, those without a layer last, and those of the same layer
+   stay in the order they are listed.
 
 2. **Zones.** Each zone has a centre and a box:
 
@@ -115,8 +114,8 @@ first), the centre `x`, `y`, the size `width`, `height`, and `rotation`.
   It changes nothing about what is in front: `z` is the one the placement
   had, or at first the member's own z.
 - **The order within a layer** is the order of the members. Who changes it
-  lists them in the new order, and gives those with a placement a `z`
-  that says the same (`zInOrder()` in the reference).
+  lists them in the new order, and gives each that has a placement its
+  place in the list as `z`.
 - **A retired item** is arranged like any other; a client may mark it.
 
 ## The examples

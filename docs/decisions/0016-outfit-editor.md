@@ -32,5 +32,11 @@ Placements that are stored already keep their `z`. It now has less to say:
 a piece that was in front of everything is in its layer again.
 
 Moving a piece changes nothing about what is in front. The order within a
-layer is the order in the list, which the editor writes as the `z` of what
-has a placement (`zInOrder()`); what has none follows the list by itself.
+layer is the order of the members, and the editor writes the place in the
+list as the `z` of what has a placement.
+
+Before, a member's own place in the order came from its layer, where a
+nested combo counted as the one most of it was in. Kept at first, that made
+orders that couldn't be drawn: with a combo mostly in an outer layer,
+nothing could be put over the piece it had further in. Now that layers
+decide at the end, the list alone is enough.

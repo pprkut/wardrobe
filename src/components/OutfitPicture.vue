@@ -42,7 +42,7 @@ import type { Leaf, Outfit } from '../outfit/load.ts'
 
 import { computed, reactive, ref } from 'vue'
 import { t } from '../l10n.ts'
-import { layout, ownOrder } from '../outfit/layout.ts'
+import { layout } from '../outfit/layout.ts'
 import { withAspects } from '../outfit/load.ts'
 import { useStore } from '../store.ts'
 
@@ -125,7 +125,7 @@ function current(placed: Drawn): Placement {
 		return { ...member.placement }
 	}
 	// Moving changes nothing about what is in front.
-	const z = ownOrder(props.outfit.members).get(placed.path[0]!) ?? 0
+	const z = props.outfit.members.findIndex((candidate) => candidate.id === placed.path[0])
 	// A block is where its own picture is; an item where it was drawn.
 	return member?.type === 'combo'
 		? { x: 0.5, y: 0.5, scale: 1, rotation: 0, z }

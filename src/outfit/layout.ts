@@ -68,36 +68,6 @@ export const ZONES: Record<Zone, { x: number, y: number, width: number, height: 
 }
 
 /**
- * The layer a member counts as when members are put in order: its own,
- * or for a combo the one most of its items are in (the lowest of several).
- *
- * @param member the member
- */
-function rank(member: Member): number | null {
-	if (member.type !== 'combo') {
-		return member.layer
-	}
-	const counts = new Map<number, number>()
-	const count = (members: Member[]) => {
-		for (const inner of members) {
-			if (inner.type === 'combo') {
-				count(inner.members)
-			} else if (inner.layer !== null) {
-				counts.set(inner.layer, (counts.get(inner.layer) ?? 0) + 1)
-			}
-		}
-	}
-	count(member.members)
-	let best: number | null = null
-	for (const [layer, times] of counts) {
-		if (best === null || times > (counts.get(best) ?? 0) || (times === counts.get(best) && layer < best)) {
-			best = layer
-		}
-	}
-	return best
-}
-
-/**
  * The size of an image fitted into a box, as parts of the picture.
  *
  * @param aspect width by height of the image
@@ -111,17 +81,13 @@ function fit(aspect: number | null, width: number, height: number): { width: num
 }
 
 /**
- * The members in their own order, which counts where no placement says
- * otherwise: by layer, those without one last, and within a layer as they
- * are listed.
+ * The order of two layers, the innermost first and none last.
  *
- * @param members the members of a combo
+ * @param a a layer
+ * @param b another one
  */
-function inOrder(members: Member[]): Member[] {
-	return members
-		.map((member, index) => ({ member, index, rank: rank(member) ?? Infinity }))
-		.sort((a, b) => (a.rank === b.rank ? a.index - b.index : a.rank - b.rank))
-		.map(({ member }) => member)
+function byLayer(a: number | null, b: number | null): number {
+	return a === b ? 0 : (a ?? Infinity) - (b ?? Infinity)
 }
 
 /**
@@ -133,10 +99,7 @@ function inOrder(members: Member[]): Member[] {
 export function layout(members: Member[]): Placed[] {
 	// Layers decide what is in front, also of the pieces of nested combos.
 	// In one layer everything stays in the order it was arranged in.
-	return arrange(members)
-		.map((placed, index) => ({ placed, index, layer: placed.layer ?? Infinity }))
-		.sort((a, b) => (a.layer === b.layer ? a.index - b.index : a.layer - b.layer))
-		.map(({ placed }) => placed)
+	return arrange(members).sort((a, b) => byLayer(a.layer, b.layer))
 }
 
 /**
@@ -145,26 +108,23 @@ export function layout(members: Member[]): Placed[] {
  * @param members the members, in their order
  */
 function arrange(members: Member[]): Placed[] {
-	// 1. The own order of the members.
-	const ranked = inOrder(members)
-
-	// 2. Items and slots without a placement share their zone.
+	// Items and slots without a placement share their zone, the innermost
+	// first.
 	const zones = new Map<Zone, LeafMember[]>()
-	for (const member of ranked) {
-		if (member.type !== 'combo' && member.placement === null) {
-			const zone = member.zone ?? 'other'
-			zones.set(zone, [...(zones.get(zone) ?? []), member])
-		}
+	const sharing = members.filter((member): member is LeafMember => member.type !== 'combo' && member.placement === null)
+	for (const member of sharing.sort((a, b) => byLayer(a.layer, b.layer))) {
+		const zone = member.zone ?? 'other'
+		zones.set(zone, [...(zones.get(zone) ?? []), member])
 	}
 
-	const drawn = ranked.map((member, auto) => {
-		let placed: Placed[]
+	return drawnOrder(members).flatMap((member): Placed[] => {
 		if (member.type === 'combo') {
-			placed = block(member)
-		} else if (member.placement !== null) {
-			const zone = ZONES[member.zone ?? 'other']
+			return block(member)
+		}
+		const zone = ZONES[member.zone ?? 'other']
+		if (member.placement !== null) {
 			const size = fit(member.aspect, zone.width, zone.height)
-			placed = [{
+			return [{
 				path: [member.id],
 				x: member.placement.x,
 				y: member.placement.y,
@@ -173,29 +133,22 @@ function arrange(members: Member[]): Placed[] {
 				rotation: member.placement.rotation,
 				layer: member.layer,
 			}]
-		} else {
-			const zone = ZONES[member.zone ?? 'other']
-			const group = zones.get(member.zone ?? 'other') ?? []
-			const i = group.indexOf(member)
-			const n = group.length
-			const shrink = Math.max(0.6, 1 - 0.15 * (n - 1))
-			const size = fit(member.aspect, zone.width * shrink, zone.height * shrink)
-			let x = zone.x
-			let y = zone.y
-			if (zone.stacked) {
-				y += i * zone.height * shrink * 1.05
-			} else if (n > 1) {
-				const step = Math.min(0.45 * zone.width, (0.9 - zone.width * shrink) / (n - 1))
-				x += (i - (n - 1) / 2) * step
-			}
-			placed = [{ path: [member.id], x, y, ...size, rotation: 0, layer: member.layer }]
 		}
-		return { placed, z: member.placement?.z ?? auto, auto }
+		const group = zones.get(member.zone ?? 'other') ?? []
+		const i = group.indexOf(member)
+		const n = group.length
+		const shrink = Math.max(0.6, 1 - 0.15 * (n - 1))
+		const size = fit(member.aspect, zone.width * shrink, zone.height * shrink)
+		let x = zone.x
+		let y = zone.y
+		if (zone.stacked) {
+			y += i * zone.height * shrink * 1.05
+		} else if (n > 1) {
+			const step = Math.min(0.45 * zone.width, (0.9 - zone.width * shrink) / (n - 1))
+			x += (i - (n - 1) / 2) * step
+		}
+		return [{ path: [member.id], x, y, ...size, rotation: 0, layer: member.layer }]
 	})
-
-	// 3. A placement's z takes the place of the member's own in the order.
-	drawn.sort((a, b) => a.z - b.z || a.auto - b.auto)
-	return drawn.flatMap((entry) => entry.placed)
 }
 
 /**
@@ -224,58 +177,15 @@ function block(combo: ComboMember): Placed[] {
 }
 
 /**
- * The z each member has by itself, by id.
- *
- * @param members the members of a combo
- */
-export function ownOrder(members: Member[]): Map<string, number> {
-	return new Map(inOrder(members).map((member, index) => [member.id, index]))
-}
-
-/**
- * The z that the placements need so that in each layer the members are
- * drawn in the order they are listed. One without a placement keeps its
- * own z, and the others are put around it. Where every member is in one
- * layer that always works. A nested combo is in several, and can't always
- * be in the right place in all of them at once.
- *
- * @param members the members, in the order they are to be drawn in
- * @return the z of those with a placement, by id
- */
-export function zInOrder(members: Member[]): Map<string, number> {
-	const own = ownOrder(members)
-	const all = members.map((member) => ({
-		member,
-		own: own.get(member.id)!,
-		z: own.get(member.id)!,
-		layers: new Set(arrange([member]).map((placed) => placed.layer)),
-	}))
-	for (const [index, one] of all.entries()) {
-		if (one.member.placement === null) {
-			continue
-		}
-		const beside = (others: typeof all) => others.filter((other) => [...other.layers].some((layer) => one.layers.has(layer)))
-		// Those with the same z are drawn in their own order.
-		for (const after of beside(all.slice(index + 1)).filter((other) => other.member.placement === null)) {
-			one.z = Math.min(one.z, after.z - (one.own < after.own ? 0 : 1))
-		}
-		for (const before of beside(all.slice(0, index))) {
-			one.z = Math.max(one.z, before.z + (before.own < one.own ? 0 : 1))
-		}
-	}
-	return new Map(all.filter(({ member }) => member.placement !== null).map(({ member, z }) => [member.id, z]))
-}
-
-/**
- * The members in the order they are drawn in where they share a layer:
- * what `zInOrder()` keeps.
+ * The members in the order that says what is in front within a layer: by
+ * the z of their placements, or else by their place in the list.
  *
  * @param members the members of a combo
  */
 export function drawnOrder(members: Member[]): Member[] {
-	return inOrder(members)
-		.map((member, own) => ({ member, own, z: member.placement?.z ?? own }))
-		.sort((a, b) => a.z - b.z || a.own - b.own)
+	return members
+		.map((member, index) => ({ member, index, z: member.placement?.z ?? index }))
+		.sort((a, b) => a.z - b.z || a.index - b.index)
 		.map(({ member }) => member)
 }
 
