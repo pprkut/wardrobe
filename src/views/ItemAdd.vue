@@ -159,6 +159,14 @@ let id = newId()
 const made = ref<Item | null>(null)
 /** The photo that was tried: with the same id again, it is never there twice. */
 let tried: { id: string, file: File } | null = null
+/** What of an item is asked here. */
+type Fields = Pick<Item, 'category' | 'name' | 'brand'>
+/**
+ * The form as it was last saved, or first tried, and everything that was
+ * sent since: an answer may have got lost, so any of it may be there.
+ */
+let saved: Fields | null = null
+let sent: Fields[] = []
 /** The save that runs, and whether the user wants to go somewhere else after it. */
 let saving: Promise<boolean> | null = null
 let leaving = false
@@ -261,12 +269,32 @@ function drop(event: DragEvent): void {
 }
 
 /**
- * Makes the item. If an earlier try made it already, it is brought up to
- * what the form says now: it was read again, as a photo that came and
- * went is a change of its item, too.
+ * What the form says.
+ */
+function entered(): Fields {
+	return { category: form.category, name: form.name === '' ? null : form.name, brand: form.brand === '' ? null : form.brand }
+}
+
+/**
+ * The next save makes an item of its own.
+ */
+function begin(): void {
+	id = newId()
+	made.value = null
+	tried = null
+	saved = null
+	sent = []
+}
+
+/**
+ * Makes the item. If an earlier try made it already, it is read again, as
+ * a photo that came and went is a change of its item, too, and gets what
+ * was changed here since. What was changed elsewhere stays.
  */
 async function write(): Promise<Item> {
-	const fields = { category: form.category, name: form.name === '' ? null : form.name, brand: form.brand === '' ? null : form.brand }
+	const fields = entered()
+	saved ??= fields
+	sent.push(fields)
 	if (made.value === null) {
 		try {
 			return await store.api.put<Item>(`/items/${id}`, { wardrobe: own.value, ...fields }, null)
@@ -277,10 +305,22 @@ async function write(): Promise<Item> {
 			}
 		}
 	}
-	const item = await store.api.get<Item>(`/items/${id}`, { wardrobe: own.value })
-	return item.category === fields.category && item.name === fields.name && item.brand === fields.brand
+	let item: Item
+	try {
+		item = await store.api.get<Item>(`/items/${id}`, { wardrobe: own.value })
+	} catch (error) {
+		if (!(error instanceof ApiError) || error.code !== 'not_found') {
+			throw error
+		}
+		// Deleted elsewhere, and its photos with it. Who saves wants it.
+		begin()
+		return await write()
+	}
+	const mine = (['category', 'name', 'brand'] as const).filter((key) => item[key] !== fields[key]
+		&& (fields[key] !== saved![key] || sent.some((earlier) => earlier[key] === item[key])))
+	return mine.length === 0
 		? item
-		: await store.api.put<Item>(`/items/${id}`, { ...item, ...fields }, item.etag)
+		: await store.api.put<Item>(`/items/${id}`, { ...item, ...Object.fromEntries(mine.map((key) => [key, fields[key]])) }, item.etag)
 }
 
 /**
@@ -291,6 +331,8 @@ async function send(): Promise<boolean> {
 	const file = photo.value
 	if (!await task.run(async () => {
 		made.value = await write()
+		saved = entered()
+		sent = [saved]
 	})) {
 		return false
 	}
@@ -325,32 +367,34 @@ async function save(another: boolean): Promise<void> {
 	sending.error.value = ''
 	unreadable.value = false
 	leaving = false
-	let saved: boolean
+	let done: boolean
 	try {
 		saving = send()
-		saved = await saving
+		done = await saving
 	} finally {
 		saving = null
 	}
-	if (!saved || leaving) {
+	if (!done) {
 		return
 	}
+	// Whatever comes next, this item is done. Also who was leaving may
+	// still be here, if they changed their mind.
 	const item = made.value!
-	if (!another) {
+	begin()
+	take(null)
+	// The category stays: the next one is often of the same kind.
+	Object.assign(form, { name: '', brand: '' })
+	if (!another && !leaving) {
 		await router.push({ name: 'item', params: { wardrobe: item.wardrobe, id: item.id } })
 		return
 	}
 	said.value = item.name === null
 		? t('wardrobe', 'The item is saved. Here is the next one.')
 		: t('wardrobe', '"{name}" is saved. Here is the next one.', { name: item.name })
-	id = newId()
-	made.value = null
-	tried = null
-	take(null)
-	// The category stays: the next one is often of the same kind.
-	Object.assign(form, { name: '', brand: '' })
-	await nextTick()
-	chooser.value?.$el.focus()
+	if (!leaving) {
+		await nextTick()
+		chooser.value?.$el.focus()
+	}
 }
 
 /**

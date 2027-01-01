@@ -1156,6 +1156,10 @@ Found in the review, and changed:
 - Changing "Show" put every page up anew and lost what was entered, here
   and in all other forms. Now only the routes of the five views that list
   by that choice do so (`followsScope`).
+- After a photo failed, a retry keeps what was changed on the item
+  elsewhere, and makes the item anew if it was deleted there.
+- Every save that worked leaves an empty form, also for who was leaving
+  and came back: the next item can't end up in the one before.
 - A category that was made elsewhere since the app was opened was chosen
   without being shown. Now the user chooses one.
 
@@ -1168,7 +1172,7 @@ Left out, and why:
 
 Measured:
 
-- 164 tests of the web UI, all passing. `just web-smoke` adds its first
+- 170 tests of the web UI, all passing. `just web-smoke` adds its first
   item from a photo, a category and one click.
 
 Open: once in several runs of `just web-smoke` the import answered with an
