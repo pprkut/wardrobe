@@ -70,6 +70,25 @@ test('going from one outfit to another shows the other', async () => {
 	expect(wrapper.find('h2').text()).toBe('Tuesday')
 })
 
+test('another choice of what to show leaves an item that is being added alone', async () => {
+	const w = dressed()
+	w.server.share({ id: 'bob', display_name: 'Bob' })
+	const { wrapper, router } = await show(App, w.server)
+	await router.push('/items/new')
+	await flushPromises()
+	await field(wrapper, 'Name').setValue('Felt hat')
+	const form = wrapper.find('.wdr-add').element
+	await field(wrapper, 'Show').setValue('mine')
+	await flushPromises()
+	expect(wrapper.find('.wdr-add').element).toBe(form)
+	expect(field(wrapper, 'Name').element.value).toBe('Felt hat')
+
+	// What was chosen holds for the lists that come after it.
+	await router.push('/items')
+	await flushPromises()
+	expect(w.server.sent('GET', /^\/items$/).query.mine).toBe(true)
+})
+
 test('an administrator is offered the settings of the prettifier, nobody else is', async () => {
 	const w = world()
 	w.server.admin = true

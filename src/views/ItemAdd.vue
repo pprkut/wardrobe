@@ -393,10 +393,12 @@ onMounted(() => {
 	window.addEventListener('beforeunload', closing)
 	// Both only save some typing: the form doesn't wait for them, and does
 	// without them if they fail. The newest item has the category that was
-	// used last, on whichever device that was.
+	// used last, on whichever device that was. One that was made since the
+	// page was opened isn't in the list, and is not chosen unseen.
 	store.api.list<Item>('/items', { wardrobe: own.value, state: 'all', sort: '-created_at', limit: 1 }).then((newest) => {
-		if (form.category === '') {
-			form.category = newest.items[0]?.category ?? ''
+		const last = newest.items[0]?.category
+		if (form.category === '' && categories.value.some((entry) => entry.entity.id === last)) {
+			form.category = last!
 		}
 	}).catch(() => {})
 	store.api.list<Suggestion>('/suggestions', { field: 'brand', wardrobe: own.value }).then((used) => {
