@@ -2345,6 +2345,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "412":
           $ref: "#/components/responses/NotAnApiRequest"
+        "423":
+          $ref: "#/components/responses/Locked"
 
   /photos/{id}/mask:
     parameters:
@@ -2462,6 +2464,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "412":
           $ref: "#/components/responses/NotAnApiRequest"
+        "423":
+          $ref: "#/components/responses/Locked"
 
   /photos/{id}/cutout:
     parameters:
@@ -2538,6 +2542,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "412":
           $ref: "#/components/responses/NotAnApiRequest"
+        "423":
+          $ref: "#/components/responses/Locked"
     delete:
       operationId: deletePhotoPretty
       summary: Take the pretty image away
@@ -3098,6 +3104,15 @@ paths:
           $ref: "#/components/responses/Unauthorised"
         "412":
           $ref: "#/components/responses/NotAnApiRequest"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "507":
+          description: >
+            `storage_failed`: a file of a photo could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /import:
     post:

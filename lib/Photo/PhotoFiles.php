@@ -142,6 +142,8 @@ class PhotoFiles {
 
 	/**
 	 * The content of a file, or null if it is no longer there.
+	 *
+	 * @throws LockedException if it is there, but in use at the moment
 	 */
 	public function read(string $owner, mixed $fileId): ?string {
 		$file = $this->node($owner, $fileId);
@@ -150,7 +152,10 @@ class PhotoFiles {
 		}
 		try {
 			$content = $file->getContent();
-		} catch (\Throwable) {
+		} catch (\Throwable $e) {
+			if ($e instanceof LockedException) {
+				throw $e;
+			}
 			return null;
 		}
 		return is_string($content) ? $content : null;
@@ -159,6 +164,8 @@ class PhotoFiles {
 	/**
 	 * The content of a file, or null if it is no longer there. A file that
 	 * is there and can't be read is an error.
+	 *
+	 * @throws LockedException if it is there, but in use at the moment
 	 */
 	public function mustRead(string $owner, mixed $fileId): ?string {
 		$content = $this->read($owner, $fileId);

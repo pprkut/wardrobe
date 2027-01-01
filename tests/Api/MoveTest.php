@@ -15,6 +15,7 @@ namespace OCA\Wardrobe\Tests\Api;
  */
 use OCA\Wardrobe\Tests\Support\ApiTestCase;
 use OCA\Wardrobe\Tests\Support\Pictures;
+use OCA\Wardrobe\Tests\Support\Response;
 
 /**
  * Moving an item to another wardrobe (docs/spec.md §9): its photos move
@@ -131,6 +132,30 @@ final class MoveTest extends ApiTestCase {
 			static fn (array $one): array => [$one['item'], $one['item_wardrobe']],
 			$alice->get("/wear-events/$wear")->json()['items'],
 		));
+	}
+
+	public function testAnItemWhosePhotoIsLockedStaysUntilItIsNot(): void {
+		$alice = self::as('alice');
+		$bob = self::as('bob');
+		self::grant('bob', 'user', 'alice', 'edit');
+		$item = self::item();
+		$original = Pictures::jpeg(80, 60);
+		$first = self::photo($item, 'alice', Pictures::jpeg(40, 30));
+		$photo = self::photo($item, 'alice', $original);
+		$to = ['wardrobe' => self::wardrobeId('bob'), 'category' => self::make('/categories', ['name' => 'Coats'], 'bob')];
+		$move = static fn (): Response => $alice->post("/items/$item/move", $to);
+
+		self::server()->whileLocked('alice', "Wardrobe/$item/$photo.jpg", static function () use ($move): void {
+			self::assertError(423, 'files_locked', $move());
+		});
+		self::assertSame(self::wardrobeId('alice'), $alice->get("/items/$item")->json()['wardrobe']);
+		// What was copied before is taken away again.
+		self::assertStringNotContainsString($first, $bob->dav('PROPFIND', "Wardrobe/$item", ['Depth' => '1'])->body);
+		self::assertSame($original, $alice->get("/photos/$photo/original")->body);
+
+		$moved = $move();
+		self::assertSame(200, $moved->status, $moved->body);
+		self::assertSame($original, $bob->get("/photos/$photo/original")->body);
 	}
 
 	public function testOnlyTheOwnerMovesAnItemAndOnlyToWhereTheyMayEdit(): void {

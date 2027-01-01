@@ -23,6 +23,7 @@ use OCA\Wardrobe\Util\Input;
 use OCA\Wardrobe\Util\Time;
 use OCA\Wardrobe\Util\Uuid;
 use OCP\AppFramework\Http;
+use OCP\Lock\LockedException;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -274,6 +275,11 @@ class PrettyService {
 			$cutout = $this->photos->file($viewer, (string)$photo['uuid'], $wardrobe->uuid, 'cutout')['data'];
 		} catch (ApiException) {
 			$this->finish($row, 'photo_gone');
+			return;
+		} catch (LockedException) {
+			// Nothing was sent, so this was no try: the next run takes it
+			// up again.
+			$this->db->update(Tables::PRETTY, ['claimed_at' => null, 'tries' => (int)$row['tries']], ['id' => $id, 'claimed_at' => $now]);
 			return;
 		}
 		$this->db->update(Tables::PRETTY, ['cutout_rev' => (int)$photo['cutout_rev']], ['id' => $id]);

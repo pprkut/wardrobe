@@ -142,6 +142,36 @@ final class PhotoTest extends ApiTestCase {
 		return (string)ob_get_clean();
 	}
 
+	public function testAFileThatIsLockedIsNotTakenForGone(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$id = self::photo($item, 'alice', Pictures::jpeg(80, 60));
+		$mask = Pictures::mask(80, 60, [20, 15, 59, 44]);
+		$locked = static function (string $file, callable $work) use ($item, $id): void {
+			self::server()->whileLocked('alice', "Wardrobe/$item/$id.$file", $work);
+		};
+
+		$before = $alice->get("/photos/$id")->json();
+		$locked('jpg', static function () use ($alice, $id, $mask): void {
+			self::assertError(423, 'files_locked', $alice->upload('PUT', "/photos/$id/mask", $mask, 'image/png'));
+			self::assertError(423, 'files_locked', $alice->get("/photos/$id/original"));
+			self::assertError(423, 'files_locked', $alice->get("/photos/$id/displayed"));
+			self::assertError(423, 'files_locked', $alice->get('/export'));
+		});
+		self::assertSame($before, $alice->get("/photos/$id")->json());
+
+		self::assertSame(200, $alice->upload('PUT', "/photos/$id/mask", $mask, 'image/png')->status);
+		$cutout = $alice->get("/photos/$id/cutout")->body;
+		$locked('cutout.png', static function () use ($alice, $id): void {
+			self::assertError(423, 'files_locked', $alice->get("/photos/$id/cutout"));
+		});
+		$locked('mask.png', static function () use ($alice, $id): void {
+			self::assertError(423, 'files_locked', $alice->get("/photos/$id/mask"));
+		});
+		self::assertSame($cutout, $alice->get("/photos/$id/cutout")->body);
+		self::assertSame(200, $alice->get('/export')->status);
+	}
+
 	public function testAMaskMustFitItsPhoto(): void {
 		$alice = self::as('alice');
 		$id = self::photo(self::item(), 'alice', Pictures::png(40, 30));
