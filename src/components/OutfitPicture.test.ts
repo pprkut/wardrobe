@@ -74,7 +74,7 @@ test('a layer that is switched off is not drawn', async () => {
 	expect(wrapper.findAll('.wdr-outfit__member').map((piece) => piece.text())).toEqual(['Any of: Shoes'])
 })
 
-test('a piece is moved with the keyboard, and what was moved last is in front', async () => {
+test('a piece is moved with the keyboard, and stays where it is in its layer', async () => {
 	const { wrapper, members } = await picture({ editable: true })
 	const pieces = wrapper.findAll('button.wdr-outfit__member')
 	expect(pieces).toHaveLength(4)
@@ -95,8 +95,8 @@ test('a piece is moved with the keyboard, and what was moved last is in front', 
 	expect(Math.round(placed[1]![1]!.y * 100)).toBe(before[1] + 10)
 	expect(placed[2]![1]).toMatchObject({ scale: 1.1 })
 	expect(placed[3]![1]).toMatchObject({ rotation: 15 })
-	// Three members: 0 to 2 are theirs by their order.
-	expect(placed[0]![1]!.z).toBe(3)
+	// It is the first of the three members by its layer.
+	expect(placed[0]![1]!.z).toBe(0)
 	expect(placed[4]![1]).toBeNull()
 })
 
@@ -104,19 +104,20 @@ test('a piece of a nested combo moves the combo as a block, from where the block
 	const { wrapper, members } = await picture({ editable: true })
 	const trousers = wrapper.findAll('button.wdr-outfit__member')[1]!
 	await trousers.trigger('keydown', { key: 'ArrowLeft' })
-	expect(wrapper.emitted('place')).toEqual([[members[1], { x: 0.48, y: 0.5, scale: 1, rotation: 0, z: 3 }]])
+	expect(wrapper.emitted('place')).toEqual([[members[1], { x: 0.48, y: 0.5, scale: 1, rotation: 0, z: 1 }]])
 })
 
-test('a piece that has a place is moved from there, in front of everything placed', async () => {
+test('a piece that has a place is moved from there, and a z puts it in front of nothing further out', async () => {
 	const { wrapper, members } = await picture({ editable: true }, (outfit) => {
 		outfit.members[0]!.placement = { x: 0.2, y: 0.3, scale: 2, rotation: 90, z: 7 }
 	})
-	// What has a place is in front, so it is drawn last.
+	// Its z only counts in its layer, where the trousers are, too.
+	expect(wrapper.findAll('.wdr-outfit__member').map((piece) => piece.attributes('data-path'))[1]).toBe(members[0])
 	const shirt = wrapper.find(`[data-path="${members[0]}"]`)
 	expect(centre(shirt.attributes('style') ?? '')).toEqual([20, 30])
 	expect(shirt.attributes('style')).toContain('rotate(90deg)')
 	await shirt.trigger('keydown', { key: 'ArrowUp' })
-	expect(wrapper.emitted('place')).toEqual([[members[0], { x: 0.2, y: 0.28, scale: 2, rotation: 90, z: 8 }]])
+	expect(wrapper.emitted('place')).toEqual([[members[0], { x: 0.2, y: 0.28, scale: 2, rotation: 90, z: 7 }]])
 })
 
 test('a piece is dragged by as much of the picture as the pointer moves', async () => {
@@ -131,7 +132,7 @@ test('a piece is dragged by as much of the picture as the pointer moves', async 
 	expect(centre(wrapper.find(`[data-path="${members[0]}"]`).attributes('style') ?? '')).toEqual([60, 25])
 	expect(wrapper.emitted('place')).toBeUndefined()
 	await shirt.trigger('pointerup', { pointerId: 1, clientX: 180, clientY: 100 })
-	expect(wrapper.emitted('place')).toEqual([[members[0], { x: 0.6, y: 0.25, scale: 1, rotation: 0, z: 3 }]])
+	expect(wrapper.emitted('place')).toEqual([[members[0], { x: 0.6, y: 0.25, scale: 1, rotation: 0, z: 0 }]])
 
 	// A click that moves nothing places nothing.
 	await shirt.trigger('pointerdown', { pointerId: 2, clientX: 10, clientY: 10 })

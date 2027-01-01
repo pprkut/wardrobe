@@ -301,6 +301,8 @@ arrangement of its own members and is placed as a block.
   hand, other). The automatic arrangement must look acceptable for the
   seed categories without any manual work.
 - **Dragging a member sets its placement** for that outfit only.
+- **Layers decide what is in front,** also for what was dragged. The order
+  of a placement only counts within a layer (decision 0016).
 - **Layers can be switched on and off** in the view: the same outfit with
   and without the outerwear.
 

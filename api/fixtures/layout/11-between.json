@@ -1,0 +1,145 @@
+{
+  "name": "11-between",
+  "description": "Layers decide what is in front, also of the pieces of a nested combo: the jumper is over the shirt of the set and under its coat, whatever the z of the set. In one layer z decides: the belt is listed first and is over the skirt.",
+  "input": {
+    "members": [
+      {
+        "id": "belt",
+        "type": "item",
+        "zone": "bottom",
+        "layer": 1,
+        "aspect": 3,
+        "placement": {
+          "x": 0.5,
+          "y": 0.52,
+          "scale": 1,
+          "rotation": 0,
+          "z": 8
+        }
+      },
+      {
+        "id": "set",
+        "type": "combo",
+        "placement": {
+          "x": 0.5,
+          "y": 0.5,
+          "scale": 1,
+          "rotation": 0,
+          "z": -4
+        },
+        "members": [
+          {
+            "id": "coat",
+            "type": "item",
+            "zone": "top",
+            "layer": 3,
+            "aspect": 0.8,
+            "placement": null
+          },
+          {
+            "id": "shirt",
+            "type": "item",
+            "zone": "top",
+            "layer": 1,
+            "aspect": 0.9,
+            "placement": null
+          }
+        ]
+      },
+      {
+        "id": "jumper",
+        "type": "item",
+        "zone": "top",
+        "layer": 2,
+        "aspect": 0.9,
+        "placement": null
+      },
+      {
+        "id": "skirt",
+        "type": "item",
+        "zone": "bottom",
+        "layer": 1,
+        "aspect": 0.8,
+        "placement": null
+      },
+      {
+        "id": "brooch",
+        "type": "item",
+        "zone": "top",
+        "layer": null,
+        "aspect": 1,
+        "placement": {
+          "x": 0.6,
+          "y": 0.3,
+          "scale": 1,
+          "rotation": 0,
+          "z": -9
+        }
+      }
+    ]
+  },
+  "output": [
+    {
+      "path": [
+        "set",
+        "shirt"
+      ],
+      "x": 0.392,
+      "y": 0.34,
+      "width": 0.3468,
+      "height": 0.289,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "skirt"
+      ],
+      "x": 0.5,
+      "y": 0.68,
+      "width": 0.4053,
+      "height": 0.38,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "belt"
+      ],
+      "x": 0.5,
+      "y": 0.52,
+      "width": 0.42,
+      "height": 0.105,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "jumper"
+      ],
+      "x": 0.5,
+      "y": 0.34,
+      "width": 0.408,
+      "height": 0.34,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "set",
+        "coat"
+      ],
+      "x": 0.608,
+      "y": 0.34,
+      "width": 0.3083,
+      "height": 0.289,
+      "rotation": 0
+    },
+    {
+      "path": [
+        "brooch"
+      ],
+      "x": 0.6,
+      "y": 0.3,
+      "width": 0.4533,
+      "height": 0.34,
+      "rotation": 0
+    }
+  ]
+}

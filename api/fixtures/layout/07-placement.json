@@ -1,6 +1,6 @@
 {
   "name": "07-placement",
-  "description": "A dragged member is where its placement says, with its size multiplied and turned; it leaves the zone to the others, and its z puts it in front of everything.",
+  "description": "A dragged member is where its placement says, with its size multiplied and turned, and leaves the zone to the others. Its z puts it in front of its own layer only: the jacket, a layer further out, is over it.",
   "input": {
     "members": [
       {
@@ -72,16 +72,6 @@
     },
     {
       "path": [
-        "jacket"
-      ],
-      "x": 0.5,
-      "y": 0.34,
-      "width": 0.3853,
-      "height": 0.34,
-      "rotation": 0
-    },
-    {
-      "path": [
         "shirt"
       ],
       "x": 0.25,
@@ -89,6 +79,16 @@
       "width": 0.204,
       "height": 0.17,
       "rotation": -15
+    },
+    {
+      "path": [
+        "jacket"
+      ],
+      "x": 0.5,
+      "y": 0.34,
+      "width": 0.3853,
+      "height": 0.34,
+      "rotation": 0
     }
   ]
 }
