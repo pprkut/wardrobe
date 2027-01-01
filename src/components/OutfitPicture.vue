@@ -274,7 +274,9 @@ function grab(event: PointerEvent, act: Act, member: string | null | undefined, 
 	}
 	selected.value = member
 	const from = current(member)
-	const pivot = frame.value ?? from
+	// Not the frame: whoever holds the selection may not have passed it back
+	// yet, and then it is still around the piece that was selected before.
+	const pivot = around(member) ?? from
 	moving.value = { member, act, pointer: event.pointerId, startX: event.clientX, startY: event.clientY, begun: false, pivot: { x: pivot.x, y: pivot.y }, off, from, to: { ...from } }
 	;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
 	// On the window, as what was grabbed may be gone before the pointer
