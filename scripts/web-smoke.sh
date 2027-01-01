@@ -21,10 +21,12 @@ app_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 NEXTCLOUD_DIR=${NEXTCLOUD_DIR:-"$HOME/nextcloud-server"}
 port=${WARDROBE_SMOKE_PORT:-8767}
 mode=${1:-walk}
-user=wardrobe-smoke
+# Other users each time: the server is stopped while it may still be sending
+# photos, and Nextcloud then keeps their folder locked for up to an hour.
+user=wardrobe-smoke-$(date +%s)
 # A second user, whose language is German: the first one's wardrobe is
 # shared with them.
-friend=wardrobe-smoke-friend
+friend=$user-friend
 
 if [ ! -f "$NEXTCLOUD_DIR/config/config.php" ]; then
     echo "web-smoke: no server in $NEXTCLOUD_DIR; run \`just setup\` first" >&2
@@ -46,10 +48,8 @@ fi
 # A user for this run only, with a password nobody else knows.
 OC_PASS=$(head -c 18 /dev/urandom | base64 | tr '/+' 'ab')
 export OC_PASS
-php "$NEXTCLOUD_DIR/occ" user:delete "$user" >/dev/null 2>&1 || true
 php "$NEXTCLOUD_DIR/occ" user:add --password-from-env "$user" >/dev/null
 FRIEND_PASS=$(head -c 18 /dev/urandom | base64 | tr '/+' 'ab')
-php "$NEXTCLOUD_DIR/occ" user:delete "$friend" >/dev/null 2>&1 || true
 OC_PASS=$FRIEND_PASS php "$NEXTCLOUD_DIR/occ" user:add --password-from-env "$friend" >/dev/null
 php "$NEXTCLOUD_DIR/occ" user:setting "$friend" core lang de >/dev/null
 php "$NEXTCLOUD_DIR/occ" app:enable wardrobe >/dev/null
