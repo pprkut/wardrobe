@@ -1223,7 +1223,7 @@ Left out, and why:
 
 Measured:
 
-- 241 tests of the web UI (170 before) and 221 of the API (220 before), all
+- 244 tests of the web UI (170 before) and 221 of the API (220 before), all
   passing. Eight of them move the pieces of an outfit about at random, with a
   nested combo and a borrowed thing, and compare the editor with the page.
   Run once with 80 instead of 8, the order was right in all of them.
@@ -1244,7 +1244,16 @@ inside the picture, and turning could change the size; a combo could be
 added to hidden layers; and the keyboard didn't get past a nested combo's
 pieces in no layer. A second one found that a click which shakes a little
 moved a piece, and that opening an outfit could draw another copy of an item
-that is in it twice.
+that is in it twice. A third one: a save that failed moved borrowed layers,
+layers made elsewhere since the app was loaded were lost, the name made of
+what is in an outfit could tell of borrowed things, and a finger couldn't
+scroll the page on the picture.
+
+Open: an item that is also in a combo of the outfit can't always be moved in
+front of it. Where neither has a placement the copy in the combo is drawn
+instead, which the editor says. `numbered()` in `layers.ts` wants one order
+over all layers, though it only matters within one; comparing only pieces
+that share a layer would leave fewer such cases.
 
 Open: on a narrow screen the picture is below the grid, so a click there may
 change something out of sight; it is said to a screen reader, and the tile
@@ -1252,4 +1261,6 @@ is marked. Whether the picture should stay in sight is for someone with a
 phone to say.
 
 Needs the maintainer: a look at the editor with real photos, and on a phone
-(`just serve`): whether scaling and turning with a finger works well.
+(`just serve`): whether scaling and turning with a finger works well, and
+whether the page scrolls as expected around the pieces. `just web-smoke`
+swipes on an empty part of the picture, in an emulated window only.

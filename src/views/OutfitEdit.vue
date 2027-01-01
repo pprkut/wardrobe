@@ -306,8 +306,11 @@ const taken = computed(() => {
 	return result
 })
 const offered = computed(() => items.value.filter((item) => item.state !== 'retired' || taken.value.has(`${item.wardrobe}/${item.id}`)))
-/** What it is called without a name of its own: what it is made of. */
-const suggested = computed(() => all.pieces.filter((piece) => !piece.member.missing).slice(0, 3).map((piece) => nameOf(piece.member)).join(', ').slice(0, 255))
+/**
+ * What it is called without a name of its own: what it is made of. Things of
+ * other wardrobes are left out, as who sees the outfit may not see those.
+ */
+const suggested = computed(() => all.pieces.filter(({ member }) => !member.missing && (member.type === 'slot' || refOf(member).startsWith(`${home.value}/`))).slice(0, 3).map((piece) => nameOf(piece.member)).join(', ').slice(0, 255))
 const groups = computed((): Group[] => {
 	const outside = (place: string, name: string, entries: Entry[]): Group[] => (entries.length === 0
 		? []

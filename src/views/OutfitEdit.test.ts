@@ -708,6 +708,25 @@ test('a layer that was made elsewhere since the app was loaded is kept', async (
 	expect(sent[0]!.layer).toBe(w.server.rows.layers.at(-1)!.id)
 })
 
+test('the name of a new outfit says nothing of things from other wardrobes', async () => {
+	const w = dressed()
+	winter(w.server)
+	const { wrapper } = await show(OutfitEdit, w.server)
+	const name = field(wrapper, 'Name').element as HTMLInputElement
+	await pick(wrapper, 'Long coat')
+	await field(wrapper, 'Combos').setValue(true)
+	await pick(wrapper, 'Bob in winter')
+	// Nothing is left to call it after, so the browser asks for a name.
+	expect(name.placeholder).toBe('')
+	expect(name.required).toBe(true)
+	await field(wrapper, 'Items').setValue(true)
+	await pick(wrapper, 'Striped shirt')
+	expect(name.placeholder).toBe('Striped shirt')
+	expect(name.required).toBe(false)
+	await saved(wrapper, w.server)
+	expect(w.server.sent('PUT', /^\/combos\//).body.name).toBe('Striped shirt')
+})
+
 test('a new outfit whose answer got lost is there once', async () => {
 	const w = dressed()
 	const { wrapper, router } = await show(OutfitEdit, w.server)
