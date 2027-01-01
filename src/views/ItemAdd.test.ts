@@ -83,6 +83,19 @@ test('the category begins as the one used last in the own wardrobe, and brands a
 	expect(wrapper.findAll('#wdr-add-brand-list option').map((option) => option.attributes('value'))).toContain('Northwind')
 })
 
+test('a category that came after the page was opened is not chosen unseen', async () => {
+	const w = world()
+	const { wrapper } = await show(ItemAdd, w.server, {}, () => {
+		// Made and used on the phone, after the lists were read here.
+		const hats = w.server.seed('categories', { name: 'Hats' })
+		w.server.seed('items', { category: hats.id })
+	})
+	expect(field(wrapper, 'Category').element.value).toBe('')
+	expect(button(wrapper, 'Save').attributes('disabled')).toBeDefined()
+	await submit(wrapper)
+	expect(w.server.writes).toEqual([])
+})
+
 test('an item without a photo is saved, too', async () => {
 	const w = world()
 	const { wrapper, router } = await show(ItemAdd, w.server)

@@ -1153,6 +1153,10 @@ Found in the review, and changed:
   without them if they can't be read.
 - A photo may be dropped anywhere in the window, not only as far down as
   the form goes.
+- Changing "Show" put the page up anew and lost what was entered. The
+  route says now that it doesn't depend on that choice (`anyScope`).
+- A category that was made elsewhere since the app was opened was chosen
+  without being shown. Now the user chooses one.
 
 Left out, and why:
 
@@ -1163,7 +1167,7 @@ Left out, and why:
 
 Measured:
 
-- 161 tests of the web UI, all passing. `just web-smoke` adds its first
+- 163 tests of the web UI, all passing. `just web-smoke` adds its first
   item from a photo, a category and one click.
 
 Needs the maintainer: taking a photo with a real phone's camera. The tests

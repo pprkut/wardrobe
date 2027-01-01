@@ -25,10 +25,20 @@ import StatisticsView from './views/StatisticsView.vue'
 import WearEdit from './views/WearEdit.vue'
 import WearOutfit from './views/WearOutfit.vue'
 
+declare module 'vue-router' {
+	interface RouteMeta {
+		/**
+		 * The view is the same whatever the lists are to show, and holds
+		 * what the user entered: another choice doesn't put it up anew.
+		 */
+		anyScope?: boolean
+	}
+}
+
 export const routes: RouteRecordRaw[] = [
 	{ path: '/', redirect: { name: 'items' } },
 	{ path: '/items', name: 'items', component: ItemsView },
-	{ path: '/items/new', name: 'item-new', component: ItemAdd },
+	{ path: '/items/new', name: 'item-new', component: ItemAdd, meta: { anyScope: true } },
 	{ path: '/items/:wardrobe/:id', name: 'item', component: ItemView, props: true },
 	{ path: '/items/:wardrobe/:id/edit', name: 'item-edit', component: ItemEdit, props: true },
 	{ path: '/photos/:wardrobe/:id/mask', name: 'photo-mask', component: MaskEdit, props: true },
