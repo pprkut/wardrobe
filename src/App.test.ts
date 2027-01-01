@@ -40,7 +40,7 @@ test('the app has a way to every view, and starts with the items', async () => {
 	expect(router.currentRoute.value.name).toBe('items')
 	expect(wrapper.text()).toContain('A coat')
 
-	for (const [path, heading] of [['/packing-lists', 'Packing lists'], ['/statistics', 'Statistics'], ['/calendar/new', 'Log or plan what is worn'], ['/categories', 'Categories'], ['/storage-places', 'Storage places'], ['/care-kinds', 'Kinds of care'], ['/items/new', 'New item'], ['/sharing', 'Sharing'], ['/settings', 'Settings']] as const) {
+	for (const [path, heading] of [['/packing-lists', 'Packing lists'], ['/statistics', 'Statistics'], ['/calendar/new', 'Log or plan what is worn'], ['/categories', 'Categories'], ['/storage-places', 'Storage places'], ['/care-kinds', 'Kinds of care'], ['/items/new', 'Add item'], ['/sharing', 'Sharing'], ['/settings', 'Settings']] as const) {
 		await router.push(path)
 		await flushPromises()
 		expect(wrapper.find('h2').text()).toBe(heading)

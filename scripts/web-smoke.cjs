@@ -629,11 +629,38 @@ async function main() {
 	await page.goto(`${base}/index.php/apps/wardrobe/`)
 	await page.waitForSelector('h2')
 
-	// An item with a value in every part of the form.
-	await page.click('text=New item')
+	// An item from its photo: the photo, a category and one click.
+	await page.click('a:has-text("Add item")')
+	await page.waitForSelector('#wdr-add-category')
+	await shot('item-add-empty')
+	if (await page.isVisible('button:has-text("Take a photo")')) {
+		throw new Error('A camera is offered where there is a mouse.')
+	}
+	const shirts = await page.$eval('#wdr-add-category', (select) => [...select.options].find((option) => option.textContent.includes('T-shirts'))?.value)
+	const choosing = page.waitForEvent('filechooser')
+	await page.click('button:has-text("Choose a photo")')
+	await (await choosing).setFiles({ name: 'shirt.png', mimeType: 'image/png', buffer: picture(300, 400) })
+	// Shown at once, before anything is sent.
+	await loaded('.wdr-add__photo img')
+	await page.selectOption('#wdr-add-category', shirts)
+	await shot('item-add')
+	await shot('item-add-narrow', 400)
+	await page.click('button[type="submit"]')
+	await page.waitForSelector('dl.wdr-details')
+	await loaded('.wdr-photos img')
+
+	// The next one begins with the same category.
+	await page.goto(`${base}/index.php/apps/wardrobe/#/items/new`)
+	await page.waitForSelector('#wdr-add-category')
+	if (await page.inputValue('#wdr-add-category') !== shirts) {
+		throw new Error('The category does not begin as the one used last.')
+	}
+	await page.goBack()
+	await page.waitForSelector('dl.wdr-details')
+
+	// The rest of it, with a value in every part of the form.
+	await page.click('a[href$="/edit"]')
 	await page.waitForSelector('#wdr-item-category')
-	const shirts = await page.$eval('#wdr-item-category', (select) => [...select.options].find((option) => option.textContent.includes('T-shirts'))?.value)
-	await page.selectOption('#wdr-item-category', shirts)
 	await page.fill('#wdr-item-name', 'Striped shirt')
 	await page.fill('#wdr-item-brand', 'Northwind')
 	await page.fill('#wdr-item-size_label', 'M')
@@ -651,7 +678,6 @@ async function main() {
 	await page.click('button[type="submit"]')
 	await page.waitForSelector('dl.wdr-details')
 
-	await page.setInputFiles('#wdr-photo-upload', { name: 'shirt.png', mimeType: 'image/png', buffer: picture(300, 400) })
 	await loaded('.wdr-photos img')
 	await page.fill('#wdr-condition-new-note', 'A button is loose.')
 	await page.click('text=Add remark')

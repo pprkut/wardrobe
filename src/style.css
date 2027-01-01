@@ -712,3 +712,60 @@ h2 > .wdr-shared {
 .wdr-scope {
 	padding: calc(var(--default-grid-baseline) * 2);
 }
+
+/* Adding an item: its photo, and beside it the little that is asked. */
+.wdr-add {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: start;
+	gap: calc(var(--default-grid-baseline) * 6);
+}
+
+.wdr-add__photo {
+	box-sizing: border-box;
+	flex: 1 1 300px;
+	max-width: 480px;
+	min-height: 320px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: calc(var(--default-grid-baseline) * 3);
+	padding: calc(var(--default-grid-baseline) * 3);
+	border: 2px dashed var(--color-border-maxcontrast);
+	border-radius: var(--border-radius-large);
+}
+
+.wdr-add__photo--over {
+	border-color: var(--color-primary-element);
+	background: var(--color-background-hover);
+}
+
+.wdr-add__photo img {
+	max-width: 100%;
+	max-height: 60vh;
+	object-fit: contain;
+}
+
+.wdr-add .wdr-form {
+	flex: 1 1 300px;
+	max-width: 480px;
+}
+
+.wdr-add .wdr-field > input {
+	width: 100%;
+}
+
+.wdr-add__photo .wdr-row {
+	justify-content: center;
+}
+
+/*
+ * Only where there is a camera to hold: a phone or a tablet. With more
+ * than one class, as the button's own style would win otherwise.
+ */
+@media not (pointer: coarse) {
+	.wdr-add .wdr-row > .wdr-add__camera {
+		display: none;
+	}
+}

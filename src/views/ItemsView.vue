@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 		<header class="wdr-toolbar">
 			<h2>{{ t('wardrobe', 'Items') }}</h2>
 			<NcButton variant="primary" :to="{ name: 'item-new' }">
-				{{ t('wardrobe', 'New item') }}
+				{{ t('wardrobe', 'Add item') }}
 			</NcButton>
 		</header>
 

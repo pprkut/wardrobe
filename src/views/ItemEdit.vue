@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 <template>
 	<div class="wdr-page">
-		<h2>{{ id === undefined ? t('wardrobe', 'New item') : t('wardrobe', 'Edit item') }}</h2>
+		<h2>{{ t('wardrobe', 'Edit item') }}</h2>
 		<p v-if="!ready" role="status">
 			{{ task.error.value !== '' ? task.error.value : t('wardrobe', 'Loading …') }}
 		</p>
@@ -282,7 +282,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 					<NcButton type="submit" variant="primary" :disabled="task.busy.value">
 						{{ t('wardrobe', 'Save') }}
 					</NcButton>
-					<NcButton :to="id === undefined ? { name: 'items' } : { name: 'item', params: { wardrobe: target, id } }">
+					<NcButton :to="{ name: 'item', params: { wardrobe, id } }">
 						{{ t('wardrobe', 'Cancel') }}
 					</NcButton>
 				</div>
@@ -303,13 +303,12 @@ import { t } from '../l10n.ts'
 import { tree, useStore } from '../store.ts'
 import { useTask } from '../task.ts'
 import { labels, minorDigits, today } from '../text.ts'
-import { newId } from '../uuid.ts'
 
 const props = defineProps<{
-	/** The wardrobe of the item to edit; a new one goes into the user's own. */
-	wardrobe?: string
-	/** The item to edit; without it a new one is made. */
-	id?: string
+	/** The wardrobe of the item. */
+	wardrobe: string
+	/** The item to edit. A new one is made by `ItemAdd`. */
+	id: string
 }>()
 
 const TEXTS = ['name', 'brand', 'size_label'] as const
@@ -345,12 +344,11 @@ const form = reactive({
 	orphaned: {} as Record<string, unknown>,
 })
 
-const target = computed(() => props.wardrobe ?? store.own?.id ?? '')
-const categories = computed(() => tree(store.categories.filter((category) => category.wardrobe === target.value), (a, b) => a.position - b.position))
-const places = computed(() => tree(store.places.filter((place) => place.wardrobe === target.value), (a, b) => a.name.localeCompare(b.name)))
-const attributes = computed(() => store.attributesFor(target.value, form.category))
+const categories = computed(() => tree(store.categories.filter((category) => category.wardrobe === props.wardrobe), (a, b) => a.position - b.position))
+const places = computed(() => tree(store.places.filter((place) => place.wardrobe === props.wardrobe), (a, b) => a.name.localeCompare(b.name)))
+const attributes = computed(() => store.attributesFor(props.wardrobe, form.category))
 /** What the category says about care, for an item that says nothing. */
-const usual = computed(() => store.category(target.value, form.category)?.wears_before_care ?? null)
+const usual = computed(() => store.category(props.wardrobe, form.category)?.wears_before_care ?? null)
 const errors = computed(() => task.fields.value)
 
 /**
@@ -411,7 +409,7 @@ function body() {
 	const price = form.purchase.price === '' ? null : Math.round(Number(form.purchase.price) * 10 ** minorDigits(orNull(currency)))
 	const known = new Set(attributes.value.map((attribute) => attribute.key))
 	return {
-		wardrobe: target.value,
+		wardrobe: props.wardrobe,
 		category: form.category,
 		name: orNull(form.name),
 		brand: orNull(form.brand),
@@ -447,50 +445,47 @@ function body() {
  * Writes the item and shows it.
  */
 async function save(): Promise<void> {
-	const id = props.id ?? newId()
 	const saved = await task.run(async () => {
-		await store.api.put<Item>(`/items/${id}`, body(), existing.value?.etag ?? null)
+		await store.api.put<Item>(`/items/${props.id}`, body(), existing.value?.etag ?? null)
 	})
 	if (saved) {
-		await router.push({ name: 'item', params: { wardrobe: target.value, id } })
+		await router.push({ name: 'item', params: { wardrobe: props.wardrobe, id: props.id } })
 	}
 }
 
 onMounted(async () => {
 	await task.run(async () => {
-		if (props.id !== undefined) {
-			const item = await store.api.get<Item>(`/items/${props.id}`, { wardrobe: target.value })
-			existing.value = item
-			Object.assign(form, {
-				category: item.category,
-				name: item.name ?? '',
-				brand: item.brand ?? '',
-				size_label: item.size_label ?? '',
-				quantity: item.quantity,
-				wears_before_care: item.wears_before_care ?? '',
-				colours: item.colours.map((colour) => ({ ...colour })),
-				materials: item.materials.map((material) => ({ ...material })),
-				tags: item.tags.join(', '),
-				notes: item.notes ?? '',
-				storage_place: item.storage_place ?? '',
-				state: item.state,
-				state_note: item.state_note ?? '',
-				retired_reason: item.retired_reason ?? 'other',
-				state_since: item.state_since,
-				purchase: {
-					date: item.purchase.date ?? '',
-					price: item.purchase.price === null ? '' : item.purchase.price / 10 ** minorDigits(item.purchase.currency),
-					currency: item.purchase.currency ?? '',
-					shop: item.purchase.shop ?? '',
-					second_hand: item.purchase.second_hand,
-				},
-				attributes: { ...item.attributes },
-				orphaned: { ...item.orphaned },
-			})
-		}
+		const item = await store.api.get<Item>(`/items/${props.id}`, { wardrobe: props.wardrobe })
+		existing.value = item
+		Object.assign(form, {
+			category: item.category,
+			name: item.name ?? '',
+			brand: item.brand ?? '',
+			size_label: item.size_label ?? '',
+			quantity: item.quantity,
+			wears_before_care: item.wears_before_care ?? '',
+			colours: item.colours.map((colour) => ({ ...colour })),
+			materials: item.materials.map((material) => ({ ...material })),
+			tags: item.tags.join(', '),
+			notes: item.notes ?? '',
+			storage_place: item.storage_place ?? '',
+			state: item.state,
+			state_note: item.state_note ?? '',
+			retired_reason: item.retired_reason ?? 'other',
+			state_since: item.state_since,
+			purchase: {
+				date: item.purchase.date ?? '',
+				price: item.purchase.price === null ? '' : item.purchase.price / 10 ** minorDigits(item.purchase.currency),
+				currency: item.purchase.currency ?? '',
+				shop: item.purchase.shop ?? '',
+				second_hand: item.purchase.second_hand,
+			},
+			attributes: { ...item.attributes },
+			orphaned: { ...item.orphaned },
+		})
 		ready.value = true
 		for (const field of Object.keys(suggestions) as Array<keyof typeof suggestions>) {
-			suggestions[field] = (await store.api.list<Suggestion>('/suggestions', { field, wardrobe: target.value })).items
+			suggestions[field] = (await store.api.list<Suggestion>('/suggestions', { field, wardrobe: props.wardrobe })).items
 		}
 	})
 })

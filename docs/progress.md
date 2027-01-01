@@ -25,9 +25,10 @@ The maintainer reviewed and merged them in December 2026. Nothing was
 tried on a real instance yet.
 
 Next: the rework of the web UI, milestones 12 to 14 in `milestones.md`,
-one branch at a time from `master`. Milestone 12 is built; 13 is next. After them the app is
-installed on the maintainer's server. What guesses from an image
-(automatic cut-out, reading colour, brand or type from a photo) is parked.
+one branch at a time from `master`. Milestones 12 and 13 are built; 14 is
+next. After them the app is installed on the maintainer's server. What
+guesses from an image (automatic cut-out, reading colour, brand or type
+from a photo) is parked.
 
 ## Needs the maintainer
 
@@ -1120,3 +1121,37 @@ Measured:
 
 For the Android app: the new state is in the contract, and its copy of
 `api/` has to follow.
+
+### 13. Adding an item — `m13-add-item`
+
+Built:
+
+- "Add item" (`ItemAdd.vue`): a photo that is chosen, dropped anywhere on
+  the page or taken with the camera, and is shown at once; beside it the
+  category, a name and a brand with suggestions. Only the category is
+  required. The camera's button is shown where the pointer is a finger.
+- The category begins as that of the newest item in the user's own
+  wardrobe. The server knows it, so it holds on every device and nothing
+  new is stored.
+- "Save" shows the item; "Save and add another" keeps the category and
+  begins again.
+- A photo that fails leaves the item, and the page says why. Saving again
+  uses the same item, also if it was the answer to the item that got lost.
+- The full form is only "Edit" now.
+- Adding a photo, with what happens if it is refused, is in `photos.ts`,
+  for this page and the item's page.
+
+Left out, and why:
+
+- Several photos at once while adding: the first is taken, the others are
+  added on the item's page.
+- Adding to a wardrobe of someone else with edit rights: a new item goes
+  into the user's own, as before.
+
+Measured:
+
+- 152 tests of the web UI, all passing. `just web-smoke` adds its first
+  item from a photo, a category and one click.
+
+Needs the maintainer: taking a photo with a real phone's camera. The tests
+only show that the browser is asked for it.
