@@ -1,0 +1,58 @@
+{
+  "description": "Combos taken apart as GET /combos/{id}/items does it: each item once, where it comes first, with the layer it is in. For clients that show a combo which isn't stored yet. Ids are names here; `layer` in `items` and `slots` is one of `layers`, and may be of another wardrobe than the combo.",
+  "wardrobes": ["mine", "theirs"],
+  "layers": [
+    {"id": "under", "wardrobe": "mine", "position": 20},
+    {"id": "main", "wardrobe": "mine", "position": 21},
+    {"id": "outer", "wardrobe": "mine", "position": 22},
+    {"id": "their-main", "wardrobe": "theirs", "position": 21},
+    {"id": "their-outer", "wardrobe": "theirs", "position": 25}
+  ],
+  "categories": [
+    {"id": "underwear", "wardrobe": "mine", "default_layer": "under"},
+    {"id": "tops", "wardrobe": "mine", "default_layer": "main"},
+    {"id": "coats", "wardrobe": "mine", "default_layer": "outer"},
+    {"id": "bags", "wardrobe": "mine", "default_layer": null},
+    {"id": "their-tops", "wardrobe": "theirs", "default_layer": "their-main"},
+    {"id": "their-coats", "wardrobe": "theirs", "default_layer": "their-outer"}
+  ],
+  "items": [
+    {"id": "vest", "wardrobe": "mine", "category": "underwear"},
+    {"id": "shirt", "wardrobe": "mine", "category": "tops"},
+    {"id": "jumper", "wardrobe": "mine", "category": "tops"},
+    {"id": "coat", "wardrobe": "mine", "category": "coats"},
+    {"id": "bag", "wardrobe": "mine", "category": "bags"},
+    {"id": "their-shirt", "wardrobe": "theirs", "category": "their-tops"},
+    {"id": "their-coat", "wardrobe": "theirs", "category": "their-coats"}
+  ],
+  "combos": [
+    {"id": "basics", "wardrobe": "mine", "members": [{"id": "a1", "type": "item", "item": "vest"}, {"id": "a2", "type": "item", "item": "coat"}, {"id": "a3", "type": "item", "item": "shirt"}, {"id": "a4", "type": "item", "item": "jumper"}]},
+    {"id": "pair", "wardrobe": "mine", "members": [{"id": "b1", "type": "item", "item": "coat"}, {"id": "b2", "type": "item", "item": "vest"}, {"id": "b3", "type": "item", "item": "bag"}]},
+    {"id": "loose", "wardrobe": "mine", "members": [{"id": "c1", "type": "item", "item": "bag"}, {"id": "c2", "type": "slot", "category": "tops"}]},
+    {"id": "their-set", "wardrobe": "theirs", "members": [{"id": "d1", "type": "item", "item": "their-shirt"}, {"id": "d2", "type": "item", "item": "their-coat"}, {"id": "d3", "type": "slot", "category": "their-tops", "layer": "their-outer"}]},
+    {"id": "usual", "wardrobe": "mine", "members": [{"id": "m1", "type": "item", "item": "coat"}, {"id": "m2", "type": "item", "item": "vest", "layer": "outer"}, {"id": "m3", "type": "item", "item": "bag"}, {"id": "m4", "type": "slot", "category": "tops"}, {"id": "m5", "type": "slot", "category": "bags", "layer": "under"}, {"id": "m6", "type": "item", "item": "their-coat"}, {"id": "m7", "type": "item", "item": "their-shirt", "layer": "under"}]},
+    {"id": "kept", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "basics"}, {"id": "m2", "type": "item", "item": "shirt", "layer": "outer"}, {"id": "m3", "type": "item", "item": "bag"}]},
+    {"id": "first", "wardrobe": "mine", "members": [{"id": "m1", "type": "item", "item": "shirt", "layer": "outer"}, {"id": "m2", "type": "combo", "combo": "basics"}]},
+    {"id": "most", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "basics", "keep_layers": false}]},
+    {"id": "tie", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "pair", "keep_layers": false}]},
+    {"id": "nowhere", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "loose", "keep_layers": false}]},
+    {"id": "chosen", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "basics", "keep_layers": false, "layer": "under"}]},
+    {"id": "kept-with-layer", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "basics", "layer": "under"}]},
+    {"id": "deeper", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "chosen"}, {"id": "m2", "type": "combo", "combo": "kept", "keep_layers": false, "layer": "outer"}]},
+    {"id": "borrowed", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "their-set"}, {"id": "m2", "type": "item", "item": "shirt"}]},
+    {"id": "borrowed-block", "wardrobe": "mine", "members": [{"id": "m1", "type": "combo", "combo": "their-set", "keep_layers": false}]}
+  ],
+  "expected": {
+    "usual": {"items": [["m1", "coat", "outer"], ["m2", "vest", "outer"], ["m3", "bag", null], ["m6", "their-coat", "their-outer"], ["m7", "their-shirt", "under"]], "slots": [["m4", "tops", "main"], ["m5", "bags", "under"]]},
+    "kept": {"items": [["m1/a1", "vest", "under"], ["m1/a2", "coat", "outer"], ["m1/a3", "shirt", "main"], ["m1/a4", "jumper", "main"], ["m3", "bag", null]], "slots": []},
+    "first": {"items": [["m1", "shirt", "outer"], ["m2/a1", "vest", "under"], ["m2/a2", "coat", "outer"], ["m2/a4", "jumper", "main"]], "slots": []},
+    "most": {"items": [["m1/a1", "vest", "main"], ["m1/a2", "coat", "main"], ["m1/a3", "shirt", "main"], ["m1/a4", "jumper", "main"]], "slots": []},
+    "tie": {"items": [["m1/b1", "coat", "under"], ["m1/b2", "vest", "under"], ["m1/b3", "bag", "under"]], "slots": []},
+    "nowhere": {"items": [["m1/c1", "bag", null]], "slots": [["m1/c2", "tops", "main"]]},
+    "chosen": {"items": [["m1/a1", "vest", "under"], ["m1/a2", "coat", "under"], ["m1/a3", "shirt", "under"], ["m1/a4", "jumper", "under"]], "slots": []},
+    "kept-with-layer": {"items": [["m1/a1", "vest", "under"], ["m1/a2", "coat", "outer"], ["m1/a3", "shirt", "main"], ["m1/a4", "jumper", "main"]], "slots": []},
+    "deeper": {"items": [["m1/m1/a1", "vest", "under"], ["m1/m1/a2", "coat", "under"], ["m1/m1/a3", "shirt", "under"], ["m1/m1/a4", "jumper", "under"], ["m2/m3", "bag", "outer"]], "slots": []},
+    "borrowed": {"items": [["m1/d1", "their-shirt", "their-main"], ["m1/d2", "their-coat", "their-outer"], ["m2", "shirt", "main"]], "slots": [["m1/d3", "their-tops", "their-outer"]]},
+    "borrowed-block": {"items": [["m1/d1", "their-shirt", "their-main"], ["m1/d2", "their-coat", "their-main"]], "slots": [["m1/d3", "their-tops", "their-main"]]}
+  }
+}
