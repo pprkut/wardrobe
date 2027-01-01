@@ -214,6 +214,66 @@ final class ComboTest extends ApiTestCase {
 		self::assertError(404, 'not_found', $alice->get('/combos/' . self::uuid() . '/items'));
 	}
 
+	/**
+	 * The examples that clients take combos apart with, before they are
+	 * stored (`api/fixtures/combo-items.json`).
+	 */
+	public function testTheFlattenedListIsAsTheExamplesForClientsSay(): void {
+		$world = json_decode((string)file_get_contents(__DIR__ . '/../../api/fixtures/combo-items.json'), true, 512, JSON_THROW_ON_ERROR);
+		$users = array_combine($world['wardrobes'], ['alice', 'bob']);
+		$wardrobes = array_map(self::wardrobeId(...), $users);
+		self::grant('bob', 'user', 'alice');
+		$ids = [];
+		foreach ($world['layers'] as $one) {
+			$ids[$one['id']] = self::make('/layers', ['name' => $one['id'], 'position' => $one['position']], $users[$one['wardrobe']]);
+		}
+		foreach ($world['categories'] as $one) {
+			$layer = $one['default_layer'];
+			$ids[$one['id']] = self::make('/categories', ['name' => $one['id'], 'default_layer' => $layer === null ? null : $ids[$layer]], $users[$one['wardrobe']]);
+		}
+		$home = [];
+		foreach ($world['items'] as $one) {
+			$home[$one['id']] = $wardrobes[$one['wardrobe']];
+			$ids[$one['id']] = self::item(['name' => $one['id'], 'category' => $ids[$one['category']]], $users[$one['wardrobe']]);
+		}
+		foreach ($world['combos'] as $one) {
+			$home[$one['id']] = $wardrobes[$one['wardrobe']];
+			$members = [];
+			foreach ($one['members'] as $member) {
+				$type = $member['type'];
+				$ids[$one['id'] . '/' . $member['id']] = self::uuid();
+				$thing = $member[$type === 'slot' ? 'category' : $type];
+				$members[] = ['id' => $ids[$one['id'] . '/' . $member['id']], 'type' => $type, 'keep_layers' => $member['keep_layers'] ?? true]
+					+ (isset($member['layer']) ? ['layer' => $ids[$member['layer']]] : [])
+					+ ($type === 'slot' ? ['category' => $ids[$thing]] : [$type => $ids[$thing], "{$type}_wardrobe" => $home[$thing]]);
+			}
+			$ids[$one['id']] = self::combo($members, $users[$one['wardrobe']], ['name' => $one['id']]);
+		}
+
+		$combos = array_column($world['combos'], null, 'id');
+		// The ids of a path are those of the members of one combo after
+		// the other.
+		$path = static function (string $combo, string $path) use ($combos, $ids): array {
+			$result = [];
+			foreach (explode('/', $path) as $id) {
+				$result[] = $ids["$combo/$id"];
+				$combo = array_column($combos[$combo]['members'], null, 'id')[$id]['combo'] ?? '';
+			}
+			return $result;
+		};
+		foreach ($world['expected'] as $combo => $expected) {
+			$flat = self::as('alice')->get("/combos/{$ids[$combo]}/items")->json();
+			foreach (['items' => 'item', 'slots' => 'category'] as $list => $key) {
+				self::assertSame(
+					array_map(static fn (array $one): array => [$path($combo, $one[0]), $ids[$one[1]], $one[2] === null ? null : $ids[$one[2]]], $expected[$list]),
+					array_map(static fn (array $one): array => [$one['path'], $one[$key], $one['layer']['id'] ?? null], $flat[$list]),
+					"$combo: $list",
+				);
+			}
+			self::assertSame([], $flat['missing']);
+		}
+	}
+
 	public function testTheListFiltersAndSorts(): void {
 		$alice = self::as('alice');
 		$shirt = self::item();

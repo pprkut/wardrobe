@@ -421,6 +421,11 @@ export class FakeServer implements Transport {
 			const found = this.rows.categories.find((row) => row.id === category)
 			return found === undefined ? null : found.default_layer
 		}
+		const most = (inner: Row): unknown => {
+			const layers = this.flat(inner).items.flatMap((entry) => (entry.layer === null ? [] : [entry.layer as { id: string, position: number }]))
+			const count = (layer: { id: string }) => layers.filter((other) => other.id === layer.id).length
+			return layers.sort((a, b) => count(b) - count(a) || a.position - b.position)[0]?.id ?? null
+		}
 		const walk = (members: Array<Record<string, unknown>>, path: string[], forced: unknown, seen: string[]) => {
 			for (const member of members) {
 				const here = [...path, String(member.id)]
@@ -432,11 +437,11 @@ export class FakeServer implements Transport {
 						items.push({ item: item.id, wardrobe: item.wardrobe, state: item.state, layer: ref(forced ?? member.layer ?? usual(item.category)), path: here })
 					}
 				} else if (member.type === 'slot') {
-					slots.push({ category: member.category, wardrobe: combo.wardrobe, layer: ref(forced ?? member.layer ?? usual(member.category)), path: here })
+					slots.push({ category: member.category, wardrobe: this.rows.categories.find((row) => row.id === member.category)?.wardrobe, layer: ref(forced ?? member.layer ?? usual(member.category)), path: here })
 				} else {
 					const inner = this.rows.combos.find((row) => row.id === member.combo)
 					if (inner !== undefined && !seen.includes(inner.id)) {
-						walk(inner.members as Array<Record<string, unknown>>, here, forced ?? (member.keep_layers === false ? member.layer : null), [...seen, inner.id])
+						walk(inner.members as Array<Record<string, unknown>>, here, forced ?? (member.keep_layers === false ? member.layer ?? most(inner) : null), [...seen, inner.id])
 					}
 				}
 			}
