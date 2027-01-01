@@ -28,3 +28,4 @@ one it replaces.
 | [0013](0013-sharing-restrictions.md) | The administrator's restrictions of sharing hold for grants, asked through the server's own event; what is asked, what stays, and when a grant ends |
 | [0014](0014-borrowers-and-co-owners.md) | Who may only look sees of wearing and care what they logged themselves; who may edit sees everything, with who it was; how the change feed keeps that |
 | [0015](0015-wearing-state.md) | "In my closet", "Wearing" and "In long-term storage": the new state, when logging a wear sets it and for whom, whose today it is, and the way back |
+| [0016](0016-outfit-editor.md) | One editor for outfits: layers decide what is in front and `z` only within one |

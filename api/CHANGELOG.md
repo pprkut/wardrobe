@@ -10,6 +10,12 @@ Within `v1`, changes only add.
 
 ## Unreleased
 
+- The picture of an outfit: layers decide what is in front, always, also
+  between the pieces of a nested combo. The `z` of a placement only orders
+  what is in the same layer; before, it put a member in front of
+  everything. No shape changed. `docs/outfit-layout.md` has a new rule 7,
+  `fixtures/layout/07-placement.json` another output, and
+  `11-between.json` is new.
 - Items have a new state, `wearing`: out of the closet, worn and not in
   need of care yet. A client that knows the states has to learn it. The
   web UI now calls `active` "In my closet" and `stored` "In long-term

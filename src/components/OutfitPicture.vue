@@ -42,7 +42,7 @@ import type { Leaf, Outfit } from '../outfit/load.ts'
 
 import { computed, reactive, ref } from 'vue'
 import { t } from '../l10n.ts'
-import { layout } from '../outfit/layout.ts'
+import { layout, ownOrder } from '../outfit/layout.ts'
 import { withAspects } from '../outfit/load.ts'
 import { useStore } from '../store.ts'
 
@@ -124,17 +124,12 @@ function current(placed: Drawn): Placement {
 	if (member?.placement) {
 		return { ...member.placement }
 	}
+	// Moving changes nothing about what is in front.
+	const z = ownOrder(props.outfit.members).get(placed.path[0]!) ?? 0
 	// A block is where its own picture is; an item where it was drawn.
 	return member?.type === 'combo'
-		? { x: 0.5, y: 0.5, scale: 1, rotation: 0, z: 0 }
-		: { x: placed.x, y: placed.y, scale: 1, rotation: 0, z: 0 }
-}
-
-/**
- * A z in front of everything: what was moved last is on top.
- */
-function front(): number {
-	return Math.max(props.outfit.members.length, ...props.outfit.members.map((member) => (member.placement?.z ?? 0) + 1))
+		? { x: 0.5, y: 0.5, scale: 1, rotation: 0, z }
+		: { x: placed.x, y: placed.y, scale: 1, rotation: 0, z }
 }
 
 /**
@@ -146,7 +141,7 @@ function grab(event: PointerEvent, placed: Drawn): void {
 		return
 	}
 	const from = current(placed)
-	moving.value = { member: placed.path[0], pointer: event.pointerId, startX: event.clientX, startY: event.clientY, from, to: { ...from, z: front() } }
+	moving.value = { member: placed.path[0], pointer: event.pointerId, startX: event.clientX, startY: event.clientY, from, to: { ...from } }
 	;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
 }
 
@@ -217,7 +212,7 @@ function key(event: KeyboardEvent, placed: Drawn): void {
 	}
 	event.preventDefault()
 	const change = changes[event.key]
-	emit('place', placed.path[0], change === null || change === undefined ? null : round({ ...at, ...change, z: front() }))
+	emit('place', placed.path[0], change === null || change === undefined ? null : round({ ...at, ...change }))
 }
 </script>
 

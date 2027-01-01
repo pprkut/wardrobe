@@ -52,7 +52,7 @@ test('arranging stores where a piece was moved to, with the version that was rea
 	expect(sent.body).toMatchObject({ wardrobe: w.outfit.wardrobe, name: 'Walk in the rain', note: 'With an umbrella.', tags: ['outdoors'], listed: true })
 	const members = sent.body.members as Array<{ id: string, placement: { x: number, z: number } | null }>
 	expect(members.map((member) => member.id)).toEqual((w.outfit.members as Array<{ id: string }>).map((member) => member.id))
-	expect(members[0]!.placement).toMatchObject({ x: 0.48, y: 0.34, scale: 1, rotation: 0, z: 3 })
+	expect(members[0]!.placement).toMatchObject({ x: 0.48, y: 0.34, scale: 1, rotation: 0, z: 0 })
 	expect(members[1]!.placement).toBeNull()
 
 	// The next move is made from what was stored, with its version.
@@ -62,7 +62,7 @@ test('arranging stores where a piece was moved to, with the version that was rea
 	await flushPromises()
 	sent = w.server.sent('PUT', /^\/combos\//)
 	expect(sent.headers['If-Match']).toBe(`"${stored}"`)
-	expect((sent.body.members as typeof members)[0]!.placement).toMatchObject({ x: 0.46, z: 4 })
+	expect((sent.body.members as typeof members)[0]!.placement).toMatchObject({ x: 0.46, z: 0 })
 
 	// The nested combo moves as a block.
 	await wrapper.findAll('button.wdr-outfit__member').find((piece) => piece.attributes('data-path')?.startsWith(block!.id))!.trigger('keydown', { key: 'ArrowDown' })

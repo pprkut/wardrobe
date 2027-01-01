@@ -5197,7 +5197,8 @@ components:
         centre of the member, as parts of the width and the height of the
         picture (0 to 1 is inside it). `scale` multiplies the size the
         picture would give the member by itself, `rotation` is in degrees
-        clockwise, and a higher `z` is in front.
+        clockwise, and a higher `z` is in front of what is in the same
+        layer. What is in a layer further out is always in front.
       required: [x, y, scale, rotation, z]
       properties:
         x:

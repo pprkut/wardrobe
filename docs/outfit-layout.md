@@ -87,12 +87,20 @@ The members of the combo, in their order. Each is one of:
    - width and height are multiplied by `scale`, and `r` is added to its
      rotation.
 
-   What is in a block stays in the block's order and is drawn together,
-   at the block's place in the order of the outer combo.
+   What is in a block stays in the block's order, and comes together at
+   the block's place in the order of the outer combo.
 
-6. **The final order.** A member with a placement has the placement's
-   `z` instead of its own z. Members are drawn by z, lowest first, and
-   those with the same z by their own z.
+6. **The order of the members.** A member with a placement has the
+   placement's `z` instead of its own z. Members come by z, lowest first,
+   and those with the same z by their own z.
+
+7. **The final order: layers decide what is in front.** When everything
+   is arranged, all items and slots, also those in blocks, are sorted by
+   the layer they are in, lowest first, those without a layer last. What
+   is in the same layer stays in the order of rules 5 and 6. So a `z`
+   only says what is in front within a layer, and something may be drawn
+   between two pieces of a nested combo. This is done once, for the
+   picture that is shown, and not for each block.
 
 The output lists what to draw from the back to the front: for each item
 or slot the ids of the members that lead to it (`path`, the outermost
@@ -103,9 +111,12 @@ first), the centre `x`, `y`, the size `width`, `height`, and `rotation`.
 - **Layers switched off** in the view are not drawn; everything else
   stays where it is.
 - **Dragging** sets a placement: `x` and `y` of where the member is
-  dropped, `scale` and `rotation` as they were (1 and 0 at first), and a
-  `z` above every own z and every other placement's, so that what was
-  moved last is in front.
+  dropped, and `scale` and `rotation` as they were (1 and 0 at first).
+  It changes nothing about what is in front: `z` is the one the placement
+  had, or at first the member's own z.
+- **The order within a layer** is the order of the members. Who changes it
+  lists them in the new order, and gives those with a placement a `z`
+  that says the same (`zInOrder()` in the reference).
 - **A retired item** is arranged like any other; a client may mark it.
 
 ## The examples
@@ -121,10 +132,11 @@ within 0.0001 of each and has the same paths in the same order.
 | `04-dress` | a dress in `whole`, a cardigan over it |
 | `05-crowded` | five items in one zone: the smallest size and the shrinking step |
 | `06-slot` | open slots, and an item without an image |
-| `07-placement` | placements with scale, rotation and z, and what is left in the zone |
+| `07-placement` | placements with scale and rotation, what is left in the zone, and a `z` that is higher than a layer further out but not in front of it |
 | `08-nested` | a nested combo without a placement |
 | `09-nested-placed` | a nested combo moved, shrunk and turned, with a combo and a placement inside |
 | `10-accessories` | the stacked zones at the sides |
+| `11-between` | something worn between two pieces of a nested combo, and `z` within one layer |
 
 A new rule comes with a new example; a changed rule changes the examples
 in the same commit, and the Android app follows.
