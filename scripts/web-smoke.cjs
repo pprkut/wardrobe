@@ -652,9 +652,7 @@ async function main() {
 	// The next one begins with the same category.
 	await page.goto(`${base}/index.php/apps/wardrobe/#/items/new`)
 	await page.waitForSelector('#wdr-add-category')
-	if (await page.inputValue('#wdr-add-category') !== shirts) {
-		throw new Error('The category does not begin as the one used last.')
-	}
+	await page.waitForFunction((last) => document.querySelector('#wdr-add-category').value === last, shirts)
 	await page.goBack()
 	await page.waitForSelector('dl.wdr-details')
 
