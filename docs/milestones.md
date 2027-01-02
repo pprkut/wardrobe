@@ -190,9 +190,10 @@ Each is a branch from `master`, merged before the next one starts, not a
 stack. "Done when" includes, as before, that the views are tested with the
 fake API and work with a keyboard and a screen reader's labels.
 
-Parked by the maintainer: everything that guesses from an image. No
-automatic cut-out, and no colour, brand or type read from a photo. The
-mask stays painted by hand, and the prettifier stays as it is.
+Parked by the maintainer at the time (milestones 15 to 19 take up a part
+of it again): everything that guesses from an image. No automatic cut-out,
+and no colour, brand or type read from a photo. The mask stays painted by
+hand, and the prettifier stays as it is.
 
 ## 12. States and categories — `m12-states`
 
@@ -271,3 +272,145 @@ pointer and by keyboard; what the editor shows before saving is what the
 outfit's page shows after it (tested with nested combos and borrowed
 items); the examples of `api/fixtures/layout/` have the new order;
 `just web-smoke` makes an outfit that way.
+
+# Pictures
+
+How photos become the pictures of a wardrobe: first what needs no service
+and costs nothing, then what a service for images can add. Many items have
+a shop's picture on a plain background, and need no more than the first of
+these milestones.
+
+Again each is a branch from `master`, merged before the next one starts,
+with the views tested with the fake API and usable by keyboard and with a
+screen reader. A milestone that changes the specification changes it in
+the same branch, and the contract adds only.
+
+Two things hold for all of them: the original is never changed, and
+nothing that was generated is used before the user accepted it.
+
+Still parked: reading colour, brand or type from a photo.
+
+## 15. Cutting out and true colours — `m15-cut-out`
+
+Without a service and without a model. Nothing leaves the server.
+
+- **A plain background is hidden by its colour.** One click in the mask
+  editor proposes a mask, worked out in the browser from the colour at the
+  photo's edges, with a slider for how much may differ. It is a mask like
+  any other: painted further, undone, and stored only with "Save".
+- It says so when the background isn't plain enough, rather than leaving
+  a hole in the garment. What is known to go wrong is in the tests: white
+  on white, light on light grey, a shadow under the item, a background
+  seen through a strap.
+- **Colours are corrected with something white in the photo.** The user
+  lays a sheet of white paper beside the item and clicks on it. The
+  correction is kept as numbers with the photo, can be changed and taken
+  away, and is applied to everything made from the original. The page says
+  how to take such a photo: daylight, no lamps mixed in.
+- **A cut-out is shown on white with a soft shadow close to it,** the same
+  for every item. An outfit's picture has neither. The numbers are written
+  down, so that the Android app draws the same.
+
+**Done when:** drawn test pictures with a plain background get the right
+mask, and those that can't are refused or left for the brush; a wrong
+colour cast, put on a test picture, is gone after the correction within a
+stated tolerance; a changed correction makes a new cut-out and marks a
+pretty image as stale; `just web-smoke` cuts an item out with one click.
+How true the colours of real photos are is for the maintainer to judge.
+
+## 16. Photos of an outfit — `m16-outfit-photos`
+
+- An outfit can have photos, such as one of its owner wearing it, with the
+  upload, the order and the folder that photos of items have.
+- The outfit's page shows the photo beside the arranged picture. Which of
+  the two stands for the outfit in lists is the user's choice.
+- A photo of an outfit is seen by whoever may see the outfit, through the
+  access check, and is in the change feed and the export. It can show
+  borrowed things and a person, so sharing says that photos are included.
+
+**Done when:** the tests of the wall cover the new photos; an export with
+them is imported again; `just web-smoke` adds one.
+
+## 17. A picture for the shelf, one for outfits — `m17-two-pictures`
+
+- An item has two uses for a picture: **the shelf** (grid, lists, the
+  item's page), where a flat lay is best, and **outfits**, where one in
+  the shape of a body (a "ghost mannequin") is.
+- Each is chosen from the item's photos and what was made from them. A
+  shop's picture that already looks like one can be chosen as it is.
+- If one is missing, the app falls back: to the other, then to the
+  cut-out, then to the photo. Nobody has to choose anything.
+- Outfits always used the cut-out, as a generated image has a background
+  (decision 0010). Now they use any picture that is transparent.
+
+**Done when:** the order of the fallbacks is an example in
+`api/fixtures/`, run against the server and the web UI; items without a
+choice look as before; a shared item shows the same pictures to both.
+
+## 18. Services for images — `m18-image-services`
+
+**Before it starts** the maintainer tries the services, with their own
+accounts and keys, on about five photos they took themselves, creased and
+badly lit ones included. A `just` recipe sends them and lays the answers
+side by side, also with our shadow and stacked as an outfit. To look for:
+whether print, buttons and colours are still the item's own, and whether
+the inside of a collar hides what is worn under it. Photos, answers and
+keys stay out of the repository.
+
+To be tried first: Photoroom and The New Black. Both document an API for
+background removal, flat lay, ghost mannequin and a garment on a person.
+Prices, terms and what happens to uploads are read again then; what they
+said at the beginning of January 2027 is not a promise. The choice gets a
+decision record.
+
+- **A provider says what it can do:** remove a background, make a flat
+  lay, make a ghost mannequin, and (milestone 19) put clothes on a
+  person. The app offers what the configured one can, and nothing else.
+  The Gemini provider is moved to the same interface.
+- **The administrator chooses the provider** and sets the key and the
+  monthly limit, as now. Keys of users are left out, and not ruled out.
+- **Background removal by a service sends the whole photo,** with what is
+  around the item. So it is a setting of its own, off until the
+  administrator turns it on, and the page says it before the first time.
+  Metadata is stripped. This changes §7 and the rule on outbound calls in
+  `AGENTS.md`; flat lay and ghost mannequin still get only the cut-out.
+- What comes back from it becomes a mask, editable like any other.
+- **Three ways to cut out:** the service, a model that runs in the
+  browser, and the colour. The service is used where there is one, unless
+  the setting says to prefer what is free. The model is optional and
+  loaded only when used; which one, its licence and its size are decided
+  by measuring, in a decision record. If none is good enough for its
+  size, it is left out.
+- **Flat lay and ghost mannequin** are two kinds of attempt, accepted for
+  the shelf and for outfits. Things without the shape of a body, such as
+  shoes and bags, keep their cut-out in outfits.
+- Part of a generated image can be erased with the brush, such as the
+  inside of a collar.
+- Nextcloud has its own interface for AI providers (Task Processing). It
+  isn't used at first: it checks access to input files by user, and who
+  may edit a shared wardrobe has none to its files; and it keeps tasks
+  for months. A provider that passes work on to it can be added later.
+
+**Done when:** everything is tested against the fake, including a provider
+that can do only some of it; a test shows that no whole photo is sent
+while the setting is off; the key appears in no answer and no log; the
+real provider has made each kind of image once, with the maintainer's key.
+
+## 19. An outfit on one's own photo — `m19-try-on`
+
+- A user can give a photo of themselves and ask for an outfit on it. The
+  result is an attempt, and when accepted a photo of the outfit
+  (milestone 16), marked as generated.
+- **It sends a photo of a person,** so it is off for everyone until the
+  administrator allows it and the user agrees for themselves. The photo is
+  seen by its owner only, whatever they share, is used for nothing else,
+  and can be deleted at any time.
+- An outfit has more pieces than services take at once (between one and
+  three when this was written). Several steps cost several attempts, which
+  is said before; what can't be shown is named.
+- At least 2K is wanted here, as a face and every garment share the
+  pixels. For a single item 1K is enough: the web UI shows at most 1024.
+
+**Done when:** tests show that nobody but the owner gets the photo, and
+that nothing is sent without both consents; what an outfit will cost is
+shown before it is asked for; the maintainer has tried it once.
