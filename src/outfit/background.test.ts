@@ -83,6 +83,24 @@ test('a background that isn\'t plain is refused', () => {
 	expect(found.tolerance).toBeNull()
 })
 
+test.each<[string, (x: number, y: number) => boolean]>([
+	['checks', (x, y) => (Math.floor(x / 20) + Math.floor(y / 20)) % 2 === 0],
+	['stripes', (_, y) => Math.floor(y / 20) % 2 === 0],
+	['narrow stripes', (x) => x % 20 < 6],
+])('a background of two greys goes as a whole: %s', (_, second) => {
+	for (const [one, other] of [[255, 245], [240, 225], [230, 205], [225, 190]] as const) {
+		const found = findBackground(draw((x, y) => (garment(x, y) ? [180, 30, 40] : second(x, y) ? [one, one, one] : [other, other, other])))
+		expect(found.tolerance, `${one} and ${other}`).not.toBeNull()
+		expect(wrong(hiddenBy(found.levels, WIDTH, found.tolerance!), garment), `${one} and ${other}`).toBeLessThan(0.01)
+	}
+})
+
+test('an item that reaches over the edges is not taken for a pattern', () => {
+	const trousers = (x: number, y: number) => inside(x, y, 25, 0, 55, HEIGHT) || inside(x, y, 65, 0, 95, HEIGHT)
+	const found = findBackground(draw((x, y) => (trousers(x, y) ? [215, 215, 200] : [255, 255, 255])))
+	expect(wrong(hiddenBy(found.levels, WIDTH, found.tolerance!), trousers)).toBeLessThan(0.01)
+})
+
 test('a click hides the gap inside a strap, and the shadow under a shoe, and not the item', () => {
 	const strap = (x: number, y: number) => inside(x, y, 40, 20, 80, 70) && !inside(x, y, 46, 26, 74, 70)
 	const bag = (x: number, y: number) => strap(x, y) || inside(x, y, 25, 70, 95, 130)

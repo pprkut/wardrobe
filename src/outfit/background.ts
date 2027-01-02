@@ -26,7 +26,10 @@ export interface Background {
 /** Below this part of the edges, a background isn't plain. */
 export const PLAIN = 0.6
 /** How far a pixel of the edges may be from their colour to count as it. */
-const NEAR = 10
+const SPREAD = 40
+/** A fill that leaves more than this part of the edges, in more stretches than an item has there, leaves a pattern. */
+const PATTERN = 0.08
+const STRETCHES = 4
 /** The differences that are tried. */
 const FIRST = 3
 const LAST = 60
@@ -72,18 +75,24 @@ function distances(pixels: Pixels, colour: [number, number, number]): Uint8Array
 }
 
 /**
- * The pixels at the edges of an image.
+ * The pixels at the edges of an image, in the order of a walk around it.
  *
  * @param width its width
  * @param height its height
  */
-function edges(width: number, height: number): number[] {
+function walk(width: number, height: number): number[] {
 	const all: number[] = []
 	for (let x = 0; x < width; x++) {
-		all.push(x, (height - 1) * width + x)
+		all.push(x)
 	}
-	for (let y = 1; y < height - 1; y++) {
-		all.push(y * width, y * width + width - 1)
+	for (let y = 1; y < height; y++) {
+		all.push(y * width + width - 1)
+	}
+	for (let x = width - 2; x >= 0 && height > 1; x--) {
+		all.push((height - 1) * width + x)
+	}
+	for (let y = height - 2; y > 0 && width > 1; y--) {
+		all.push(y * width)
 	}
 	return all
 }
@@ -196,21 +205,45 @@ function broken(levels: Uint8Array, width: number, tolerance: number): boolean {
 }
 
 /**
+ * Whether a fill leaves much of the photo's edges that looks like more
+ * background and not like an item: an item that reaches the edges covers
+ * a few stretches of them, the second colour of a pattern many.
+ *
+ * @param levels what the fill needs for each pixel
+ * @param width the width of the image
+ * @param tolerance what it is allowed
+ */
+function leavesPattern(levels: Uint8Array, width: number, tolerance: number): boolean {
+	const ring = walk(width, levels.length / width)
+	let left = 0
+	let stretches = 0
+	ring.forEach((at, index) => {
+		if (levels[at]! > tolerance) {
+			left++
+			stretches += levels[ring.at(index - 1)!]! > tolerance ? 0 : 1
+		}
+	})
+	return left > PATTERN * ring.length && stretches > STRETCHES
+}
+
+/**
  * Looks for a plain background and for how much its colour may differ.
  *
  * As more is allowed, the fill first takes the whole background, then for
  * a while nearly nothing, then it breaks into the item. What is wanted is
- * in that while. Where there is none, or what is left is in shreds, the
- * item is too much like its background.
+ * in that while. With two colours close to each other, like checks or
+ * stripes, there is such a while before the second one is reached, too;
+ * it is passed over. Where there is none, or what is left is in shreds,
+ * the item is too much like its background.
  *
  * @param pixels the photo
  */
 export function findBackground(pixels: Pixels): Background {
 	const { width, height } = pixels
-	const around = edges(width, height)
+	const around = walk(width, height)
 	const colours = around.map((at) => colourAt(pixels, at)).sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]))
 	const colour = colours[colours.length >> 1] ?? [255, 255, 255]
-	const plain = colours.filter((one) => one.every((part, index) => Math.abs(part - colour[index]!) <= NEAR)).length / Math.max(1, colours.length)
+	const within = (most: number) => colours.filter((one) => one.every((part, index) => Math.abs(part - colour[index]!) <= most)).length / Math.max(1, colours.length)
 	const levels = fillLevels(distances(pixels, colour), width, around)
 
 	const hidden = new Array<number>(256).fill(0)
@@ -221,19 +254,25 @@ export function findBackground(pixels: Pixels): Background {
 		hidden[level]! += hidden[level - 1]!
 	}
 	let tolerance: number | null = null
+	const plain = within(SPREAD)
 	if (plain >= PLAIN) {
 		for (let first = FIRST; first + STEPS <= LAST; first++) {
 			let last = first
 			while (last < LAST && hidden[last + 1]! - hidden[first]! <= STILL * levels.length) {
 				last++
 			}
-			if (last - first >= STEPS) {
-				// Nearer to where it begins: what comes after is the item.
-				const found = Math.round(first + (last - first) * 0.4)
-				const { kept, thin } = shreds(levels, width, found)
-				tolerance = kept >= LEAST * levels.length && thin <= SHREDS * kept && !broken(levels, width, found) ? found : null
-				break
+			if (last - first < STEPS) {
+				continue
 			}
+			// Nearer to where it begins: what comes after is the item.
+			const found = Math.round(first + (last - first) * 0.4)
+			if (leavesPattern(levels, width, found)) {
+				first = last
+				continue
+			}
+			const { kept, thin } = shreds(levels, width, found)
+			tolerance = kept >= LEAST * levels.length && thin <= SHREDS * kept && !broken(levels, width, found) ? found : null
+			break
 		}
 	}
 	return { colour, plain, levels, tolerance }
