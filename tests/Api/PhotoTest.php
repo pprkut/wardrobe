@@ -171,6 +171,29 @@ final class PhotoTest extends ApiTestCase {
 		self::assertSame('#808080', $alice->put("/photos/$id", ['item' => $item, 'role' => 'detail', 'white' => null])->json()['white']);
 	}
 
+	public function testAMaskAndACorrectionAtTheSameTimeMakeTheCutOutOfBoth(): void {
+		$alice = self::as('alice');
+		$id = self::photo(self::item(), 'alice', Pictures::png(400, 300));
+		$masks = [Pictures::mask(400, 300, [0, 0, 399, 299]), Pictures::mask(400, 300, [200, 0, 399, 299])];
+		self::assertSame(200, $alice->upload('PUT', "/photos/$id/mask", $masks[0], 'image/png')->status);
+		for ($round = 0; $round < 12; $round++) {
+			$white = $round % 2 === 0 ? '#808080' : '#f0f0f0';
+			$statuses = $alice->together([
+				['PUT', "/photos/$id/mask", $masks[($round + 1) % 2], 'image/png'],
+				['PUT', "/photos/$id/white", json_encode(['white' => $white], JSON_THROW_ON_ERROR), 'application/json'],
+			]);
+			// Someone may have to try again, but what is stored fits together.
+			self::assertSame([], array_diff($statuses, [200, 423]), implode(', ', $statuses));
+			$photo = $alice->get("/photos/$id")->json();
+			$width = $alice->get("/photos/$id/mask")->body === $masks[0] ? 400 : 200;
+			$cutout = $alice->get("/photos/$id/cutout")->body;
+			self::assertSame([$width, 300, 'image/png'], Pictures::describe($cutout), "Round $round: the mask.");
+			self::assertSame($photo['white'] === '#808080' ? 240 : 128, Pictures::pixel($cutout, $width - 5, 5)['red'], "Round $round: the colours.");
+			$small = $alice->get("/photos/$id/cutout?size=128&v=" . $photo['version'])->body;
+			self::assertEqualsWithDelta($photo['white'] === '#808080' ? 240 : 128, Pictures::pixel($small, Pictures::describe($small)[0] - 3, 3)['red'], 4, "Round $round: the thumbnail.");
+		}
+	}
+
 	public function testWhatCantBeWhiteIsRefused(): void {
 		$alice = self::as('alice');
 		$item = self::item();

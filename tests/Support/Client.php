@@ -156,6 +156,38 @@ final class Client {
 	}
 
 	/**
+	 * Sends several requests at the same time, to see what they do to each
+	 * other.
+	 *
+	 * @param list<array{non-empty-string, string, string, string}> $requests method, path, body and its type
+	 * @return list<int> the status of each answer
+	 */
+	public function together(array $requests): array {
+		$all = curl_multi_init();
+		$handles = [];
+		foreach ($requests as [$method, $path, $content, $type]) {
+			$curl = curl_init($this->baseUrl . self::API . $path);
+			Assert::assertNotFalse($curl);
+			curl_setopt_array($curl, [
+				CURLOPT_RETURNTRANSFER => true,
+				CURLOPT_HTTPHEADER => ['OCS-APIRequest: true', 'Content-Type: ' . $type],
+				CURLOPT_TIMEOUT => 60,
+				CURLOPT_PROXY => '',
+				CURLOPT_CUSTOMREQUEST => $method,
+				CURLOPT_USERPWD => $this->user . ':' . $this->appPassword,
+				CURLOPT_POSTFIELDS => $content,
+			]);
+			curl_multi_add_handle($all, $curl);
+			$handles[] = $curl;
+		}
+		do {
+			curl_multi_exec($all, $running);
+			curl_multi_select($all, 0.1);
+		} while ($running > 0);
+		return array_map(static fn (\CurlHandle $curl): int => curl_getinfo($curl, CURLINFO_RESPONSE_CODE), $handles);
+	}
+
+	/**
 	 * @param array<string, mixed> $query
 	 * @param array<string, string> $headers
 	 */
