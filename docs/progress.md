@@ -25,10 +25,14 @@ The maintainer reviewed and merged them in December 2026. Nothing was
 tried on a real instance yet.
 
 Next: the rework of the web UI, milestones 12 to 14 in `milestones.md`,
-one branch at a time from `master`. All three are built. Next the app is
-installed on the maintainer's server. What
-guesses from an image (automatic cut-out, reading colour, brand or type
-from a photo) is parked.
+one branch at a time from `master`. All three are built and merged. Next
+the app is installed on the maintainer's server.
+
+Planned after them, in the same way: milestones 15 to 19, on pictures.
+Cutting out and true colours without a service, photos of outfits, a
+picture for the shelf and one for outfits, services for images, and an
+outfit on one's own photo. The installation doesn't wait for them, nor they
+for it. Reading colour, brand or type from a photo is still parked.
 
 ## Needs the maintainer
 
@@ -65,6 +69,13 @@ Things only the maintainer can do or give. Work goes on without them.
   the fake. Mind that `just check` and `just web-smoke` use the same
   installed server and leave its prettifier switched off, without a
   key: enter the key again after them.
+- For milestone 18, not before: accounts and keys of the services to be
+  tried, and about five photos of real clothes: a plain top, an open
+  jacket, trousers, something with a print or lettering, something white
+  or very dark. Creased, with a sheet of white paper beside them, each
+  once in daylight and once under lamps. They also show whether the
+  correction of colours in milestone 15 works. They stay out of the
+  repository.
 - A look at the calendar, a packing list and the statistics
   (`just serve`, or the pictures `just web-smoke` leaves in
   `build/screenshots/calendar-*.png`, `packing-list.png` and

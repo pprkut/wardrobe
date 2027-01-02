@@ -503,7 +503,8 @@ Listed so that nobody builds them by the way, and so that the model
 doesn't rule them out:
 
 - grants on a category or an item (schema and checks are ready, §9);
-- subject detection on the server or in the browser;
+- subject detection on the server or in the browser (planned since, as
+  milestones 15 and 18);
 - suggestions of outfits, by weather or otherwise;
 - reading a shop page or a barcode to fill in an item;
 - public links;
