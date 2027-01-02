@@ -87,10 +87,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<NcButton :disabled="undone === 0" @click="redo">
 					{{ t('wardrobe', 'Redo') }}
 				</NcButton>
-				<NcButton @click="everything('hide')">
+				<NcButton :disabled="!ready" @click="everything('hide')">
 					{{ t('wardrobe', 'Hide everything') }}
 				</NcButton>
-				<NcButton @click="everything('show')">
+				<NcButton :disabled="!ready" @click="everything('show')">
 					{{ t('wardrobe', 'Show everything') }}
 				</NcButton>
 			</div>
@@ -115,13 +115,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				</p>
 				<div class="wdr-row">
 					<span>{{ white === null ? t('wardrobe', 'The colours are as they were taken.') : t('wardrobe', 'The colours are corrected.') }}</span>
-					<NcButton v-if="white !== null" @click="setWhite(null)">
+					<NcButton v-if="white !== null" :disabled="!ready" @click="setWhite(null)">
 						{{ t('wardrobe', 'Take the correction away') }}
 					</NcButton>
 				</div>
 			</section>
 			<div class="wdr-row">
-				<NcButton variant="primary" :disabled="task.busy.value" @click="save">
+				<NcButton variant="primary" :disabled="!ready || task.busy.value" @click="save">
 					{{ t('wardrobe', 'Save') }}
 				</NcButton>
 				<NcButton v-if="photo.has_mask || photo.white !== null" :disabled="task.busy.value" @click="showAsTaken">
@@ -164,6 +164,7 @@ const tolerance = ref(12)
 const white = ref<string | null>(null)
 /** What the last click came to, if it isn't seen in the picture. */
 const said = ref('')
+/** Whether the photo and its mask are here; until then nothing is changed. */
 const ready = ref(false)
 /** Whether the slider belongs to the last stroke, a fill that was just made. */
 let adjusting = false
@@ -373,6 +374,9 @@ function at(event: PointerEvent): [number, number] {
  * @param event the pointer going down
  */
 function down(event: PointerEvent): void {
+	if (!ready.value) {
+		return
+	}
 	if (mode.value === 'patch' || mode.value === 'white') {
 		click(mode.value, at(event))
 		return
@@ -406,6 +410,9 @@ function up(): void {
  * @param event the key
  */
 function key(event: KeyboardEvent): void {
+	if (!ready.value) {
+		return
+	}
 	const step = event.shiftKey ? 0.1 : 0.02
 	const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
 	const move = moves[event.key]
@@ -454,7 +461,7 @@ function everything(what: Stroke['mode']): void {
  */
 async function save(): Promise<void> {
 	const stored = photo.value
-	if (stored === null || stored.width === null || stored.height === null) {
+	if (!ready.value || stored === null || stored.width === null || stored.height === null) {
 		return
 	}
 	const { width, height } = stored
@@ -510,19 +517,24 @@ onMounted(() => task.run(async () => {
 		loaded.has_mask ? fetchImage(store.api.image(loaded, 1024, 'mask')) : null,
 	])
 	photo.value = loaded
+	white.value = loaded.white
 	await nextTick()
-	if (canvas.value === null || original === null) {
+	if (canvas.value === null) {
+		return
+	}
+	// Without the mask it would look as if there were none, and saving
+	// would replace it.
+	if (original === null || (loaded.has_mask && mask === null)) {
+		task.error.value = t('wardrobe', 'The photo or its mask could not be loaded, so it can\'t be changed now. Reload the page to try again.')
 		return
 	}
 	image = original
-	white.value = loaded.white
 	const width = canvas.value.width = kept.width = cut.width = shown.width = original.naturalWidth
 	const height = canvas.value.height = kept.height = cut.height = shown.height = original.naturalHeight
 	const source = shown.getContext('2d', { willReadFrequently: true })
 	if (source !== null) {
 		source.drawImage(original, 0, 0, width, height)
 		pixels = { width, height, data: source.getImageData(0, 0, width, height).data }
-		ready.value = true
 		recolour()
 	}
 	if (mask !== null) {
@@ -539,6 +551,7 @@ onMounted(() => task.run(async () => {
 	}
 	canvas.value.addEventListener('focus', redraw)
 	canvas.value.addEventListener('blur', redraw)
+	ready.value = pixels !== null
 	redraw()
 }))
 </script>

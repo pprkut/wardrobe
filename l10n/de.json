@@ -645,6 +645,7 @@
     "Hides a patch of one colour": "Blendet eine Fläche einer Farbe aus",
     "Says what is white": "Sagt, was weiß ist",
     "To get the colours right, lay a sheet of white paper beside the item and take the photo in daylight, near a window but not in the sun, with all lamps off. Then choose “Says what is white” and click on the paper. The photo itself isn't changed.": "Damit die Farben stimmen, ein weißes Blatt Papier neben das Teil legen und bei Tageslicht fotografieren, nahe am Fenster, aber nicht in der Sonne, und ohne Lampen. Dann „Sagt, was weiß ist“ wählen und auf das Papier klicken. Das Foto selbst wird nicht verändert.",
+    "The photo or its mask could not be loaded, so it can't be changed now. Reload the page to try again.": "Das Foto oder seine Maske konnte nicht geladen werden und lässt sich deshalb gerade nicht ändern. Lade die Seite neu, um es noch einmal zu versuchen.",
     "The colours are as they were taken.": "Die Farben sind so, wie sie aufgenommen wurden.",
     "The colours are corrected.": "Die Farben sind korrigiert.",
     "Take the correction away": "Korrektur entfernen",

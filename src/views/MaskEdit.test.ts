@@ -12,19 +12,23 @@ import { button, cleanup, field, show, unnamed, world } from '../testing/mount.t
 let painted: string[] = []
 /** The colour of each place of the photo; one colour if not said. */
 let colour: (x: number, y: number) => [number, number, number]
+/** The images that can't be loaded. */
+let broken: RegExp | null
 
 beforeEach(() => {
 	painted = []
 	colour = () => [200, 200, 200]
+	broken = null
 	// The test environment loads no images and paints on no canvas:
 	// images load at once here, and a canvas writes down what is done.
 	vi.stubGlobal('Image', class {
 		onload: (() => void) | null = null
+		onerror: (() => void) | null = null
 		naturalWidth = 300
 		naturalHeight = 400
 		set src(value: string) {
 			painted.push(`load ${value.replace(/[0-9a-f-]{36}/g, 'ID').replace(/&v=\d+/, '')}`)
-			queueMicrotask(() => this.onload?.())
+			queueMicrotask(() => broken?.test(value) ? this.onerror?.() : this.onload?.())
 		}
 	})
 	const surface = new Proxy({} as Record<string, unknown>, {
@@ -338,6 +342,27 @@ test('the photo as it was taken has neither a mask nor a correction', async () =
 	await button(again.wrapper, 'Show the photo as it was taken').trigger('click')
 	await flushPromises()
 	expect(w.server.rows.photos[0]!.white).toBeNull()
+})
+
+test.each(['original', 'mask'])('without the %s nothing can be painted or saved, and nothing stored is lost', async (which) => {
+	broken = new RegExp(`/${which}\\?`)
+	const w = one({ has_mask: true, displayed: 'cutout', white: '#c8a478' })
+	const { wrapper, router } = await show(MaskEdit, w.server, { wardrobe: w.photo.wardrobe, id: w.photo.id })
+	await flushPromises()
+	expect(wrapper.find('[role="status"]').text()).toContain('could not be loaded')
+	expect(wrapper.text()).toContain('The colours are corrected.')
+	for (const name of ['Save', 'Hide the background', 'Hide everything', 'Show everything', 'Take the correction away']) {
+		expect(button(wrapper, name).attributes('disabled'), name).toBeDefined()
+	}
+	await wrapper.find('canvas').trigger('keydown', { key: ' ' })
+	await wrapper.find('canvas').trigger('pointerdown', { pointerId: 1, clientX: 10, clientY: 20 })
+	expect(button(wrapper, 'Undo').attributes('disabled')).toBeDefined()
+	await button(wrapper, 'Save').trigger('click')
+	await flushPromises()
+	expect(w.server.writes).toEqual([])
+	expect(w.server.uploads).toEqual([])
+	expect(w.server.rows.photos[0]).toMatchObject({ has_mask: true, white: '#c8a478' })
+	expect(router.currentRoute.value.name).not.toBe('item')
 })
 
 test('the item\'s page leads to the cut-out of each photo that has a file', async () => {
