@@ -11,12 +11,12 @@ namespace OCA\Wardrobe\Tests\Api;
 
 use OCA\Wardrobe\Tests\Support\ApiTestCase;
 use OCA\Wardrobe\Tests\Support\Pictures;
+use PHPUnit\Framework\Attributes\DataProvider;
+
 /**
  * Photos (docs/spec.md §6): the original, the mask and the cut-out, the
  * thumbnails, where the files are and who is served them.
  */
-use PHPUnit\Framework\Attributes\DataProvider;
-
 final class PhotoTest extends ApiTestCase {
 	public function testAPhotoIsARecordAndThenItsOriginal(): void {
 		$alice = self::as('alice');
