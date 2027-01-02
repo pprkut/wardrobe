@@ -205,12 +205,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 		<ul v-else-if="view === 'grid'" class="wdr-grid" :aria-label="t('wardrobe', 'Items')">
 			<li v-for="item in items" :key="item.wardrobe + item.id" class="wdr-card">
 				<RouterLink :to="{ name: 'item', params: { wardrobe: item.wardrobe, id: item.id } }">
-					<img
+					<ItemPicture
 						v-if="item.photo"
-						class="wdr-card__picture"
-						loading="lazy"
+						:cutout="item.photo.has_mask && !item.photo.has_pretty"
 						:src="store.api.image({ ...item.photo, wardrobe: item.wardrobe }, 256)"
-						alt="">
+						alt="" />
 					<span v-else class="wdr-card__picture">{{ t('wardrobe', 'No picture') }}</span>
 					<span class="wdr-card__name">{{ name(item) }}</span>
 				</RouterLink>
@@ -296,6 +295,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import ItemPicture from '../components/ItemPicture.vue'
 import SharedMark from '../components/SharedMark.vue'
 import { ITEM_STATES } from '../api/types.ts'
 import { n, t } from '../l10n.ts'

@@ -22,6 +22,7 @@ use OCA\Wardrobe\Util\Input;
 use OCA\Wardrobe\Util\Time;
 use OCP\AppFramework\Http;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Lock\LockedException;
 
 /**
  * Items (docs/spec.md §5): the fixed fields, the values of the
@@ -332,7 +333,7 @@ class ItemService extends EntityService {
 			'attributes' => $attributes === [] ? new \stdClass() : $attributes,
 			'orphaned' => $orphaned === [] ? new \stdClass() : $orphaned,
 			'open_conditions' => $index['conditions'][(int)$row['id']] ?? 0,
-			'photo' => $photo === null ? null : ['id' => (string)$photo['uuid'], 'version' => (int)$photo['version'], 'has_mask' => $photo['mask_file'] !== null],
+			'photo' => $photo === null ? null : ['id' => (string)$photo['uuid'], 'version' => (int)$photo['version'], 'has_mask' => $photo['mask_file'] !== null, 'has_pretty' => $photo['pretty_file'] !== null],
 		] + $this->derived($row);
 	}
 
@@ -706,15 +707,18 @@ class ItemService extends EntityService {
 			$this->changes->deleted($wardrobe->id, 'condition', (string)$condition['uuid']);
 		}
 		$this->db->delete(Tables::CONDITIONS, ['item_id' => $id]);
-		foreach ($this->db->select(Tables::PHOTOS, ['item_id' => $id]) as $photo) {
-			$this->files->delete($wardrobe->owner, [$photo['original_file'], $photo['mask_file'], $photo['cutout_file'], $photo['pretty_file']]);
+		// The rows first: who is storing something for one of the photos
+		// finds it gone, and takes their file away themselves.
+		$photos = $this->db->select(Tables::PHOTOS, ['item_id' => $id]);
+		$this->db->delete(Tables::PHOTOS, ['item_id' => $id]);
+		foreach ($photos as $photo) {
+			$this->files->deletePhoto($wardrobe->owner, (string)$row['uuid'], $photo);
 			$this->files->forgetThumbnails((int)$photo['id']);
 			// The attempts of the prettifier go with their photo; their
 			// rows stay for the month's count, and the job takes the images.
 			$this->db->update(Tables::PRETTY, ['deleted_at' => $this->time->nowMs()], ['photo_id' => (int)$photo['id'], 'deleted_at' => null]);
 			$this->changes->deleted($wardrobe->id, 'photo', (string)$photo['uuid']);
 		}
-		$this->db->delete(Tables::PHOTOS, ['item_id' => $id]);
 		$this->refs->forget(Tables::CONDITIONS);
 		$this->refs->forget(Tables::PHOTOS);
 		$this->forgetIndex();
@@ -802,7 +806,7 @@ class ItemService extends EntityService {
 				}
 				foreach ($photos as $photo) {
 					$files = $copies[(int)$photo['id']];
-					$this->db->update(Tables::PHOTOS, [
+					$moved = $this->db->update(Tables::PHOTOS, [
 						'wardrobe_id' => $target->id,
 						'original_file' => $files['original_file'],
 						// A cut-out without its mask is made again from
@@ -811,7 +815,12 @@ class ItemService extends EntityService {
 						'cutout_file' => $files['mask_file'] === null ? null : $files['cutout_file'],
 						'pretty_file' => $files['pretty_file'],
 						'version' => (int)$photo['version'] + 1,
-					] + ($files['pretty_file'] === null ? ['pretty_attempt' => null, 'pretty_stale' => false] : []) + $fresh(), ['id' => (int)$photo['id']]);
+					] + ($files['pretty_file'] === null ? ['pretty_attempt' => null, 'pretty_stale' => false] : []) + $fresh(), ['id' => (int)$photo['id'], 'version' => (int)$photo['version']]);
+					if ($moved === 0) {
+						// Changed since its files were copied: these are
+						// not the ones it has now.
+						throw new LockedException((string)$photo['uuid']);
+					}
 					$this->changes->deleted($own->id, 'photo', (string)$photo['uuid']);
 					$this->changes->changed($target->id, 'photo', (string)$photo['uuid']);
 				}
@@ -830,7 +839,7 @@ class ItemService extends EntityService {
 			throw $e;
 		}
 		foreach ($photos as $photo) {
-			$this->files->delete($own->owner, [$photo['original_file'], $photo['mask_file'], $photo['cutout_file'], $photo['pretty_file']]);
+			$this->files->deletePhoto($own->owner, $uuid, $photo);
 		}
 		foreach ([Tables::ITEMS, Tables::CONDITIONS, Tables::PHOTOS] as $table) {
 			$this->refs->forget($table);

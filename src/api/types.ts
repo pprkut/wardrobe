@@ -158,7 +158,7 @@ export interface ItemFields {
 export interface Item extends Entity, ItemFields {
 	state_since: string
 	open_conditions: number
-	photo: { id: string, version: number, has_mask: boolean } | null
+	photo: { id: string, version: number, has_mask: boolean, has_pretty: boolean } | null
 	wear_count: number
 	last_worn: string | null
 	wears_since_care: number
@@ -197,6 +197,8 @@ export interface Photo extends Entity {
 	has_mask: boolean
 	has_pretty: boolean
 	pretty_stale: boolean
+	/** The colour of something white in the original, `#rrggbb`, that the colours are corrected with. */
+	white: string | null
 	missing: boolean
 	displayed: 'original' | 'cutout' | 'pretty' | null
 	version: number

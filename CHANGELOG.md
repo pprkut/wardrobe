@@ -10,7 +10,7 @@ What changed for those who use Wardrobe, newest first. The format follows
 [Semantic Versioning](https://semver.org/). What changed for those who
 write clients is in [api/CHANGELOG.md](api/CHANGELOG.md).
 
-## [0.1.0] - Unreleased
+## [0.1.1] - Unreleased
 
 The first version.
 
@@ -23,6 +23,10 @@ The first version.
   mask painted in the browser cuts the item out, and an optional service
   set up by an administrator makes an image in the style of a shop photo
   from the cut-out.
+- A plain background is hidden with one click, and the colours of a photo
+  are corrected with a sheet of white paper beside the item. Nothing
+  leaves your server for it. What is cut out is shown on white with a
+  soft shadow.
 - Outfits made of items, reusable combinations and open slots, shown as
   a picture arranged by layer; "wear this" with swaps for a day.
 - A calendar of what was worn and planned, packing lists, and statistics

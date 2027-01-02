@@ -399,6 +399,10 @@ class ImportService {
 		}
 		$own = $viewer->own();
 		$this->photos->putOriginal($viewer, $uuid, $own->uuid, $original);
+		if (($entity['white'] ?? null) !== null) {
+			// Before the mask, so that the cut-out is made once.
+			$this->photos->setWhite($viewer, $uuid, $own->uuid, $entity['white']);
+		}
 		$mask = $this->entry($zip, $files['mask'] ?? null);
 		if ($mask !== null) {
 			$this->photos->putMask($viewer, $uuid, $own->uuid, $mask);

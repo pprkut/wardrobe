@@ -11,6 +11,7 @@ namespace OCA\Wardrobe\Tests\Api;
 
 use OCA\Wardrobe\Tests\Support\ApiTestCase;
 use OCA\Wardrobe\Tests\Support\Pictures;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Photos (docs/spec.md §6): the original, the mask and the cut-out, the
@@ -132,6 +133,86 @@ final class PhotoTest extends ApiTestCase {
 		self::assertSame(200, $alice->delete("/photos/$id/mask")->status);
 	}
 
+	public function testTheColoursAreCorrectedWithSomethingWhite(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$original = Pictures::png(80, 60);
+		$id = self::photo($item, 'alice', $original);
+		self::assertNull($alice->get("/photos/$id")->json()['white']);
+		$version = $alice->get("/photos/$id")->json()['version'];
+
+		// The grey ground of the picture, taken for paper in the shade.
+		$sent = $alice->put("/photos/$id/white", ['white' => '#808080']);
+		self::assertSame(200, $sent->status, $sent->body);
+		self::assertSame(['#808080', 'original', $version + 1], [$sent->json()['white'], $sent->json()['displayed'], $sent->json()['version']]);
+		// Said again, nothing changes.
+		self::assertSame($sent->json(), $alice->put("/photos/$id/white", ['white' => '#808080'])->json());
+		// The original is as it was; what is shown is corrected.
+		self::assertSame($original, $alice->get("/photos/$id/original")->body);
+		self::assertEqualsWithDelta(128, Pictures::pixel($alice->get("/photos/$id/original?size=128")->body, 70, 5)['red'], 4);
+		foreach (['', '?size=128'] as $size) {
+			$shown = $alice->get("/photos/$id/displayed$size");
+			self::assertSame(200, $shown->status);
+			self::assertSame([80, 60], array_slice(Pictures::describe($shown->body), 0, 2));
+			self::assertEqualsWithDelta(240, Pictures::pixel($shown->body, 70, 5)['red'], 4);
+		}
+
+		// A mask made after it, and a correction changed after the mask.
+		$alice->upload('PUT', "/photos/$id/mask", Pictures::mask(80, 60, [0, 0, 79, 59]), 'image/png');
+		self::assertSame(240, Pictures::pixel($alice->get("/photos/$id/cutout")->body, 70, 5)['red']);
+		self::assertSame('#ffffff', $alice->put("/photos/$id/white", ['white' => '#FFFFFF'])->json()['white']);
+		self::assertSame(128, Pictures::pixel($alice->get("/photos/$id/cutout")->body, 70, 5)['red']);
+		self::assertSame(200, $alice->put("/photos/$id/white", ['white' => '#808080'])->status);
+		$bare = $alice->delete("/photos/$id/white");
+		self::assertSame(200, $bare->status, $bare->body);
+		self::assertNull($bare->json()['white']);
+		self::assertSame(128, Pictures::pixel($alice->get("/photos/$id/cutout")->body, 70, 5)['red']);
+		// A `PUT` of the photo leaves the correction alone.
+		$alice->put("/photos/$id/white", ['white' => '#808080']);
+		self::assertSame('#808080', $alice->put("/photos/$id", ['item' => $item, 'role' => 'detail', 'white' => null])->json()['white']);
+	}
+
+	public function testAMaskAndACorrectionAtTheSameTimeMakeTheCutOutOfBoth(): void {
+		$alice = self::as('alice');
+		$id = self::photo(self::item(), 'alice', Pictures::png(400, 300));
+		$masks = [Pictures::mask(400, 300, [0, 0, 399, 299]), Pictures::mask(400, 300, [200, 0, 399, 299])];
+		self::assertSame(200, $alice->upload('PUT', "/photos/$id/mask", $masks[0], 'image/png')->status);
+		for ($round = 0; $round < 12; $round++) {
+			$white = $round % 2 === 0 ? '#808080' : '#f0f0f0';
+			$statuses = $alice->together([
+				['PUT', "/photos/$id/mask", $masks[($round + 1) % 2], 'image/png'],
+				['PUT', "/photos/$id/white", json_encode(['white' => $white], JSON_THROW_ON_ERROR), 'application/json'],
+			]);
+			// Someone may have to try again, but what is stored fits together.
+			self::assertSame([], array_diff($statuses, [200, 423]), implode(', ', $statuses));
+			$photo = $alice->get("/photos/$id")->json();
+			$width = $alice->get("/photos/$id/mask")->body === $masks[0] ? 400 : 200;
+			$cutout = $alice->get("/photos/$id/cutout")->body;
+			self::assertSame([$width, 300, 'image/png'], Pictures::describe($cutout), "Round $round: the mask.");
+			self::assertSame($photo['white'] === '#808080' ? 240 : 128, Pictures::pixel($cutout, $width - 5, 5)['red'], "Round $round: the colours.");
+			$small = $alice->get("/photos/$id/cutout?size=128&v=" . $photo['version'])->body;
+			self::assertEqualsWithDelta($photo['white'] === '#808080' ? 240 : 128, Pictures::pixel($small, Pictures::describe($small)[0] - 3, 3)['red'], 4, "Round $round: the thumbnail.");
+		}
+	}
+
+	public function testWhatCantBeWhiteIsRefused(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$id = self::photo($item, 'alice', Pictures::png(80, 60));
+		self::assertError(422, 'validation_failed', $alice->put("/photos/$id/white", []));
+		self::assertError(422, 'validation_failed', $alice->put("/photos/$id/white", ['white' => 'grey']));
+		foreach (['#101010' => 'too_dark', '#fff0c8' => 'too_bright', '#dc7828' => 'coloured'] as $white => $reason) {
+			$refused = $alice->put("/photos/$id/white", ['white' => $white]);
+			self::assertError(422, 'not_white', $refused);
+			self::assertSame($reason, $refused->json()['reason']);
+		}
+		self::assertError(404, 'not_found', self::as('bob')->put("/photos/$id/white", ['white' => '#c8a478']));
+		$empty = self::uuid();
+		$alice->put("/photos/$empty", ['item' => $item]);
+		self::assertError(409, 'no_original', $alice->put("/photos/$empty/white", ['white' => '#c8a478']));
+		self::assertSame(200, $alice->delete("/photos/$empty/white")->status);
+	}
+
 	private static function maskWithHole(): string {
 		$image = imagecreatetruecolor(80, 60);
 		self::assertNotFalse($image);
@@ -148,7 +229,7 @@ final class PhotoTest extends ApiTestCase {
 		$id = self::photo($item, 'alice', Pictures::jpeg(80, 60));
 		$mask = Pictures::mask(80, 60, [20, 15, 59, 44]);
 		$locked = static function (string $file, callable $work) use ($item, $id): void {
-			self::server()->whileLocked('alice', "Wardrobe/$item/$id.$file", $work);
+			self::server()->whileLocked('alice', $file === 'mask.png' ? self::maskOf('alice', $item, $id) : "Wardrobe/$item/$id.$file", $work);
 		};
 
 		$before = $alice->get("/photos/$id")->json();
@@ -170,6 +251,63 @@ final class PhotoTest extends ApiTestCase {
 		});
 		self::assertSame($cutout, $alice->get("/photos/$id/cutout")->body);
 		self::assertSame(200, $alice->get('/export')->status);
+	}
+
+	public function testACutOutThatCanNotBeStoredIsServedAllTheSame(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$id = self::photo($item, 'alice', Pictures::png(400, 300));
+		self::assertSame(200, $alice->upload('PUT', "/photos/$id/mask", Pictures::mask(400, 300, [0, 0, 399, 299]), 'image/png')->status);
+		$before = $alice->get("/photos/$id")->json();
+		$mask = self::maskOf('alice', $item, $id);
+		self::grant('alice', 'user', 'bob');
+		$file = "Wardrobe/$item/$id.cutout.png";
+		// Where there is no file to replace, any cut-out needs more room.
+		self::assertSame(204, $alice->dav('DELETE', $file)->status);
+
+		self::server()->occ(['user:setting', 'alice', 'files', 'quota', '1 B']);
+		try {
+			// A mask that can't be stored is refused, and nothing changes.
+			self::assertError(507, 'storage_failed', $alice->upload('PUT', "/photos/$id/mask", Pictures::mask(400, 300, [30, 20, 50, 40]), 'image/png'));
+			self::assertSame([$before, $mask], [$alice->get("/photos/$id")->json(), self::maskOf('alice', $item, $id)]);
+			$sent = $alice->put("/photos/$id/white", ['white' => '#808080']);
+			self::assertSame([200, '#808080'], [$sent->status, $sent->json()['white']], $sent->body);
+			self::assertSame(404, $alice->dav('GET', $file)->status, 'The cut-out could be stored, so this tests nothing.');
+			foreach (['alice', 'bob'] as $user) {
+				foreach (['cutout', 'displayed', 'cutout?size=128'] as $which) {
+					$shown = self::as($user)->get("/photos/$id/$which");
+					self::assertSame(200, $shown->status, "$user, $which: $shown->body");
+					[$width] = Pictures::describe($shown->body);
+					self::assertSame($which === 'cutout?size=128' ? 128 : 400, $width);
+					self::assertEqualsWithDelta(240, Pictures::pixel($shown->body, $width - 5, 5)['red'], 4);
+				}
+			}
+		} finally {
+			self::server()->occ(['user:setting', 'alice', 'files', 'quota', 'none']);
+		}
+		// With room again, it is stored when it is asked for.
+		$cutout = $alice->get("/photos/$id/cutout")->body;
+		self::assertSame($cutout, $alice->dav('GET', $file)->body);
+	}
+
+	public function testACutOutThatIsStillToBeMadeWaitsForWhatItIsMadeFrom(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$id = self::photo($item, 'alice', Pictures::png(80, 60));
+		$alice->upload('PUT', "/photos/$id/mask", Pictures::mask(80, 60, [0, 0, 79, 59]), 'image/png');
+		self::server()->whileLocked('alice', self::maskOf('alice', $item, $id), static function () use ($alice, $id): void {
+			// The change is stored; its cut-out can't be made yet.
+			self::assertSame('#808080', $alice->put("/photos/$id/white", ['white' => '#808080'])->json()['white']);
+			foreach (['cutout', 'displayed', 'cutout?size=128'] as $which) {
+				self::assertError(423, 'files_locked', $alice->get("/photos/$id/$which"));
+			}
+		});
+		self::assertSame(240, Pictures::pixel($alice->get("/photos/$id/cutout")->body, 70, 5)['red']);
+		// If only its own file is in use, it can be made, and is served.
+		self::server()->whileLocked('alice', "Wardrobe/$item/$id.cutout.png", static function () use ($alice, $id): void {
+			self::assertSame(200, $alice->delete("/photos/$id/white")->status);
+			self::assertSame(128, Pictures::pixel($alice->get("/photos/$id/cutout")->body, 70, 5)['red']);
+		});
 	}
 
 	public function testAMaskMustFitItsPhoto(): void {
@@ -294,7 +432,7 @@ final class PhotoTest extends ApiTestCase {
 		$inFiles = $alice->dav('GET', "Wardrobe/$item/$id.jpg");
 		self::assertSame(200, $inFiles->status);
 		self::assertSame($original, $inFiles->body);
-		self::assertSame(200, $alice->dav('GET', "Wardrobe/$item/$id.mask.png")->status);
+		self::assertSame(200, $alice->dav('GET', self::maskOf('alice', $item, $id))->status);
 		self::assertSame(200, $alice->dav('GET', "Wardrobe/$item/$id.cutout.png")->status);
 
 		// Renamed and moved, the photo is what it was.
@@ -335,7 +473,7 @@ final class PhotoTest extends ApiTestCase {
 		self::assertSame(204, $alice->dav('DELETE', "Wardrobe/$item/$id.cutout.png")->status);
 		self::assertSame([20, 30, 'image/png'], Pictures::describe($alice->get("/photos/$id/cutout")->body));
 
-		self::assertSame(204, $alice->dav('DELETE', "Wardrobe/$item/$id.mask.png")->status);
+		self::assertSame(204, $alice->dav('DELETE', self::maskOf('alice', $item, $id))->status);
 		$photo = $alice->get("/photos/$id")->json();
 		self::assertFalse($photo['has_mask']);
 		self::assertFalse($photo['missing']);
@@ -361,6 +499,8 @@ final class PhotoTest extends ApiTestCase {
 		self::assertError(403, 'forbidden', $bob->put('/photos/' . self::uuid(), ['item' => $item]));
 		self::assertError(403, 'forbidden', $bob->upload('PUT', "/photos/$id/mask", Pictures::mask(40, 30, [0, 0, 9, 9]), 'image/png'));
 		self::assertError(403, 'forbidden', $bob->delete("/photos/$id/mask"));
+		self::assertError(403, 'forbidden', $bob->put("/photos/$id/white", ['white' => '#c8a478']));
+		self::assertError(403, 'forbidden', $bob->delete("/photos/$id/white"));
 		self::assertError(403, 'forbidden', $bob->delete("/photos/$id"));
 		$unsent = self::make('/photos', ['item' => $item]);
 		self::assertError(403, 'forbidden', $bob->upload('PUT', "/photos/$unsent/original", $original, 'image/png'));
@@ -374,6 +514,7 @@ final class PhotoTest extends ApiTestCase {
 		self::assertSame(200, $alice->dav('GET', "Wardrobe/$item/$added.png")->status);
 		self::assertSame(404, $bob->dav('GET', "Wardrobe/$item/$added.png")->status);
 		self::assertSame(200, $bob->upload('PUT', "/photos/$id/mask", Pictures::mask(40, 30, [0, 0, 9, 9]), 'image/png')->status);
+		self::assertSame('#c8a478', $bob->put("/photos/$id/white", ['white' => '#c8a478'])->json()['white']);
 	}
 
 	public function testPhotosHaveAnOrderAndTheFirstMainOneStandsForTheItem(): void {
@@ -444,10 +585,89 @@ final class PhotoTest extends ApiTestCase {
 		self::assertSame(204, $alice->delete("/items/$item")->status);
 		self::assertError(404, 'not_found', $alice->get("/photos/$second"));
 		self::assertError(404, 'not_found', $alice->get("/photos/$second/cutout"));
-		foreach (['png', 'mask.png', 'cutout.png'] as $ending) {
-			self::assertSame(404, $alice->dav('GET', "Wardrobe/$item/$second.$ending")->status);
-		}
+		self::assertSame([], self::filesIn('alice', "Wardrobe/$item"));
 		self::assertSame([], self::all($alice, '/photos'));
+	}
+
+	/** @return iterable<string, array{string}> */
+	public static function waysToGo(): iterable {
+		foreach (['mask', 'photo', 'photo after another folder was chosen', 'item', 'move', 'wardrobe'] as $way) {
+			yield $way => [$way];
+		}
+	}
+
+	#[DataProvider('waysToGo')]
+	public function testACutOutThatIsOutOfDateGoesWithItsPhoto(string $way): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$id = self::photo($item, 'alice', Pictures::png(80, 60));
+		$alice->upload('PUT', "/photos/$id/mask", Pictures::mask(80, 60, [0, 0, 39, 59]), 'image/png');
+		$mask = self::maskOf('alice', $item, $id);
+		// The correction is stored, its cut-out can't be made: the file is
+		// still that of the old one, and the photo doesn't know it.
+		self::server()->whileLocked('alice', $mask, static function () use ($alice, $id): void {
+			self::assertSame(200, $alice->put("/photos/$id/white", ['white' => '#808080'])->status);
+		});
+		$files = static fn (): array => array_values(array_filter(self::filesIn('alice', "Wardrobe/$item"), static fn (string $name): bool => str_starts_with($name, $id)));
+		self::assertEqualsCanonicalizing(["$id.png", basename($mask), "$id.cutout.png"], $files());
+
+		try {
+			switch ($way) {
+				case 'mask':
+					self::assertSame(200, $alice->delete("/photos/$id/mask")->status);
+					break;
+				case 'photo after another folder was chosen':
+					self::assertSame(200, $alice->put('/settings', ['photo_folder' => 'Elsewhere'])->status);
+					// no break
+				case 'photo':
+					self::assertSame(204, $alice->delete("/photos/$id")->status);
+					break;
+				case 'item':
+					self::assertSame(204, $alice->delete("/items/$item")->status);
+					break;
+				case 'move':
+					self::grant('bob', 'user', 'alice', 'edit');
+					$category = self::make('/categories', ['name' => 'Outdoor'], 'bob');
+					$moved = $alice->post("/items/$item/move", ['wardrobe' => self::wardrobeId('bob'), 'category' => $category]);
+					self::assertSame(200, $moved->status, $moved->body);
+					self::assertSame([40, 60, 'image/png'], Pictures::describe(self::as('bob')->get("/photos/$id/cutout")->body));
+					break;
+				default:
+					self::assertSame(204, $alice->delete('/wardrobe')->status);
+			}
+		} finally {
+			$alice->put('/settings', ['photo_folder' => 'Wardrobe']);
+		}
+		self::assertSame($way === 'mask' ? ["$id.png"] : [], $files());
+	}
+
+	public function testAMaskSavedWhileAnotherIsRemovedStays(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$id = self::photo($item, 'alice', Pictures::png(40, 30));
+		$masks = [Pictures::mask(40, 30, [0, 0, 39, 29]), Pictures::mask(40, 30, [20, 0, 39, 29])];
+		for ($round = 0; $round < 24; $round++) {
+			self::assertSame(200, $alice->upload('PUT', "/photos/$id/mask", $masks[0], 'image/png')->status);
+			$version = $alice->get("/photos/$id")->json()['version'];
+			$requests = [
+				['DELETE', "/photos/$id/mask", '', 'application/json'],
+				['PUT', "/photos/$id/mask", $masks[1], 'image/png'],
+			];
+			$statuses = $alice->together($requests, [0, ($round % 12) * 5]);
+			self::assertSame([], array_diff($statuses, [200, 423]), implode(', ', $statuses));
+
+			// Each of them is one change. One more would be the app finding
+			// that the file of a mask it has stored isn't there.
+			$photo = $alice->get("/photos/$id")->json();
+			$done = count(array_keys($statuses, 200, true));
+			self::assertSame($version + $done, $photo['version'], "Round $round.");
+			$names = array_values(array_filter(self::filesIn('alice', "Wardrobe/$item"), static fn (string $name): bool => str_ends_with($name, '.mask.png')));
+			self::assertCount($photo['has_mask'] ? 1 : 0, $names, "Round $round: the files of masks.");
+			if ($photo['has_mask'] && $done === 2) {
+				self::assertSame($masks[1], $alice->get("/photos/$id/mask")->body, "Round $round: the mask.");
+				self::assertSame([20, 30, 'image/png'], Pictures::describe($alice->get("/photos/$id/cutout")->body), "Round $round: the cut-out.");
+			}
+		}
 	}
 
 	public function testTheFolderOfThePhotosCanBeChosen(): void {

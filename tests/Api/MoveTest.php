@@ -81,9 +81,8 @@ final class MoveTest extends ApiTestCase {
 		self::assertSame([40, 60, 'image/png'], Pictures::describe($bob->get("/photos/$photo/cutout")->body));
 		self::assertSame(200, $bob->get("/photos/$photo/displayed", ['size' => 128])->status);
 		self::assertSame($original, $bob->dav('GET', "Wardrobe/$coat/$photo.jpg")->body);
-		self::assertSame(200, $bob->dav('GET', "Wardrobe/$coat/$photo.mask.png")->status);
-		self::assertSame(404, $alice->dav('GET', "Wardrobe/$coat/$photo.jpg")->status);
-		self::assertSame(404, $alice->dav('GET', "Wardrobe/$coat/$photo.mask.png")->status);
+		self::assertSame(200, $bob->dav('GET', self::maskOf('bob', $coat, $photo))->status);
+		self::assertSame([], self::filesIn('alice', "Wardrobe/$coat"));
 		self::assertSame($photo, $item['photo']['id']);
 
 		// The wear events stay where they were logged and refer to it.

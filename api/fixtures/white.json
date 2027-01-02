@@ -1,0 +1,9 @@
+[
+  {"name": "a warm lamp", "white": "#c8a478", "problem": null, "colours": [["#000000", "#000000"], ["#010203", "#02050e"], ["#c8a478", "#f0f0f0"], ["#808080", "#9bbdff"], ["#5a281e", "#6d3f45"], ["#ffffff", "#ffffff"]]},
+  {"name": "shade, bluish", "white": "#96aac8", "problem": null, "colours": [["#000000", "#000000"], ["#010203", "#030405"], ["#c8a478", "#ffe891"], ["#808080", "#ceb69b"], ["#5a281e", "#933d26"], ["#ffffff", "#ffffff"]]},
+  {"name": "paper that is right already", "white": "#f0f0f0", "problem": null, "colours": [["#000000", "#000000"], ["#010203", "#010203"], ["#c8a478", "#c8a478"], ["#808080", "#808080"], ["#5a281e", "#5a281e"], ["#ffffff", "#ffffff"]]},
+  {"name": "brighter than paper, without a cast", "white": "#fafafa", "problem": null, "colours": [["#000000", "#000000"], ["#010203", "#010203"], ["#c8a478", "#c8a478"], ["#808080", "#808080"], ["#5a281e", "#5a281e"], ["#ffffff", "#ffffff"]]},
+  {"name": "too dark to tell", "white": "#3c3732", "problem": "too_dark"},
+  {"name": "one part is clipped", "white": "#fff0c8", "problem": "too_bright"},
+  {"name": "not white but orange", "white": "#dc7828", "problem": "coloured"}
+]

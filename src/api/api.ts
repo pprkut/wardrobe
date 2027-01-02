@@ -124,9 +124,10 @@ export class Api {
 	 *
 	 * @param path the path
 	 * @param body what to write
+	 * @param query what else the path needs
 	 */
-	write<T>(path: string, body: unknown): Promise<T> {
-		return this.ask<T>('PUT', path, { body })
+	write<T>(path: string, body: unknown, query: Query = {}): Promise<T> {
+		return this.ask<T>('PUT', path, { body, query })
 	}
 
 	post<T>(path: string, body: unknown): Promise<T> {

@@ -52,6 +52,8 @@ php "$NEXTCLOUD_DIR/occ" user:add --password-from-env "$user" >/dev/null
 FRIEND_PASS=$(head -c 18 /dev/urandom | base64 | tr '/+' 'ab')
 OC_PASS=$FRIEND_PASS php "$NEXTCLOUD_DIR/occ" user:add --password-from-env "$friend" >/dev/null
 php "$NEXTCLOUD_DIR/occ" user:setting "$friend" core lang de >/dev/null
+# Enabled again, as in api-tests.sh, so that new migrations are applied.
+php "$NEXTCLOUD_DIR/occ" app:disable wardrobe >/dev/null
 php "$NEXTCLOUD_DIR/occ" app:enable wardrobe >/dev/null
 # An administrator, so that the settings of the prettifier are there to
 # look at.

@@ -11,10 +11,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 		</p>
 		<ol class="wdr-photos">
 			<li v-for="(photo, index) in photos" :key="photo.id">
-				<img
+				<ItemPicture
 					v-if="photo.displayed !== null && !photo.missing"
 					:src="store.api.image(photo, 512)"
-					:alt="t('wardrobe', 'Photo {number}: {role}', { number: index + 1, role: names.role[photo.role] ?? photo.role })">
+					:cutout="photo.displayed === 'cutout'"
+					:alt="t('wardrobe', 'Photo {number}: {role}', { number: index + 1, role: names.role[photo.role] ?? photo.role })" />
 				<span v-else class="wdr-card__picture">
 					{{ photo.missing ? t('wardrobe', 'The file is missing') : t('wardrobe', 'No image yet') }}
 				</span>
@@ -42,8 +43,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						<NcButton
 							v-if="photo.has_original && !photo.missing"
 							:to="{ name: 'photo-mask', params: { wardrobe: photo.wardrobe, id: photo.id } }"
-							:aria-label="t('wardrobe', 'Cut out photo {number}', { number: index + 1 })">
-							{{ t('wardrobe', 'Cut out') }}
+							:aria-label="t('wardrobe', 'Cut out or correct photo {number}', { number: index + 1 })">
+							{{ t('wardrobe', 'Cut out or correct') }}
 						</NcButton>
 						<NcButton
 							v-if="photo.has_original && !photo.missing"
@@ -85,6 +86,7 @@ import type { Condition, Item, Photo } from '../api/types.ts'
 import { onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import DeleteButton from './DeleteButton.vue'
+import ItemPicture from './ItemPicture.vue'
 import { PHOTO_ROLES } from '../api/types.ts'
 import { t } from '../l10n.ts'
 import { addPhoto, IMAGE_TYPES } from '../photos.ts'

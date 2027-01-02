@@ -167,7 +167,7 @@ async function outfits(page, shot, loaded) {
 	// The mask editor, on the photo of the first item: paint, undo, save.
 	await page.goto(`${base}/index.php/apps/wardrobe/#/items`)
 	await page.click('a:has-text("Striped shirt")')
-	await page.click('a[aria-label="Cut out photo 1"]')
+	await page.click('a[aria-label="Cut out or correct photo 1"]')
 	await page.waitForFunction(() => document.querySelector('canvas.wdr-mask')?.width === 300)
 	const canvas = await page.locator('canvas.wdr-mask').boundingBox()
 	const stroke = async (from, to) => {
@@ -192,13 +192,31 @@ async function outfits(page, shot, loaded) {
 	}
 	await page.keyboard.press('Space')
 	await shot('mask-editor')
-	await page.click('button:has-text("Save the cut-out")')
+	await page.click('button:has-text("Save")')
 	await page.waitForSelector('dl.wdr-details')
 	await loaded('.wdr-photos img')
 	const cut = await page.$eval('.wdr-photos img', (image) => [image.naturalWidth, image.naturalHeight])
 	// The cut-out is trimmed to what is kept: the block, not the photo.
 	expect(cut[0] < 300 * 0.9 && cut[1] < 400 * 0.9 && cut[0] > 100, `The cut-out is ${cut.join('x')}.`)
 	await shot('item-cut-out')
+	// Now with one click: the plain background goes by its colour. And the
+	// colours are corrected with a place that is taken for white paper.
+	await page.click('a[aria-label="Cut out or correct photo 1"]')
+	await page.waitForFunction(() => document.querySelector('canvas.wdr-mask')?.width === 300)
+	await page.click('button:has-text("Show everything")')
+	await page.click('button:has-text("Hide the background")')
+	await page.waitForSelector('[role="status"]:has-text("The background is hidden.")')
+	await shot('mask-background')
+	await page.click('label:has-text("Says what is white")')
+	await page.locator('canvas.wdr-mask').click({ position: { x: 20, y: canvas.height / 2 } })
+	await page.waitForSelector('text=The colours are corrected.')
+	await shot('mask-white')
+	await page.click('button:has-text("Save")')
+	await page.waitForSelector('dl.wdr-details')
+	await loaded('.wdr-photos .wdr-on-white img')
+	const clicked = await page.$eval('.wdr-photos img', (image) => [image.naturalWidth, image.naturalHeight])
+	expect(clicked[0] < 300 * 0.9 && clicked[1] < 400 * 0.9 && clicked[0] > 100, `With one click the cut-out is ${clicked.join('x')}.`)
+	await shot('item-background-hidden')
 
 	// An outfit made in the editor from nothing, by pictures only: items,
 	// the cap by keyboard, and a place for shoes.

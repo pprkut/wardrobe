@@ -79,6 +79,19 @@ class PhotoController extends EntityController {
 	}
 
 	#[NoAdminRequired]
+	#[FrontpageRoute(verb: 'PUT', url: '/api/v1/photos/{id}/white')]
+	public function putWhite(string $id): Response {
+		$white = $this->body()['white'] ?? throw ApiException::validation(['white' => 'Must be a colour like #c8a478.']);
+		return $this->entity($this->service->setWhite($this->access->viewer(), $id, $this->request->getParam('wardrobe'), $white));
+	}
+
+	#[NoAdminRequired]
+	#[FrontpageRoute(verb: 'DELETE', url: '/api/v1/photos/{id}/white')]
+	public function deleteWhite(string $id): Response {
+		return $this->entity($this->service->setWhite($this->access->viewer(), $id, $this->request->getParam('wardrobe'), null));
+	}
+
+	#[NoAdminRequired]
 	#[FrontpageRoute(verb: 'DELETE', url: '/api/v1/photos/{id}/pretty')]
 	public function deletePretty(string $id): Response {
 		return $this->entity($this->service->removePretty($this->access->viewer(), $id, $this->request->getParam('wardrobe')));

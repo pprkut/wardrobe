@@ -212,10 +212,26 @@ A photo is up to four kinds of file:
 - **The mask is editable for ever.** A client shows the hidden part of the
   original dimmed and lets the user paint it in or out. Detecting the
   subject automatically only proposes the first mask.
-- **A new mask makes a new cut-out**, and marks an accepted pretty image
+- **A plain background is hidden by its colour,** with one click in the
+  mask editor. The browser works it out, from the colour at the photo's
+  edges; how much may differ can be changed. Where the background isn't
+  plain, or the item has nearly its colour, the editor says so and hides
+  nothing. A click also hides one patch of one colour: the gap in a bag's
+  strap, or a shadow under a shoe.
+- **Colours are corrected with something white in the photo.** The user
+  lays white paper beside the item and clicks on it. Kept with the photo
+  is the colour the paper has in the original (`white`), so the
+  correction can be changed and taken away. Everything made from the
+  original has it; the original is never changed.
+- **A cut-out is shown on white with a soft shadow,** the same for every
+  item, in lists and on the item's page. An outfit's picture has neither.
+  The formula of the correction and the numbers of the shadow are in
+  `item-pictures.md`, for every client to do the same.
+- **A new mask or correction makes a new cut-out**, and marks an accepted pretty image
   as `stale`. Stale images stay in use until the user makes a new one or
   dismisses the mark. Nothing is regenerated automatically.
-- **A photo without a mask** is shown as it is.
+- **A photo without a mask** is shown as it is, with its colours
+  corrected if they are.
 - **What is displayed** is, in order of preference: the accepted pretty
   image, the cut-out, the original. The API returns which one that is, and
   each on request.
@@ -494,8 +510,9 @@ rest of Nextcloud, in light and dark, and with a keyboard.
 - **Settings:** the folder for photos, export and import; for the
   administrator, the prettifier.
 
-Subject detection is not part of the web UI at first: a photo uploaded
-there starts without a mask, or with one painted by hand.
+Finding an item on any background is not part of the web UI at first: a
+photo uploaded there starts without a mask, and gets one by hand or, on a
+plain background, with one click (§6).
 
 ## 13. Not in the first version
 

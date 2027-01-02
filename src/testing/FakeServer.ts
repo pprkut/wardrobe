@@ -276,6 +276,10 @@ export class FakeServer implements Transport {
 			Object.assign(existing, { has_mask: false, displayed: existing.has_pretty === true ? 'pretty' : 'original', pretty_stale: existing.has_pretty, version: Number(existing.version) + 1, etag: this.etag() })
 			return { status: 200, data: this.present(collection, existing) }
 		}
+		if (third === 'white' && existing !== undefined) {
+			Object.assign(existing, { white: method === 'PUT' ? (options.body as { white: string }).white : null, pretty_stale: existing.has_pretty, version: Number(existing.version) + 1, etag: this.etag() })
+			return { status: 200, data: this.present(collection, existing) }
+		}
 		if (third === 'pretty' && method === 'DELETE' && existing !== undefined) {
 			Object.assign(existing, path.endsWith('/stale')
 				? { pretty_stale: false }
@@ -353,7 +357,7 @@ export class FakeServer implements Transport {
 				cost_per_wear: null,
 			},
 			conditions: { since: now.slice(0, 10), note: null, resolved_at: null },
-			photos: { condition: null, role: 'main', position: this.rows.photos.length, width: null, height: null, has_original: false, has_mask: false, has_pretty: false, pretty_stale: false, missing: false, displayed: null, version: 1 },
+			photos: { condition: null, role: 'main', position: this.rows.photos.length, width: null, height: null, has_original: false, has_mask: false, has_pretty: false, pretty_stale: false, white: null, missing: false, displayed: null, version: 1 },
 			combos: { note: null, tags: [], listed: false, members: [] },
 			'wear-events': { time: null, status: 'worn', outfit: null, outfit_wardrobe: null, occasion: null, note: null, rating: null, logged_by: 'alice', items: [], partial: false },
 			'care-events': { note: null, items: [], logged_by: 'alice' },
@@ -586,7 +590,7 @@ export class FakeServer implements Transport {
 			.sort((a, b) => Number(a.position) - Number(b.position))[0]
 		return {
 			...row,
-			photo: photo === undefined ? null : { id: photo.id, version: photo.version, has_mask: photo.has_mask },
+			photo: photo === undefined ? null : { id: photo.id, version: photo.version, has_mask: photo.has_mask, has_pretty: photo.has_pretty },
 			open_conditions: this.rows.conditions.filter((condition) => condition.item === row.id && condition.resolved_at === null).length,
 		}
 	}

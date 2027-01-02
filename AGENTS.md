@@ -122,7 +122,9 @@ supported Nextcloud versions and one database beside SQLite are enough).
 - **Database:** Nextcloud's migrations and query builder only, so the app
   runs on SQLite, MariaDB/MySQL and PostgreSQL. Migrations only add;
   removing or changing something is a migration of its own, once no
-  released version relies on it.
+  released version relies on it. A branch with a migration raises
+  the version (`appinfo/info.xml`, `package.json`, `CHANGELOG.md`):
+  Nextcloud runs new migrations only then.
 - **Dependencies are few,** small and well maintained, and a heavy one
   needs its reason in the commit message.
 - **Text is translatable from the start** (Nextcloud's l10n), English

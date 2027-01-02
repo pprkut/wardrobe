@@ -177,6 +177,22 @@ final class PrettyTest extends ApiTestCase {
 		self::assertSame('done', $alice->get("/pretty-attempts/$id")->json()['status']);
 	}
 
+	public function testAnAttemptWaitsForACutOutThatIsStillToBeMade(): void {
+		$alice = self::as('alice');
+		$photo = self::masked();
+		$item = $alice->get("/photos/$photo")->json()['item'];
+		$id = '';
+		self::server()->whileLocked('alice', self::maskOf('alice', $item, $photo), static function () use ($alice, $photo, &$id): void {
+			// The correction is stored, and its cut-out can't be made yet.
+			self::assertSame(200, $alice->put("/photos/$photo/white", ['white' => '#808080'])->status);
+			$id = self::ask($photo);
+			Prettifier::work();
+			self::assertSame('pending', $alice->get("/pretty-attempts/$id")->json()['status']);
+		});
+		Prettifier::work();
+		self::assertSame('done', $alice->get("/pretty-attempts/$id")->json()['status']);
+	}
+
 	public function testAnAcceptedAttemptIsWhatThePhotoIsShownWith(): void {
 		$alice = self::as('alice');
 		$photo = self::masked();
@@ -262,6 +278,12 @@ final class PrettyTest extends ApiTestCase {
 		$kept = $alice->delete("/photos/$photo/pretty/stale");
 		self::assertSame(200, $kept->status);
 		self::assertSame([true, false], [$kept->json()['has_pretty'], $kept->json()['pretty_stale']]);
+		// Other colours make another cut-out, too; the same ones don't.
+		$white = $alice->put("/photos/$photo/white", ['white' => '#c8a478']);
+		self::assertSame([200, true], [$white->status, $white->json()['pretty_stale']]);
+		$alice->delete("/photos/$photo/pretty/stale");
+		self::assertFalse($alice->put("/photos/$photo/white", ['white' => '#c8a478'])->json()['pretty_stale']);
+		self::assertSame(['has_mask' => true, 'has_pretty' => true], array_slice($alice->get('/items/' . $white->json()['item'])->json()['photo'], 2));
 		// Or take a new one, which is not stale.
 		$masked = $alice->upload('PUT', "/photos/$photo/mask", Pictures::mask(40, 30, [5, 5, 30, 20]), 'image/png');
 		self::assertTrue($masked->json()['pretty_stale']);

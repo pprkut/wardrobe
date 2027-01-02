@@ -121,6 +121,7 @@ final class TransferTest extends ApiTestCase {
 		$photo = self::photo($coat, 'alice', Pictures::jpeg(80, 60));
 		self::assertSame(200, $alice->upload('PUT', "/photos/$photo/mask", Pictures::mask(80, 60, [0, 0, 39, 59]), 'image/png')->status);
 		self::make('/photos', ['item' => $coat, 'role' => 'damage', 'condition' => $condition]);
+		self::assertSame(200, $alice->put("/photos/$photo/white", ['white' => '#c8a478'])->status);
 		$second = self::photo($scarf);
 
 		// What is frank's stays out of alice's archive.
@@ -183,6 +184,8 @@ final class TransferTest extends ApiTestCase {
 			self::assertStringNotContainsString($absent, $json, "The archive holds '$absent'.");
 		}
 
+		$cutout = $alice->get('/photos/' . $ids['photo'] . '/cutout')->body;
+
 		// Into an empty wardrobe, as it is: the seeded lists make way.
 		self::assertSame(204, $alice->delete('/wardrobe')->status);
 		$mine = ['wardrobe' => $alice->get('/wardrobe')->json()['id']];
@@ -209,6 +212,9 @@ final class TransferTest extends ApiTestCase {
 		}
 		self::assertSame($ids['photo'], $after['photo']['id']);
 		self::assertSame([40, 60, 'image/png'], Pictures::describe($alice->get('/photos/' . $ids['photo'] . '/cutout')->body));
+		// The correction of its colours came along, and is in the cut-out.
+		self::assertSame('#c8a478', $alice->get('/photos/' . $ids['photo'])->json()['white']);
+		self::assertSame($cutout, $alice->get('/photos/' . $ids['photo'] . '/cutout')->body);
 		self::assertCount(2, $alice->get('/items/' . $ids['coat'] . '/states')->json()['items']);
 		self::assertCount(3, $alice->get('/combos/' . $ids['outfit'])->json()['members']);
 		self::assertSame(1, $result['created']['packing_lists']);
@@ -272,15 +278,12 @@ final class TransferTest extends ApiTestCase {
 		self::assertSame(200, $alice->upload('PUT', "/photos/$photo/mask", Pictures::mask(60, 40, [0, 0, 29, 39]), 'image/png')->status);
 		$cutout = $alice->get("/photos/$photo/cutout")->body;
 		$entries = self::entries($alice->get('/export')->body);
-		$files = static function () use ($alice, $item): array {
-			$response = $alice->dav('PROPFIND', "Wardrobe/$item", ['Depth' => '1']);
-			self::assertSame(207, $response->status, $response->body);
-			preg_match_all("#/$item/([^<]+)<#", $response->body, $names);
-			sort($names[1]);
-			return $names[1];
-		};
+		$files = static fn (): array => array_map(
+			static fn (string $name): string => (string)preg_replace('/\.[0-9a-f]{8}\.mask/', '.mask', $name),
+			self::filesIn('alice', "Wardrobe/$item"),
+		);
 		$names = ["$photo.cutout.png", "$photo.jpg", "$photo.mask.png"];
-		self::assertSame($names, $files());
+		self::assertEqualsCanonicalizing($names, $files());
 
 		// Other pictures for the photo, and then something that is wrong.
 		$other = $entries;
@@ -297,7 +300,7 @@ final class TransferTest extends ApiTestCase {
 		self::assertSame($original, $alice->get("/photos/$photo/original")->body);
 		self::assertSame($cutout, $alice->get("/photos/$photo/cutout")->body);
 		self::assertFalse($alice->get("/photos/$photo")->json()['missing']);
-		self::assertSame($names, $files());
+		self::assertEqualsCanonicalizing($names, $files());
 
 		// An archive without the picture doesn't take it away.
 		$without = array_filter($entries, static fn (string $name): bool => !str_ends_with($name, '.jpg'), ARRAY_FILTER_USE_KEY);
@@ -310,7 +313,7 @@ final class TransferTest extends ApiTestCase {
 		self::assertSame(200, $done->status, $done->body);
 		self::assertSame(array_values(array_filter($other, static fn (string $name): bool => str_ends_with($name, '.jpg'), ARRAY_FILTER_USE_KEY))[0], $alice->get("/photos/$photo/original")->body);
 		self::assertNotSame($cutout, $alice->get("/photos/$photo/cutout")->body);
-		self::assertSame($names, $files());
+		self::assertEqualsCanonicalizing($names, $files());
 	}
 
 	public function testWhileFilesAreLockedNothingIsStoredAndTheAnswerSaysSo(): void {

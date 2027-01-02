@@ -113,7 +113,8 @@ files removes them.
 ### Where the files are, and `missing`
 
 In the owner's files, `<folder>/<item id>/<photo id>.<ext>`, with
-`.mask.png` and `.cutout.png` beside it. The row holds file ids, so a
+`<photo id>.<random>.mask.png` and `<photo id>.cutout.png` beside it (a
+mask has a name of its own since decision 0017). The row holds file ids, so a
 renamed or moved file is still found. A file is looked for in the
 owner's files only; one in the bin is not there.
 
