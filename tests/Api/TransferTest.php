@@ -121,6 +121,7 @@ final class TransferTest extends ApiTestCase {
 		$photo = self::photo($coat, 'alice', Pictures::jpeg(80, 60));
 		self::assertSame(200, $alice->upload('PUT', "/photos/$photo/mask", Pictures::mask(80, 60, [0, 0, 39, 59]), 'image/png')->status);
 		self::make('/photos', ['item' => $coat, 'role' => 'damage', 'condition' => $condition]);
+		self::assertSame(200, $alice->put("/photos/$photo/white", ['white' => '#c8a478'])->status);
 		$second = self::photo($scarf);
 
 		// What is frank's stays out of alice's archive.
@@ -183,6 +184,8 @@ final class TransferTest extends ApiTestCase {
 			self::assertStringNotContainsString($absent, $json, "The archive holds '$absent'.");
 		}
 
+		$cutout = $alice->get('/photos/' . $ids['photo'] . '/cutout')->body;
+
 		// Into an empty wardrobe, as it is: the seeded lists make way.
 		self::assertSame(204, $alice->delete('/wardrobe')->status);
 		$mine = ['wardrobe' => $alice->get('/wardrobe')->json()['id']];
@@ -209,6 +212,9 @@ final class TransferTest extends ApiTestCase {
 		}
 		self::assertSame($ids['photo'], $after['photo']['id']);
 		self::assertSame([40, 60, 'image/png'], Pictures::describe($alice->get('/photos/' . $ids['photo'] . '/cutout')->body));
+		// The correction of its colours came along, and is in the cut-out.
+		self::assertSame('#c8a478', $alice->get('/photos/' . $ids['photo'])->json()['white']);
+		self::assertSame($cutout, $alice->get('/photos/' . $ids['photo'] . '/cutout')->body);
 		self::assertCount(2, $alice->get('/items/' . $ids['coat'] . '/states')->json()['items']);
 		self::assertCount(3, $alice->get('/combos/' . $ids['outfit'])->json()['members']);
 		self::assertSame(1, $result['created']['packing_lists']);

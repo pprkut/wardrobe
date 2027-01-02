@@ -74,7 +74,8 @@ Each entry of a list is the entity as the API gives it
   the names of the entries in the archive, or `null`. (`pretty` since
   the prettifier exists; an archive without it has no pretty images.)
   `pretty_stale` is kept, so the mark that the pretty image is older
-  than the mask survives.
+  than the mask survives. So is `white`, the colour that the photo's
+  colours are corrected with, or `null`; an archive from before has none.
 - **Added to a wear event:** `worn_at`, when it was marked as worn, or
   `null`. Whether a wear counts since a care of the same day depends on
   it.

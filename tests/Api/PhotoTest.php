@@ -132,6 +132,63 @@ final class PhotoTest extends ApiTestCase {
 		self::assertSame(200, $alice->delete("/photos/$id/mask")->status);
 	}
 
+	public function testTheColoursAreCorrectedWithSomethingWhite(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$original = Pictures::png(80, 60);
+		$id = self::photo($item, 'alice', $original);
+		self::assertNull($alice->get("/photos/$id")->json()['white']);
+		$version = $alice->get("/photos/$id")->json()['version'];
+
+		// The grey ground of the picture, taken for paper in the shade.
+		$sent = $alice->put("/photos/$id/white", ['white' => '#808080']);
+		self::assertSame(200, $sent->status, $sent->body);
+		self::assertSame(['#808080', 'original', $version + 1], [$sent->json()['white'], $sent->json()['displayed'], $sent->json()['version']]);
+		// Said again, nothing changes.
+		self::assertSame($sent->json(), $alice->put("/photos/$id/white", ['white' => '#808080'])->json());
+		// The original is as it was; what is shown is corrected.
+		self::assertSame($original, $alice->get("/photos/$id/original")->body);
+		self::assertEqualsWithDelta(128, Pictures::pixel($alice->get("/photos/$id/original?size=128")->body, 70, 5)['red'], 4);
+		foreach (['', '?size=128'] as $size) {
+			$shown = $alice->get("/photos/$id/displayed$size");
+			self::assertSame(200, $shown->status);
+			self::assertSame([80, 60], array_slice(Pictures::describe($shown->body), 0, 2));
+			self::assertEqualsWithDelta(240, Pictures::pixel($shown->body, 70, 5)['red'], 4);
+		}
+
+		// A mask made after it, and a correction changed after the mask.
+		$alice->upload('PUT', "/photos/$id/mask", Pictures::mask(80, 60, [0, 0, 79, 59]), 'image/png');
+		self::assertSame(240, Pictures::pixel($alice->get("/photos/$id/cutout")->body, 70, 5)['red']);
+		self::assertSame('#ffffff', $alice->put("/photos/$id/white", ['white' => '#FFFFFF'])->json()['white']);
+		self::assertSame(128, Pictures::pixel($alice->get("/photos/$id/cutout")->body, 70, 5)['red']);
+		self::assertSame(200, $alice->put("/photos/$id/white", ['white' => '#808080'])->status);
+		$bare = $alice->delete("/photos/$id/white");
+		self::assertSame(200, $bare->status, $bare->body);
+		self::assertNull($bare->json()['white']);
+		self::assertSame(128, Pictures::pixel($alice->get("/photos/$id/cutout")->body, 70, 5)['red']);
+		// A `PUT` of the photo leaves the correction alone.
+		$alice->put("/photos/$id/white", ['white' => '#808080']);
+		self::assertSame('#808080', $alice->put("/photos/$id", ['item' => $item, 'role' => 'detail', 'white' => null])->json()['white']);
+	}
+
+	public function testWhatCantBeWhiteIsRefused(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$id = self::photo($item, 'alice', Pictures::png(80, 60));
+		self::assertError(422, 'validation_failed', $alice->put("/photos/$id/white", []));
+		self::assertError(422, 'validation_failed', $alice->put("/photos/$id/white", ['white' => 'grey']));
+		foreach (['#101010' => 'too_dark', '#fff0c8' => 'too_bright', '#dc7828' => 'coloured'] as $white => $reason) {
+			$refused = $alice->put("/photos/$id/white", ['white' => $white]);
+			self::assertError(422, 'not_white', $refused);
+			self::assertSame($reason, $refused->json()['reason']);
+		}
+		self::assertError(404, 'not_found', self::as('bob')->put("/photos/$id/white", ['white' => '#c8a478']));
+		$empty = self::uuid();
+		$alice->put("/photos/$empty", ['item' => $item]);
+		self::assertError(409, 'no_original', $alice->put("/photos/$empty/white", ['white' => '#c8a478']));
+		self::assertSame(200, $alice->delete("/photos/$empty/white")->status);
+	}
+
 	private static function maskWithHole(): string {
 		$image = imagecreatetruecolor(80, 60);
 		self::assertNotFalse($image);
@@ -361,6 +418,8 @@ final class PhotoTest extends ApiTestCase {
 		self::assertError(403, 'forbidden', $bob->put('/photos/' . self::uuid(), ['item' => $item]));
 		self::assertError(403, 'forbidden', $bob->upload('PUT', "/photos/$id/mask", Pictures::mask(40, 30, [0, 0, 9, 9]), 'image/png'));
 		self::assertError(403, 'forbidden', $bob->delete("/photos/$id/mask"));
+		self::assertError(403, 'forbidden', $bob->put("/photos/$id/white", ['white' => '#c8a478']));
+		self::assertError(403, 'forbidden', $bob->delete("/photos/$id/white"));
 		self::assertError(403, 'forbidden', $bob->delete("/photos/$id"));
 		$unsent = self::make('/photos', ['item' => $item]);
 		self::assertError(403, 'forbidden', $bob->upload('PUT', "/photos/$unsent/original", $original, 'image/png'));
@@ -374,6 +433,7 @@ final class PhotoTest extends ApiTestCase {
 		self::assertSame(200, $alice->dav('GET', "Wardrobe/$item/$added.png")->status);
 		self::assertSame(404, $bob->dav('GET', "Wardrobe/$item/$added.png")->status);
 		self::assertSame(200, $bob->upload('PUT', "/photos/$id/mask", Pictures::mask(40, 30, [0, 0, 9, 9]), 'image/png')->status);
+		self::assertSame('#c8a478', $bob->put("/photos/$id/white", ['white' => '#c8a478'])->json()['white']);
 	}
 
 	public function testPhotosHaveAnOrderAndTheFirstMainOneStandsForTheItem(): void {

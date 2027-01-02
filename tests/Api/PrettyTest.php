@@ -262,6 +262,12 @@ final class PrettyTest extends ApiTestCase {
 		$kept = $alice->delete("/photos/$photo/pretty/stale");
 		self::assertSame(200, $kept->status);
 		self::assertSame([true, false], [$kept->json()['has_pretty'], $kept->json()['pretty_stale']]);
+		// Other colours make another cut-out, too; the same ones don't.
+		$white = $alice->put("/photos/$photo/white", ['white' => '#c8a478']);
+		self::assertSame([200, true], [$white->status, $white->json()['pretty_stale']]);
+		$alice->delete("/photos/$photo/pretty/stale");
+		self::assertFalse($alice->put("/photos/$photo/white", ['white' => '#c8a478'])->json()['pretty_stale']);
+		self::assertSame(['has_mask' => true, 'has_pretty' => true], array_slice($alice->get('/items/' . $white->json()['item'])->json()['photo'], 2));
 		// Or take a new one, which is not stale.
 		$masked = $alice->upload('PUT', "/photos/$photo/mask", Pictures::mask(40, 30, [5, 5, 30, 20]), 'image/png');
 		self::assertTrue($masked->json()['pretty_stale']);

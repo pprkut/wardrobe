@@ -10,6 +10,17 @@ Within `v1`, changes only add.
 
 ## Unreleased
 
+- The colours of a photo can be corrected with something white in it:
+  `PUT /photos/{id}/white` takes the colour it has in the original,
+  `DELETE` takes the correction away, and a photo has the new member
+  `white`. The server applies it to the cut-out and, for a photo without
+  one, to what `/photos/{id}/displayed` answers; the original stays as it
+  was taken. `docs/item-pictures.md` has the formula and
+  `fixtures/white.json` examples, for clients that show it before it is
+  stored.
+- An item's `photo` has the new member `has_pretty`. A photo that is
+  displayed with its cut-out is drawn on white with a soft shadow;
+  `docs/item-pictures.md` has the numbers.
 - Where files of photos are read or written the answer may be 423
   `files_locked`: something else is at the same files, and the same request
   works a little later. So for import and export, the files of a photo,

@@ -19,6 +19,7 @@ use OCA\Wardrobe\Db\Tables;
 use OCA\Wardrobe\Http\ApiException;
 use OCA\Wardrobe\Photo\Images;
 use OCA\Wardrobe\Photo\PhotoFiles;
+use OCA\Wardrobe\Photo\White;
 use OCA\Wardrobe\Util\Input;
 use OCA\Wardrobe\Util\Time;
 use OCP\AppFramework\Http;
@@ -137,6 +138,7 @@ class PhotoService extends EntityService {
 			'has_mask' => $hasMask,
 			'has_pretty' => $hasPretty,
 			'pretty_stale' => $hasPretty && (bool)$row['pretty_stale'],
+			'white' => $row['white'] === null ? null : (string)$row['white'],
 			'missing' => $missing,
 			'displayed' => match (true) {
 				!$hasOriginal, $missing => null,
@@ -292,6 +294,7 @@ class PhotoService extends EntityService {
 			'height' => $probe['height'],
 			'mask_file' => null,
 			'cutout_file' => null,
+			'white' => null,
 			'missing' => false,
 		] + $this->newCutout($row));
 		return $this->present($row, $wardrobe);
@@ -309,7 +312,7 @@ class PhotoService extends EntityService {
 			throw new ApiException(Http::STATUS_CONFLICT, 'no_original', 'The photo has no original to mask.');
 		}
 		Images::checkMask($mask, (int)$row['width'], (int)$row['height']);
-		$cutout = Images::cutout($original, $mask);
+		$cutout = Images::cutout($original, $mask, White::parse($row['white']));
 		$item = $this->items->row((int)$row['item_id']) ?? throw ApiException::notFound();
 		$row = $this->change($row, [
 			'mask_file' => $this->files->write($wardrobe->owner, (string)$item['uuid'], $uuid . '.mask.png', $mask),
@@ -331,6 +334,45 @@ class PhotoService extends EntityService {
 			$row = $this->change($row, ['mask_file' => null, 'cutout_file' => null] + $this->newCutout($row));
 		}
 		return $this->present($row, $wardrobe);
+	}
+
+	/**
+	 * Corrects the colours of a photo with something white in it, or with
+	 * null shows them as they were taken again. The original stays what
+	 * it is; the cut-out is made anew.
+	 *
+	 * @param mixed $white the colour the white thing has in the original, as `#rrggbb`
+	 * @return array<string, mixed> the photo
+	 */
+	public function setWhite(Viewer $viewer, string $uuid, mixed $wardrobeUuid, mixed $white): array {
+		[$row, $wardrobe] = $this->forWriting($viewer, $uuid, $wardrobeUuid);
+		$colour = null;
+		if ($white !== null) {
+			$white = is_string($white) ? strtolower($white) : $white;
+			$colour = White::parse($white) ?? throw ApiException::validation(['white' => 'Must be a colour like #c8a478.']);
+			$problem = White::problem($colour);
+			if ($problem !== null) {
+				throw new ApiException(Http::STATUS_UNPROCESSABLE_ENTITY, 'not_white', 'The colours can\'t be corrected with this.', [], ['reason' => $problem]);
+			}
+		}
+		if ($row['white'] === $white) {
+			return $this->present($row, $wardrobe);
+		}
+		$values = ['white' => $white];
+		if ($colour !== null || $row['mask_file'] !== null) {
+			$original = $this->files->read($wardrobe->owner, $row['original_file']);
+			if ($original === null) {
+				throw new ApiException(Http::STATUS_CONFLICT, 'no_original', 'The photo has no original to correct.');
+			}
+			$mask = $this->files->read($wardrobe->owner, $row['mask_file']);
+			// Without one, no cut-out in the old colours may stay behind.
+			$values['cutout_file'] = null;
+			if ($mask !== null) {
+				$item = $this->items->row((int)$row['item_id']) ?? throw ApiException::notFound();
+				$values['cutout_file'] = $this->files->write($wardrobe->owner, (string)$item['uuid'], $uuid . '.cutout.png', Images::cutout($original, $mask, $colour));
+			}
+		}
+		return $this->present($this->change($row, $values + $this->newCutout($row)), $wardrobe);
 	}
 
 	/**
@@ -400,7 +442,8 @@ class PhotoService extends EntityService {
 			throw ApiException::badRequest('size must be one of ' . implode(', ', Images::SIZES) . '.');
 		}
 		$row = $this->look($row, $wardrobe);
-		if ($which === 'displayed') {
+		$shown = $which === 'displayed';
+		if ($shown) {
 			$which = match (true) {
 				$row['pretty_file'] !== null => 'pretty',
 				$row['mask_file'] !== null => 'cutout',
@@ -411,13 +454,22 @@ class PhotoService extends EntityService {
 		if ($row['original_file'] === null || (bool)$row['missing'] || $row[$needed] === null) {
 			throw ApiException::notFound();
 		}
+		// What is shown of a photo without a mask has its colours corrected;
+		// the original itself is served as it was taken.
+		$white = $shown && $which === 'original' ? White::parse($row['white']) : null;
+		if ($white !== null) {
+			$which = 'corrected';
+			$size = $size === null || $size === '' ? Images::CUTOUT_SIDE : $size;
+		}
 		$etag = $which . '-' . (int)$row['version'] . '-' . (string)$row['etag'];
 
 		if ($size !== null && $size !== '') {
 			$name = $which . '-' . (int)$row['version'] . '-' . (int)$size;
 			$thumbnail = $this->files->thumbnail((int)$row['id'], $name . '.webp') ?? $this->files->thumbnail((int)$row['id'], $name . '.png');
 			if ($thumbnail === null) {
-				$thumbnail = Images::thumbnail($this->content($row, $wardrobe, $which), (int)$size);
+				$thumbnail = $white === null
+					? Images::thumbnail($this->content($row, $wardrobe, $which), (int)$size)
+					: Images::inTrueColours($this->content($row, $wardrobe, 'original'), (int)$size, $white);
 				$this->files->keepThumbnail((int)$row['id'], $name . ($thumbnail['mime'] === 'image/webp' ? '.webp' : '.png'), $thumbnail);
 			}
 			return $thumbnail + ['etag' => $etag . '-' . (int)$size];
@@ -439,7 +491,7 @@ class PhotoService extends EntityService {
 			$original = $this->files->read($wardrobe->owner, $row['original_file']);
 			$mask = $this->files->read($wardrobe->owner, $row['mask_file']);
 			if ($original !== null && $mask !== null) {
-				$data = Images::cutout($original, $mask);
+				$data = Images::cutout($original, $mask, White::parse($row['white']));
 				$item = $this->items->row((int)$row['item_id']);
 				if ($item !== null) {
 					$fileId = $this->files->write($wardrobe->owner, (string)$item['uuid'], $row['uuid'] . '.cutout.png', $data);

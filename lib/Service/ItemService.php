@@ -332,7 +332,7 @@ class ItemService extends EntityService {
 			'attributes' => $attributes === [] ? new \stdClass() : $attributes,
 			'orphaned' => $orphaned === [] ? new \stdClass() : $orphaned,
 			'open_conditions' => $index['conditions'][(int)$row['id']] ?? 0,
-			'photo' => $photo === null ? null : ['id' => (string)$photo['uuid'], 'version' => (int)$photo['version'], 'has_mask' => $photo['mask_file'] !== null],
+			'photo' => $photo === null ? null : ['id' => (string)$photo['uuid'], 'version' => (int)$photo['version'], 'has_mask' => $photo['mask_file'] !== null, 'has_pretty' => $photo['pretty_file'] !== null],
 		] + $this->derived($row);
 	}
 

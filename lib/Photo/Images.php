@@ -141,8 +141,10 @@ final class Images {
 	 * The original with the mask applied: what is white in the mask is
 	 * kept, what is black is transparent and carries no colour of the
 	 * original, grey is in between. Trimmed to what is kept, as a PNG.
+	 *
+	 * @param array{int, int, int}|null $white what the colours are corrected with
 	 */
-	public static function cutout(string $original, string $mask): string {
+	public static function cutout(string $original, string $mask, ?array $white = null): string {
 		$size = self::probe($original);
 		$maskSize = self::probe($mask);
 		if ($maskSize['width'] !== $size['width'] || $maskSize['height'] !== $size['height']) {
@@ -153,6 +155,7 @@ final class Images {
 		$cover = self::load($mask, self::CUTOUT_SIDE);
 		$width = imagesx($source);
 		$height = imagesy($source);
+		$tables = $white === null ? null : White::tables($white);
 
 		$left = $width;
 		$top = $height;
@@ -167,6 +170,9 @@ final class Images {
 					// hidden stays in the file.
 					imagesetpixel($source, $x, $y, 0x7F000000);
 					continue;
+				}
+				if ($tables !== null) {
+					imagesetpixel($source, $x, $y, self::corrected((int)imagecolorat($source, $x, $y), $tables));
 				}
 				if ($grey < 255) {
 					$colour = imagecolorat($source, $x, $y);
@@ -195,6 +201,37 @@ final class Images {
 		imagealphablending($trimmed, false);
 		imagesavealpha($trimmed, true);
 		return self::encode($trimmed, 'image/png');
+	}
+
+	/**
+	 * @param array{list<int>, list<int>, list<int>} $tables
+	 */
+	private static function corrected(int $colour, array $tables): int {
+		return ($colour & 0x7F000000)
+			| ($tables[0][($colour >> 16) & 0xFF] << 16)
+			| ($tables[1][($colour >> 8) & 0xFF] << 8)
+			| $tables[2][$colour & 0xFF];
+	}
+
+	/**
+	 * A rendition of an original with its colours corrected, its longer
+	 * side at most $side.
+	 *
+	 * @param array{int, int, int} $white
+	 * @return array{data: string, mime: string}
+	 */
+	public static function inTrueColours(string $original, int $side, array $white): array {
+		$image = self::load($original, $side);
+		$tables = White::tables($white);
+		$width = imagesx($image);
+		$height = imagesy($image);
+		for ($y = 0; $y < $height; $y++) {
+			for ($x = 0; $x < $width; $x++) {
+				imagesetpixel($image, $x, $y, self::corrected((int)imagecolorat($image, $x, $y), $tables));
+			}
+		}
+		$mime = function_exists('imagewebp') ? 'image/webp' : 'image/png';
+		return ['data' => self::encode($image, $mime), 'mime' => $mime];
 	}
 
 	/**

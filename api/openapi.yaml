@@ -2467,6 +2467,113 @@ paths:
         "423":
           $ref: "#/components/responses/Locked"
 
+  /photos/{id}/white:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/WardrobeOfId"
+    put:
+      operationId: putPhotoWhite
+      summary: Correct the colours of a photo with something white in it
+      description: >
+        Takes the colour that something white, such as a sheet of paper,
+        has in the original. The cut-out is made anew with corrected
+        colours, and a photo without one is displayed with them. The
+        original is not changed. `docs/item-pictures.md` has the formula.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [white]
+              properties:
+                white:
+                  type: string
+                  pattern: "^#[0-9a-fA-F]{6}$"
+                  examples: ["#c8a478"]
+      responses:
+        "200":
+          description: The photo as it is now.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            `no_original`: the photo has no original, or it is missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+        "422":
+          description: >
+            `validation_failed`, or `not_white`, whose `reason` is `too_dark`,
+            `too_bright` (a part of it is brighter than the camera could tell,
+            so its colour isn't known) or `coloured`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "507":
+          description: >
+            `storage_failed`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deletePhotoWhite
+      summary: Show the colours of a photo as they were taken again
+      responses:
+        "200":
+          description: The photo as it is now.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "401":
+          $ref: "#/components/responses/Unauthorised"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            `no_original`: the original that the cut-out is made from is missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "412":
+          $ref: "#/components/responses/NotAnApiRequest"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "507":
+          description: >
+            `storage_failed`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /photos/{id}/cutout:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -3971,7 +4078,7 @@ components:
           description: The photo that stands for the item, the first with the role `main`.
           oneOf:
             - type: object
-              required: [id, version, has_mask]
+              required: [id, version, has_mask, has_pretty]
               properties:
                 id:
                   $ref: "#/components/schemas/Uuid"
@@ -3984,6 +4091,12 @@ components:
                     top of each other, like that of an outfit, shows the
                     cut-out and not the pretty image, which has a
                     background.
+                has_pretty:
+                  type: boolean
+                  description: >
+                    Whether it is displayed with a pretty image. One with a
+                    cut-out and without it is displayed with the cut-out,
+                    which is drawn on white (`docs/item-pictures.md`).
             - type: "null"
         wear_count:
           type: integer
@@ -4814,7 +4927,7 @@ components:
       type: object
       description: >
         A photo of an item: this record, and up to four files.
-      required: [id, wardrobe, item, condition, role, position, width, height, has_original, has_mask, has_pretty, pretty_stale, missing, displayed, version, created_at, updated_at, etag]
+      required: [id, wardrobe, item, condition, role, position, width, height, has_original, has_mask, has_pretty, pretty_stale, white, missing, displayed, version, created_at, updated_at, etag]
       properties:
         id:
           $ref: "#/components/schemas/Uuid"
@@ -4863,6 +4976,16 @@ components:
             The mask changed after the pretty image was made. The image
             stays in use until a new one is accepted, it is taken away, or
             the mark is dismissed (`DELETE /photos/{id}/pretty/stale`).
+        white:
+          type: [string, "null"]
+          pattern: "^#[0-9a-f]{6}$"
+          description: >
+            The colour that something white has in the original, if the
+            colours are corrected with it. Set with `PUT /photos/{id}/white`;
+            a `PUT` of the photo ignores it. The cut-out has the corrected
+            colours, and so has what `/photos/{id}/displayed` answers for a
+            photo without one (at most 1600 pixels on its longer side); the
+            original has them as they were taken.
         version:
           type: integer
           description: Counts the changes of the files.
@@ -5523,6 +5646,10 @@ components:
         height:
           type: integer
           description: With `mask_size_mismatch`, the height a mask must have.
+        reason:
+          type: string
+          enum: [too_dark, too_bright, coloured]
+          description: With `not_white`, why the colour can't be that of something white.
         limit:
           type: integer
           description: With `prettifier_limit_reached`, the attempts a user has per month.
