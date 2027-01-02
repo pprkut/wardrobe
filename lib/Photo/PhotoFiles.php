@@ -39,6 +39,8 @@ class PhotoFiles {
 
 	/** Whether nothing that was there before is touched: see keeping(). */
 	private bool $keeps = false;
+	/** How long deleting waits for files that are in use, in milliseconds. */
+	private const PATIENCE = 500;
 	/** @var list<File> what is deleted when the work is done */
 	private array $old = [];
 	/** @var list<array{file: File, name: string}> what is written under another name until then */
@@ -268,24 +270,106 @@ class PhotoFiles {
 	}
 
 	/**
-	 * Deletes files the app wrote. The owner finds them in the bin.
+	 * Deletes files the app wrote. The owner finds them in the bin. One
+	 * that is in use, as by someone who looks at it, is waited for a
+	 * moment: nobody would come back for it.
 	 *
 	 * @param list<mixed> $fileIds
 	 */
 	public function delete(string $owner, array $fileIds): void {
-		foreach ($fileIds as $fileId) {
+		$until = hrtime(true) + self::PATIENCE * 1_000_000;
+		foreach (array_unique(array_map(intval(...), array_filter($fileIds, static fn (mixed $id): bool => $id !== null))) as $fileId) {
 			try {
 				$file = $this->node($owner, $fileId);
 				if ($file !== null && $this->keeps) {
 					$this->old[] = $file;
-				} else {
-					$file?->delete();
+					continue;
+				}
+				while ($file !== null) {
+					try {
+						$file->delete();
+						break;
+					} catch (\Throwable $e) {
+						if (!$e instanceof LockedException || hrtime(true) >= $until) {
+							throw $e;
+						}
+						usleep(20_000);
+						$file = $this->node($owner, $fileId);
+					}
 				}
 			} catch (\Throwable) {
 				// A file that can't be deleted stays an ordinary file of
 				// the owner; the photo is gone either way.
 			}
 		}
+	}
+
+	/**
+	 * Deletes all files the app wrote for a photo, also those its row no
+	 * longer names: a cut-out is forgotten when it is out of date, and its
+	 * file stays until the next one replaces it.
+	 *
+	 * @param array<string, mixed> $photo
+	 */
+	public function deletePhoto(string $owner, string $itemUuid, array $photo): void {
+		$left = $this->named($owner, $itemUuid, $photo, '(?:[0-9a-f]{8}\.)?mask|cutout');
+		$this->delete($owner, [$photo['original_file'], $photo['mask_file'], $photo['cutout_file'], $photo['pretty_file'], ...$left]);
+	}
+
+	/**
+	 * Deletes the cut-out of a photo, also one its row no longer names.
+	 *
+	 * @param array<string, mixed> $photo
+	 */
+	public function deleteCutout(string $owner, string $itemUuid, array $photo): void {
+		$this->delete($owner, [$photo['cutout_file'], ...$this->named($owner, $itemUuid, $photo, 'cutout')]);
+	}
+
+	/**
+	 * The ids of the files of a photo that have the names the app gives
+	 * them, in the folder of its item. The owner may have chosen another
+	 * folder for new photos since, so it is also looked for where the
+	 * files are that the photo knows.
+	 *
+	 * @param array<string, mixed> $photo
+	 * @param string $what a pattern for what is between the photo's id and the ending
+	 * @return list<int>
+	 */
+	private function named(string $owner, string $itemUuid, array $photo, string $what): array {
+		if ($itemUuid === '') {
+			return [];
+		}
+		$folders = [];
+		foreach (['original_file', 'mask_file', 'cutout_file', 'pretty_file'] as $column) {
+			try {
+				$folder = $this->node($owner, $photo[$column])?->getParent();
+				if ($folder instanceof Folder && $folder->getName() === $itemUuid) {
+					$folders[$folder->getPath()] = $folder;
+				}
+			} catch (\Throwable) {
+			}
+		}
+		try {
+			$folder = $this->rootFolder->getUserFolder($owner)->get($this->folderOf($owner) . '/' . $itemUuid);
+			if ($folder instanceof Folder) {
+				$folders[$folder->getPath()] = $folder;
+			}
+		} catch (\Throwable) {
+			// Nothing was written there.
+		}
+		$ids = [];
+		foreach ($folders as $folder) {
+			try {
+				foreach ($folder->getDirectoryListing() as $node) {
+					if ($node instanceof File && preg_match('/^' . preg_quote((string)$photo['uuid'], '/') . '\.(?:' . $what . ')\.png$/D', $node->getName()) === 1) {
+						$ids[] = (int)$node->getId();
+					}
+				}
+			} catch (\Throwable) {
+				// As in delete(): what can't be found stays the owner's file.
+			}
+		}
+		return $ids;
 	}
 
 	/**

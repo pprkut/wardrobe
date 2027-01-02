@@ -79,11 +79,8 @@ class WardrobeProvisioner {
 			return;
 		}
 		$id = (int)$row['id'];
-		// The files the app wrote for the photos go with the wardrobe.
-		foreach ($this->db->select(Tables::PHOTOS, ['wardrobe_id' => $id]) as $photo) {
-			$this->files->delete($userId, [$photo['original_file'], $photo['mask_file'], $photo['cutout_file'], $photo['pretty_file']]);
-			$this->files->forgetThumbnails((int)$photo['id']);
-		}
+		$photos = $this->db->select(Tables::PHOTOS, ['wardrobe_id' => $id]);
+		$items = array_column($this->db->select(Tables::ITEMS, ['wardrobe_id' => $id]), 'uuid', 'id');
 		$this->db->transaction(function () use ($id): void {
 			$this->comboMembers->removeWardrobe($id);
 			$this->events->removeWardrobe($id);
@@ -97,5 +94,12 @@ class WardrobeProvisioner {
 			}
 			$this->db->delete(Tables::WARDROBES, ['id' => $id]);
 		});
+		// The files the app wrote for the photos go with the wardrobe, and
+		// after it: who is storing one meanwhile finds the photo gone, and
+		// takes theirs away themselves.
+		foreach ($photos as $photo) {
+			$this->files->deletePhoto($userId, (string)($items[(int)$photo['item_id']] ?? ''), $photo);
+			$this->files->forgetThumbnails((int)$photo['id']);
+		}
 	}
 }

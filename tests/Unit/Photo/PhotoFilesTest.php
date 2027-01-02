@@ -71,4 +71,21 @@ final class PhotoFilesTest extends TestCase {
 			self::assertSame([507, 'storage_failed'], [$e->getStatus(), $e->getErrorCode()]);
 		}
 	}
+
+	public function testAFileThatIsInUseForAMomentIsDeletedAllTheSame(): void {
+		$file = $this->createMock(File::class);
+		$tries = 0;
+		$file->expects(self::exactly(3))->method('delete')->willReturnCallback(static function () use (&$tries): void {
+			if (++$tries < 3) {
+				throw new LockedException('a file');
+			}
+		});
+		$this->files($file)->delete('alice', [1, null, 1]);
+	}
+
+	public function testAFileThatStaysInUseIsGivenUp(): void {
+		$file = $this->createMock(File::class);
+		$file->expects(self::atLeast(2))->method('delete')->willThrowException(new LockedException('a file'));
+		$this->files($file)->delete('alice', [1]);
+	}
 }
