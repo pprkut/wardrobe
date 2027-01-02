@@ -15,6 +15,7 @@ use OCP\AppFramework\Http;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use OCP\Files\GenericFileException;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
@@ -110,7 +111,7 @@ class PhotoFiles {
 				throw new NotPermittedException();
 			}
 			return (int)$file->getId();
-		} catch (NotPermittedException|NotFoundException|\OCP\Files\NotEnoughSpaceException|\OCP\Files\InvalidPathException $e) {
+		} catch (NotPermittedException|NotFoundException|GenericFileException|\OCP\Files\NotEnoughSpaceException|\OCP\Files\InvalidPathException $e) {
 			throw new ApiException(Http::STATUS_INSUFFICIENT_STORAGE, 'storage_failed', 'The file could not be stored in the owner\'s files.');
 		}
 	}
