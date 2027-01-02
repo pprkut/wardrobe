@@ -1,6 +1,48 @@
 // SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { hiddenBy } from './background.ts'
+
+/**
+ * What a fill of one colour reached: the background, or a patch that was
+ * clicked. How much the colour may differ can be changed afterwards.
+ */
+export interface Fill {
+	/** What each pixel needs for the fill to reach it. */
+	levels: Uint8Array
+	width: number
+	height: number
+	tolerance: number
+}
+
+/** The last image made of each fill, as the strokes are painted often. */
+const painted = new WeakMap<Fill, { tolerance: number, canvas: HTMLCanvasElement }>()
+
+/**
+ * A fill as an image: opaque where it hides.
+ *
+ * @param fill the fill
+ */
+function fillImage(fill: Fill): HTMLCanvasElement {
+	const before = painted.get(fill)
+	if (before?.tolerance === fill.tolerance) {
+		return before.canvas
+	}
+	const canvas = document.createElement('canvas')
+	canvas.width = fill.width
+	canvas.height = fill.height
+	const surface = canvas.getContext('2d')
+	if (surface !== null) {
+		const image = surface.createImageData(fill.width, fill.height)
+		hiddenBy(fill.levels, fill.width, fill.tolerance).forEach((hidden, at) => {
+			image.data[at * 4 + 3] = hidden
+		})
+		surface.putImageData(image, 0, 0)
+	}
+	painted.set(fill, { tolerance: fill.tolerance, canvas })
+	return canvas
+}
+
 /**
  * One movement of the brush over a photo, or the whole photo at once.
  * Positions and the size are parts of the photo's width and height, so
@@ -14,6 +56,8 @@ export interface Stroke {
 	points: Array<[number, number]>
 	/** The whole photo, whatever the points. */
 	everything?: boolean
+	/** A patch of one colour, whatever the points. */
+	fill?: Fill
 }
 
 /**
@@ -72,6 +116,10 @@ export function paintKept(surface: Surface, width: number, height: number, base:
 		surface.globalCompositeOperation = stroke.mode === 'show' ? 'source-over' : 'destination-out'
 		if (stroke.everything === true) {
 			surface.fillRect(0, 0, width, height)
+			continue
+		}
+		if (stroke.fill !== undefined) {
+			surface.drawImage(fillImage(stroke.fill), 0, 0, width, height)
 			continue
 		}
 		const [first, ...rest] = stroke.points

@@ -28,10 +28,10 @@ Next: the rework of the web UI, milestones 12 to 14 in `milestones.md`,
 one branch at a time from `master`. All three are built and merged. Next
 the app is installed on the maintainer's server.
 
-Planned after them, in the same way: milestones 15 to 19, on pictures.
-Cutting out and true colours without a service, photos of outfits, a
-picture for the shelf and one for outfits, services for images, and an
-outfit on one's own photo. The installation doesn't wait for them, nor they
+After them, in the same way: milestones 15 to 19, on pictures. Milestone
+15, cutting out and true colours without a service, is built and waits for
+review. Planned are photos of outfits, a picture for the shelf and one for
+outfits, services for images, and an outfit on one's own photo. The installation doesn't wait for them, nor they
 for it. Reading colour, brand or type from a photo is still parked.
 
 ## Needs the maintainer
@@ -1299,3 +1299,41 @@ Two things the review of the web UI found:
   of the background job; it ended as `photo_gone` before.
 
 The tests lock files and folders from another process, and nest combos 40 levels deep.
+
+### 15. Cutting out and true colours — `m15-cut-out`
+
+Built (decision 0017, `docs/item-pictures.md`):
+
+- The mask editor hides a plain background with one click, worked out in the
+  browser from the colour at the photo's edges. A slider changes how much may
+  differ. A click also hides one patch of one colour: a gap, or a shadow. Each
+  is a step that can be undone and painted over. Where the background isn't
+  plain, or is too much like the item, it says so and hides nothing.
+- Colours are corrected with something white in the photo, by a click on it.
+  Kept is the colour it has in the original (`white` of a photo, with its own
+  routes). The server applies it to the cut-out and to what is displayed of a
+  photo without one; the original stays. It is exported and imported. A changed
+  correction makes a new cut-out and marks a pretty image as stale.
+- A cut-out is shown on white with a soft shadow, in the grid of items and on
+  the item's page. An outfit's picture has neither.
+
+Decided: the button on the item's page is now "Cut out or correct", as the
+colours are in the same editor. An item's `photo` says whether it has a pretty
+image, as the grid has to know what it shows.
+
+Left out, and why:
+
+- Nothing is hidden before the user clicks, also for a new photo: a mask is
+  the user's.
+- The pictures to choose from in the outfit's editor have no white behind
+  them; they are what the outfit's picture is made of.
+
+Measured: 244 pictures at hand, most of them shop photos, which are not in
+the repository: 231 got a proposal, 13 were refused, 8 of them without a
+plain background. About 150 ms a picture. A cast put on a drawn picture is
+gone to within 4 of 255 in the cut-out.
+
+Needs the maintainer: whether the colours of real photos come out true, with
+white paper in daylight and with the lamps one has; and whether the shadow
+looks right. Both with `just serve`; the numbers to change are in
+`docs/item-pictures.md` and in `src/components/ItemPicture.vue`.

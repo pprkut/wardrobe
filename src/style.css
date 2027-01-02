@@ -329,7 +329,11 @@ fieldset.wdr-row {
 	gap: var(--default-grid-baseline);
 }
 
-.wdr-photos img,
+.wdr-photos .wdr-on-white {
+	border-radius: var(--border-radius-large);
+}
+
+.wdr-photos li > img,
 .wdr-photos .wdr-card__picture {
 	width: 100%;
 	aspect-ratio: 3 / 4;

@@ -1,0 +1,74 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
+# 0017: A plain background by its colour, and true colours by white paper
+
+Milestone 15. Many photos of clothes, shop photos above all, have a plain
+background. Photos taken at home have light of the wrong colour. Both can
+be dealt with without a service and without a model.
+
+## The background is filled from the edges, in the browser
+
+The colour is the middle one of the photo's outermost pixels. A pixel is
+hidden if it can be reached from the edge through pixels that differ from
+that colour by no more than the tolerance (the largest difference of red,
+green and blue). So white inside a garment stays.
+
+One pass computes for each pixel the tolerance from which on it is
+reached. Moving the slider is then only a comparison.
+
+**The tolerance is proposed.** With a growing tolerance the fill takes the
+background, then for a while next to nothing, then the item. The proposal
+is in that while.
+
+**It is refused** when less than 60 % of the edge has the background's
+colour, when there is no such while, when next to nothing is left, or when
+what is left is in shreds or has a long outline that barely differs from
+what is hidden. These are the signs of a fill that broke into the item.
+
+**Tried** on 244 pictures that were at hand, most of them shop photos, at
+1024 pixels (they are not in the repository). 13 were refused: 7 album
+covers and 1 photo without a plain background, and 5 items too close to
+theirs, such as a white shirt on light grey. 231 got a proposal; looked at
+as small overviews, none of them had lost a large part of the item, and one
+dress with thin straps had kept scraps of background. Two that had lost
+theirs led to the rule about the outline. Shadows and gaps stay and take a
+click. It took about 150 ms a picture, 0.6 s at most.
+
+**It works on at most 1024 pixels** and is scaled up to the photo's size
+for the stored mask. A cut-out has at most 1600, and a fill of 50 million
+pixels would stop the browser. The pixels next to what is hidden are
+hidden by half, as item and background are mixed in them.
+
+A fill is a step like a stroke: undone, redone, painted over, stored with
+"Save". The slider changes the last step if that is a fill.
+
+Rejected: doing it on the server. Each move of the slider would be a
+request, and the mask is the client's anyway.
+
+## The correction is one colour, not a set of factors
+
+Kept is what the white thing looks like in the original, not what to
+multiply by. It can be shown, is checked easily, and a better formula later
+needs no new data. The formula works in linear light, where the colour of a
+lamp is a factor.
+
+Paper becomes 240 and not 255, and a correction also makes a dark photo
+lighter. White that is clipped in one part is refused, as its colour isn't
+known.
+
+The server applies it when it makes a file, so that clients need not. In
+the tests, a cast put on a drawn picture is gone to within 4 of 255 in
+the cut-out. What light does to a real fabric is more than that: two lamps
+of different colours in one photo can't be corrected with one paper.
+
+**The original is served as it was taken,** also as a thumbnail: the
+editor needs it, and `displayed` is what clients show.
+
+## White and shadow are drawn, not stored
+
+The client puts white and a shadow behind a cut-out. A file with them would
+be of no use in an outfit, and another look would mean making every file
+again. The numbers are in `docs/item-pictures.md`.

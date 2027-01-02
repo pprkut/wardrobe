@@ -8,9 +8,12 @@ import { button, cleanup, field, show, unnamed, world } from '../testing/mount.t
 
 /** What was done to any canvas, in order. */
 let painted: string[] = []
+/** The colour of each place of the photo; one colour if not said. */
+let colour: (x: number, y: number) => [number, number, number]
 
 beforeEach(() => {
 	painted = []
+	colour = () => [200, 200, 200]
 	// The test environment loads no images and paints on no canvas:
 	// images load at once here, and a canvas writes down what is done.
 	vi.stubGlobal('Image', class {
@@ -25,7 +28,12 @@ beforeEach(() => {
 	const surface = new Proxy({} as Record<string, unknown>, {
 		get: (target, name: string) => {
 			if (name === 'getImageData') {
-				return () => ({ data: new Uint8ClampedArray(4) })
+				return (left: number, top: number, width: number, height: number) => ({
+					data: new Uint8ClampedArray(Array.from({ length: width * height }, (_, at) => [...colour(at % width, Math.floor(at / width)), 255]).flat()),
+				})
+			}
+			if (name === 'createImageData') {
+				return (width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) })
 			}
 			return name in target
 				? target[name]
@@ -95,7 +103,7 @@ test('what is painted over is hidden, in the size of the photo, and can be taken
 	expect(button(wrapper, 'Redo').attributes('disabled')).toBeUndefined()
 
 	painted = []
-	await button(wrapper, 'Save the cut-out').trigger('click')
+	await button(wrapper, 'Save').trigger('click')
 	await flushPromises()
 	expect(painted).toEqual([
 		'source-over',
@@ -140,7 +148,7 @@ test('a photo that has a mask starts from it, and the mask can be removed', asyn
 	await button(wrapper, 'Undo').trigger('click')
 	await button(wrapper, 'Redo').trigger('click')
 	painted = []
-	await button(wrapper, 'Save the cut-out').trigger('click')
+	await button(wrapper, 'Save').trigger('click')
 	await flushPromises()
 	// The stored mask, in the photo's size, under what was painted.
 	expect(painted.slice(0, 5)).toEqual(['source-over', 'clearRect(0,0,3000,4000)', 'drawImage(0,0,3000,4000)', 'source-over', 'fillRect(0,0,3000,4000)'])
@@ -162,11 +170,95 @@ test('a mask the server refuses is said, and the drawing stays', async () => {
 	await flushPromises()
 	await button(wrapper, 'Hide everything').trigger('click')
 	w.server.fail('PUT', /mask$/, 422, { code: 'mask_empty', message: 'The mask hides the whole photo.' })
-	await button(wrapper, 'Save the cut-out').trigger('click')
+	await button(wrapper, 'Save').trigger('click')
 	await flushPromises()
 	expect(wrapper.find('[role="status"]').text()).toBe('The mask hides the whole photo.')
 	expect(button(wrapper, 'Undo').attributes('disabled')).toBeUndefined()
 	expect(router.currentRoute.value.name).not.toBe('item')
+})
+
+/** A red block on white, with white paper in warm light beside it. */
+function block(x: number, y: number): [number, number, number] {
+	if (x >= 80 && x < 220 && y >= 100 && y < 300) {
+		return x >= 130 && x < 170 && y >= 180 && y < 220 ? [200, 164, 120] : [180, 30, 40]
+	}
+	return [255, 255, 255]
+}
+
+test('one click hides a plain background, the slider changes how much, and a click hides a patch', async () => {
+	colour = block
+	const w = one()
+	const { wrapper, router } = await show(MaskEdit, w.server, { wardrobe: w.photo.wardrobe, id: w.photo.id })
+	await flushPromises()
+	await button(wrapper, 'Hide the background').trigger('click')
+	expect(wrapper.find('[role="status"]').text()).toContain('The background is hidden.')
+	const slider = field(wrapper, 'How much the colour may differ')
+	expect(Number((slider.element as HTMLInputElement).value)).toBeGreaterThan(5)
+	expect(button(wrapper, 'Undo').attributes('disabled')).toBeUndefined()
+	await slider.setValue(30)
+
+	// The patch in the middle, with the keyboard.
+	await field(wrapper, 'Hides a patch of one colour').setValue(true)
+	await wrapper.find('canvas').trigger('keydown', { key: 'Enter' })
+	await button(wrapper, 'Undo').trigger('click')
+	await button(wrapper, 'Redo').trigger('click')
+
+	painted = []
+	await button(wrapper, 'Save').trigger('click')
+	await flushPromises()
+	// Two fills, each in the size of the photo.
+	expect(painted.slice(2, 7)).toEqual(['fillRect(0,0,3000,4000)', 'destination-out', 'drawImage(0,0,3000,4000)', 'destination-out', 'drawImage(0,0,3000,4000)'])
+	expect(w.server.uploads).toHaveLength(1)
+	expect(w.server.writes.some((line) => line.endsWith('/white'))).toBe(false)
+	expect(router.currentRoute.value.name).toBe('item')
+})
+
+test('a background that can\'t be told from the item is said, and nothing is hidden', async () => {
+	const w = one()
+	const { wrapper } = await show(MaskEdit, w.server, { wardrobe: w.photo.wardrobe, id: w.photo.id })
+	await flushPromises()
+	await button(wrapper, 'Hide the background').trigger('click')
+	expect(wrapper.find('[role="status"]').text()).toContain('too much like its background')
+	expect(button(wrapper, 'Undo').attributes('disabled')).toBeDefined()
+	cleanup()
+
+	colour = (x, y) => [(x * 7) % 256, (y * 5) % 256, 0]
+	const again = await show(MaskEdit, w.server, { wardrobe: w.photo.wardrobe, id: w.photo.id })
+	await flushPromises()
+	await button(again.wrapper, 'Hide the background').trigger('click')
+	expect(again.wrapper.find('[role="status"]').text()).toContain('isn\'t plain enough')
+})
+
+test('a click on something white corrects the colours, which needs no mask', async () => {
+	colour = block
+	const w = one()
+	const first = await show(MaskEdit, w.server, { wardrobe: w.photo.wardrobe, id: w.photo.id })
+	await flushPromises()
+	const canvas = first.wrapper.find('canvas')
+	expect(unnamed(first.wrapper)).toEqual([])
+	await field(first.wrapper, 'Says what is white').setValue(true)
+	// First on the red: refused, and said.
+	canvas.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect
+	await canvas.trigger('pointerdown', { pointerId: 1, clientX: 100, clientY: 150 })
+	expect(first.wrapper.find('[role="status"]').text()).toBe('That doesn\'t look like something white.')
+	expect(first.wrapper.text()).toContain('The colours are as they were taken.')
+	await canvas.trigger('pointerdown', { pointerId: 1, clientX: 150, clientY: 200 })
+	expect(first.wrapper.text()).toContain('The colours are corrected.')
+	await button(first.wrapper, 'Save').trigger('click')
+	await flushPromises()
+	expect(w.server.uploads).toEqual([])
+	expect(w.server.sent('PUT', /white$/)).toMatchObject({ query: { wardrobe: w.photo.wardrobe }, body: { white: '#c8a478' } })
+	expect(w.server.rows.photos[0]!.white).toBe('#c8a478')
+	expect(first.router.currentRoute.value.name).toBe('item')
+	cleanup()
+
+	const again = await show(MaskEdit, w.server, { wardrobe: w.photo.wardrobe, id: w.photo.id })
+	await flushPromises()
+	await button(again.wrapper, 'Take the correction away').trigger('click')
+	await button(again.wrapper, 'Save').trigger('click')
+	await flushPromises()
+	expect(w.server.writes.at(-1)).toBe(`DELETE /photos/${w.photo.id}/white`)
+	expect(w.server.rows.photos[0]!.white).toBeNull()
 })
 
 test('the item\'s page leads to the cut-out of each photo that has a file', async () => {
@@ -174,5 +266,5 @@ test('the item\'s page leads to the cut-out of each photo that has a file', asyn
 	const { default: ItemView } = await import('./ItemView.vue')
 	const { wrapper } = await show(ItemView, w.server, { wardrobe: w.item.wardrobe, id: w.item.id })
 	await flushPromises()
-	expect(button(wrapper, 'Cut out photo 1').attributes('href')).toBe(`/photos/${w.photo.wardrobe}/${w.photo.id}/mask`)
+	expect(button(wrapper, 'Cut out or correct photo 1').attributes('href')).toBe(`/photos/${w.photo.wardrobe}/${w.photo.id}/mask`)
 })

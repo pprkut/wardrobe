@@ -29,3 +29,4 @@ one it replaces.
 | [0014](0014-borrowers-and-co-owners.md) | Who may only look sees of wearing and care what they logged themselves; who may edit sees everything, with who it was; how the change feed keeps that |
 | [0015](0015-wearing-state.md) | "In my closet", "Wearing" and "In long-term storage": the new state, when logging a wear sets it and for whom, whose today it is, and the way back |
 | [0016](0016-outfit-editor.md) | One editor for outfits: layers decide what is in front and `z` only within one, the picture of what isn't stored yet, the client's own flattening and the examples that hold it, how a nested combo is listed, a name from what is in it |
+| [0017](0017-background-and-colours.md) | A plain background hidden by its colour in the browser, when that is refused, and what it was tried on; colours corrected with something white, kept as that colour; white and shadow drawn by the client |
