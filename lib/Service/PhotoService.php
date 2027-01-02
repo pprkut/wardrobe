@@ -288,7 +288,9 @@ class PhotoService extends EntityService {
 					if ((int)$now['cutout_rev'] === (int)$row['cutout_rev']) {
 						return ['row' => $row, 'data' => null];
 					}
-					// The mask was replaced since the photo was read.
+					// The mask was replaced since the photo was read, and what
+					// was made is of the one before.
+					$made = null;
 					$row = $now;
 					continue;
 				}
