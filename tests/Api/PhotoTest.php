@@ -252,6 +252,68 @@ final class PhotoTest extends ApiTestCase {
 		self::assertSame(200, $alice->get('/export')->status);
 	}
 
+	public function testACutOutThatCanNotBeStoredIsServedAllTheSame(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$id = self::photo($item, 'alice', Pictures::png(400, 300));
+		$bare = self::photo($item, 'alice', Pictures::png(400, 300));
+		// Not compressed: a large file that hides most of the photo.
+		$image = imagecreatefromstring(Pictures::mask(400, 300, [30, 20, 50, 40]));
+		self::assertNotFalse($image);
+		ob_start();
+		imagepng($image, null, 0);
+		self::assertSame(200, $alice->upload('PUT', "/photos/$id/mask", (string)ob_get_clean(), 'image/png')->status);
+		self::grant('alice', 'user', 'bob');
+		$file = "Wardrobe/$item/$id.cutout.png";
+		$stored = $alice->dav('GET', $file)->body;
+
+		self::server()->occ(['user:setting', 'alice', 'files', 'quota', '1 B']);
+		try {
+			// A mask that can't be stored is refused, and nothing changes.
+			self::assertError(507, 'storage_failed', $alice->upload('PUT', "/photos/$bare/mask", Pictures::mask(400, 300, [30, 20, 50, 40]), 'image/png'));
+			self::assertFalse($alice->get("/photos/$bare")->json()['has_mask']);
+			// This one is smaller than the one it replaces; its cut-out isn't.
+			$sent = $alice->upload('PUT', "/photos/$id/mask", Pictures::mask(400, 300, [0, 0, 399, 299]), 'image/png');
+			self::assertSame(200, $sent->status, $sent->body);
+			self::assertSame($stored, $alice->dav('GET', $file)->body, 'The cut-out could be stored, so this tests nothing.');
+			self::assertSame(200, $alice->put("/photos/$id/white", ['white' => '#808080'])->status);
+			foreach (['alice', 'bob'] as $user) {
+				foreach (['cutout', 'displayed', 'cutout?size=128'] as $which) {
+					$shown = self::as($user)->get("/photos/$id/$which");
+					self::assertSame(200, $shown->status, "$user, $which: $shown->body");
+					[$width] = Pictures::describe($shown->body);
+					self::assertSame($which === 'cutout?size=128' ? 128 : 400, $width);
+					self::assertEqualsWithDelta(240, Pictures::pixel($shown->body, $width - 5, 5)['red'], 4);
+				}
+			}
+		} finally {
+			self::server()->occ(['user:setting', 'alice', 'files', 'quota', 'none']);
+		}
+		// With room again, it is stored when it is asked for.
+		$cutout = $alice->get("/photos/$id/cutout")->body;
+		self::assertSame($cutout, $alice->dav('GET', $file)->body);
+	}
+
+	public function testACutOutThatIsStillToBeMadeWaitsForWhatItIsMadeFrom(): void {
+		$alice = self::as('alice');
+		$item = self::item();
+		$id = self::photo($item, 'alice', Pictures::png(80, 60));
+		$alice->upload('PUT', "/photos/$id/mask", Pictures::mask(80, 60, [0, 0, 79, 59]), 'image/png');
+		self::server()->whileLocked('alice', "Wardrobe/$item/$id.mask.png", static function () use ($alice, $id): void {
+			// The change is stored; its cut-out can't be made yet.
+			self::assertSame('#808080', $alice->put("/photos/$id/white", ['white' => '#808080'])->json()['white']);
+			foreach (['cutout', 'displayed', 'cutout?size=128'] as $which) {
+				self::assertError(423, 'files_locked', $alice->get("/photos/$id/$which"));
+			}
+		});
+		self::assertSame(240, Pictures::pixel($alice->get("/photos/$id/cutout")->body, 70, 5)['red']);
+		// If only its own file is in use, it can be made, and is served.
+		self::server()->whileLocked('alice', "Wardrobe/$item/$id.cutout.png", static function () use ($alice, $id): void {
+			self::assertSame(200, $alice->delete("/photos/$id/white")->status);
+			self::assertSame(128, Pictures::pixel($alice->get("/photos/$id/cutout")->body, 70, 5)['red']);
+		});
+	}
+
 	public function testAMaskMustFitItsPhoto(): void {
 		$alice = self::as('alice');
 		$id = self::photo(self::item(), 'alice', Pictures::png(40, 30));

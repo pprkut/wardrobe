@@ -82,6 +82,13 @@ the same file. Now each stores its part only on top of what it has read
 belongs to what is stored, and else makes it again. Until then the photo has
 no cut-out file, and whoever asks for it has it made.
 
+Making it can fail, and then the change stays stored. If the cut-out can't be
+written, as when the owner's quota is used up, it is served as it was made,
+each time anew until there is room; who only looks can't make room. If the
+mask or the original is in use, the answer is 423 and not 404: the
+prettifier gives an attempt up for a photo that is gone, and waits for one
+that is locked.
+
 ## White and shadow are drawn, not stored
 
 The client puts white and a shadow behind a cut-out. A file with them would

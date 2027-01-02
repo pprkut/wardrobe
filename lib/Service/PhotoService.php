@@ -219,43 +219,68 @@ class PhotoService extends EntityService {
 	 * is looked at whether it still belongs to them; if not, it may have
 	 * replaced a newer one, and is made again.
 	 *
+	 * A cut-out that can't be stored, as when the owner's quota is used up,
+	 * is no less the cut-out: it is returned, and the photo goes on without
+	 * a file of it.
+	 *
 	 * @param array<string, mixed> $row
 	 * @param array{white: mixed, data: string}|null $made a cut-out of the mask that was just stored, and the correction it has
-	 * @return array<string, mixed> the photo as it is now
+	 * @return array{row: array<string, mixed>, data: ?string} the photo as it is now, and its cut-out, if it has one
+	 * @throws LockedException if what it is made from is in use at the moment
 	 */
 	private function cutAgain(array $row, WardrobeAccess $wardrobe, ?array $made = null): array {
 		$id = (int)$row['id'];
-		try {
-			for ($tries = 0; $tries < self::TRIES && $row['mask_file'] !== null; $tries++) {
-				if ($made !== null && $made['white'] === $row['white']) {
-					$data = $made['data'];
-				} else {
-					$original = $this->files->read($wardrobe->owner, $row['original_file']);
-					$mask = $this->files->read($wardrobe->owner, $row['mask_file']);
-					if ($original === null || $mask === null) {
-						return $row;
-					}
-					$data = Images::cutout($original, $mask, White::parse($row['white']));
-				}
-				$made = null;
-				$item = $this->items->row((int)$row['item_id']) ?? throw ApiException::notFound();
-				$file = $this->files->write($wardrobe->owner, (string)$item['uuid'], $row['uuid'] . '.cutout.png', $data);
-				if ($this->db->update(Tables::PHOTOS, ['cutout_file' => $file], ['id' => $id, 'cutout_rev' => (int)$row['cutout_rev']]) > 0) {
-					return ['cutout_file' => $file] + $row;
-				}
-				// No longer wanted, and whatever it replaced is gone.
-				$this->db->update(Tables::PHOTOS, ['cutout_file' => null], ['id' => $id]);
-				$this->files->forgetThumbnails($id);
-				$row = $this->db->selectOne(Tables::PHOTOS, ['id' => $id]) ?? throw ApiException::notFound();
-				if ($row['mask_file'] === null) {
-					$this->files->delete($wardrobe->owner, [$file]);
-				}
+		for ($tries = 0; $tries < self::TRIES; $tries++) {
+			if ($row['mask_file'] === null) {
+				return ['row' => $row, 'data' => null];
 			}
-		} catch (LockedException) {
-			// What was asked for is stored. The cut-out is made when it is
-			// asked for.
+			if ($made !== null && $made['white'] === $row['white']) {
+				$data = $made['data'];
+			} else {
+				$original = $this->files->read($wardrobe->owner, $row['original_file']);
+				$mask = $this->files->read($wardrobe->owner, $row['mask_file']);
+				if ($original === null || $mask === null) {
+					return ['row' => $row, 'data' => null];
+				}
+				$data = Images::cutout($original, $mask, White::parse($row['white']));
+			}
+			$made = null;
+			$item = $this->items->row((int)$row['item_id']) ?? throw ApiException::notFound();
+			try {
+				$file = $this->files->write($wardrobe->owner, (string)$item['uuid'], $row['uuid'] . '.cutout.png', $data);
+			} catch (ApiException|LockedException) {
+				// What is in the file now is unknown, so none is recorded.
+				$file = null;
+			}
+			if ($this->db->update(Tables::PHOTOS, ['cutout_file' => $file], ['id' => $id, 'cutout_rev' => (int)$row['cutout_rev']]) > 0) {
+				return ['row' => ['cutout_file' => $file] + $row, 'data' => $data];
+			}
+			// No longer wanted, and whatever it replaced is gone.
+			$this->db->update(Tables::PHOTOS, ['cutout_file' => null], ['id' => $id]);
+			$this->files->forgetThumbnails($id);
+			$row = $this->db->selectOne(Tables::PHOTOS, ['id' => $id]) ?? throw ApiException::notFound();
+			if ($row['mask_file'] === null) {
+				$this->files->delete($wardrobe->owner, [$file]);
+			}
 		}
-		return $row;
+		throw new LockedException((string)$row['uuid']);
+	}
+
+	/**
+	 * Makes the cut-out after what it is made from was stored. That is
+	 * what was asked for, so files in use at the moment are no failure:
+	 * the cut-out is made when it is asked for.
+	 *
+	 * @param array<string, mixed> $row
+	 * @param array{white: mixed, data: string}|null $made as in cutAgain()
+	 * @return array<string, mixed> the photo as it is now
+	 */
+	private function cutIfPossible(array $row, WardrobeAccess $wardrobe, ?array $made = null): array {
+		try {
+			return $this->cutAgain($row, $wardrobe, $made)['row'];
+		} catch (LockedException) {
+			return $this->db->selectOne(Tables::PHOTOS, ['id' => (int)$row['id']]) ?? throw ApiException::notFound();
+		}
 	}
 
 	/**
@@ -392,7 +417,7 @@ class PhotoService extends EntityService {
 			'mask_file' => $this->files->write($wardrobe->owner, (string)$item['uuid'], $uuid . '.mask.png', $mask),
 			'missing' => false,
 		];
-		return $this->present($this->cutAgain($this->claim($row, $store), $wardrobe, $made), $wardrobe);
+		return $this->present($this->cutIfPossible($this->claim($row, $store), $wardrobe, $made), $wardrobe);
 	}
 
 	/**
@@ -436,7 +461,7 @@ class PhotoService extends EntityService {
 			throw new ApiException(Http::STATUS_CONFLICT, 'no_original', 'The photo has no original to correct.');
 		}
 		$row = $this->claim($row, static fn (): array => ['white' => $white]);
-		return $this->present($this->cutAgain($row, $wardrobe), $wardrobe);
+		return $this->present($this->cutIfPossible($row, $wardrobe), $wardrobe);
 	}
 
 	/**
@@ -552,8 +577,7 @@ class PhotoService extends EntityService {
 		$data = $this->files->read($wardrobe->owner, $row[$which . '_file']);
 		if ($data === null && $which === 'cutout') {
 			// The cut-out can be made again from what it was made from.
-			$row = $this->cutAgain($row, $wardrobe);
-			$data = $this->files->read($wardrobe->owner, $row['cutout_file']);
+			$data = $this->cutAgain($row, $wardrobe)['data'];
 		}
 		return $data ?? throw ApiException::notFound();
 	}

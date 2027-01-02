@@ -1342,6 +1342,13 @@ earlier fill, which couldn't be undone; an old error hid what the editor said;
 "Show the photo as it is" kept the correction (it takes both away now, and is
 called "as it was taken"); and the shadow was twice as soft as documented.
 
+A second look found three more, fixed too: where the photo or its mask didn't
+load, the editor's "Save" took the correction away or replaced the mask (now
+nothing can be changed there); with the owner's quota used up, a cut-out that
+couldn't be stored wasn't served either; and one whose mask was locked was
+said to be gone, which ended an attempt of the prettifier. Replacing a file
+with the quota used up also answered 500 instead of 507 `storage_failed`.
+
 Needs the maintainer: whether the colours of real photos come out true, with
 white paper in daylight and with the lamps one has; and whether the shadow
 looks right. Both with `just serve`; the numbers to change are in

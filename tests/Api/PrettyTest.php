@@ -177,6 +177,22 @@ final class PrettyTest extends ApiTestCase {
 		self::assertSame('done', $alice->get("/pretty-attempts/$id")->json()['status']);
 	}
 
+	public function testAnAttemptWaitsForACutOutThatIsStillToBeMade(): void {
+		$alice = self::as('alice');
+		$photo = self::masked();
+		$item = $alice->get("/photos/$photo")->json()['item'];
+		$id = '';
+		self::server()->whileLocked('alice', "Wardrobe/$item/$photo.mask.png", static function () use ($alice, $photo, &$id): void {
+			// The correction is stored, and its cut-out can't be made yet.
+			self::assertSame(200, $alice->put("/photos/$photo/white", ['white' => '#808080'])->status);
+			$id = self::ask($photo);
+			Prettifier::work();
+			self::assertSame('pending', $alice->get("/pretty-attempts/$id")->json()['status']);
+		});
+		Prettifier::work();
+		self::assertSame('done', $alice->get("/pretty-attempts/$id")->json()['status']);
+	}
+
 	public function testAnAcceptedAttemptIsWhatThePhotoIsShownWith(): void {
 		$alice = self::as('alice');
 		$photo = self::masked();
