@@ -70,9 +70,10 @@ Things only the maintainer can do or give. Work goes on without them.
   installed server and leave its prettifier switched off, without a
   key: enter the key again after them.
 - For milestone 18, not before: accounts and keys of the services to be
-  tried, and about five photos of real clothes: a plain top, an open
+  tried, and about seven photos of real things: a plain top, an open
   jacket, trousers, something with a print or lettering, something white
-  or very dark. Creased, with a sheet of white paper beside them, each
+  or very dark, a bag with a strap, something small and shiny. The
+  clothes creased, all with a sheet of white paper beside them, each
   once in daylight and once under lamps. They also show whether the
   correction of colours in milestone 15 works. They stay out of the
   repository.

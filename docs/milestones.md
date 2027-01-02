@@ -300,8 +300,10 @@ Without a service and without a model. Nothing leaves the server.
   any other: painted further, undone, and stored only with "Save".
 - It says so when the background isn't plain enough, rather than leaving
   a hole in the garment. What is known to go wrong is in the tests: white
-  on white, light on light grey, a shadow under the item, a background
-  seen through a strap.
+  on white, and light on light grey.
+- **Gaps that the item encloses are hidden too,** such as the loop of a
+  bag's strap: a click into one hides it. The same click takes away a
+  shadow that was left under a hat or a shoe.
 - **Colours are corrected with something white in the photo.** The user
   lays a sheet of white paper beside the item and clicks on it. The
   correction is kept as numbers with the photo, can be changed and taken
@@ -350,8 +352,8 @@ choice look as before; a shared item shows the same pictures to both.
 ## 18. Services for images — `m18-image-services`
 
 **Before it starts** the maintainer tries the services, with their own
-accounts and keys, on about five photos they took themselves, creased and
-badly lit ones included. A `just` recipe sends them and lays the answers
+accounts and keys, on about seven photos they took themselves, creased and
+badly lit ones included, and with a bag and something small and shiny. A `just` recipe sends them and lays the answers
 side by side, also with our shadow and stacked as an outfit. To look for:
 whether print, buttons and colours are still the item's own, and whether
 the inside of a collar hides what is worn under it. Photos, answers and
@@ -364,8 +366,8 @@ said at the beginning of January 2027 is not a promise. The choice gets a
 decision record.
 
 - **A provider says what it can do:** remove a background, make a flat
-  lay, make a ghost mannequin, and (milestone 19) put clothes on a
-  person. The app offers what the configured one can, and nothing else.
+  lay, a ghost mannequin or a product picture, and (milestone 19) put
+  clothes on a person. The app offers what the configured one can, and nothing else.
   The Gemini provider is moved to the same interface.
 - **The administrator chooses the provider** and sets the key and the
   monthly limit, as now. Keys of users are left out, and not ruled out.
@@ -373,7 +375,7 @@ decision record.
   around the item. So it is a setting of its own, off until the
   administrator turns it on, and the page says it before the first time.
   Metadata is stripped. This changes §7 and the rule on outbound calls in
-  `AGENTS.md`; flat lay and ghost mannequin still get only the cut-out.
+  `AGENTS.md`; the other kinds still get only the cut-out.
 - What comes back from it becomes a mask, editable like any other.
 - **Three ways to cut out:** the service, a model that runs in the
   browser, and the colour. The service is used where there is one, unless
@@ -381,9 +383,14 @@ decision record.
   loaded only when used; which one, its licence and its size are decided
   by measuring, in a decision record. If none is good enough for its
   size, it is left out.
-- **Flat lay and ghost mannequin** are two kinds of attempt, accepted for
-  the shelf and for outfits. Things without the shape of a body, such as
-  shoes and bags, keep their cut-out in outfits.
+- **Flat lay, ghost mannequin and product picture** are three kinds of
+  attempt. The last is for what isn't clothing, such as bags, belts,
+  jewellery or toys: the same thing, tidy and evenly lit, which is what
+  the prettifier asks for today.
+- **The app suggests a kind by the category's `body_zone`:** a ghost
+  mannequin for `top`, `bottom` and `whole`, a product picture for the
+  rest. Any other can be chosen, such as a flat lay for a scarf. Things
+  without the shape of a body keep their cut-out in outfits.
 - Part of a generated image can be erased with the brush, such as the
   inside of a collar.
 - Nextcloud has its own interface for AI providers (Task Processing). It
