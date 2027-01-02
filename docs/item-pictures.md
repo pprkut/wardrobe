@@ -53,7 +53,7 @@ All lengths are parts of the width of the frame, whose sides are 3 : 4.
 | Shadow: its shape | the cut-out's transparency, in black |
 | Shadow: how dark | 28 % |
 | Shadow: to the side, and down | 0, and 1 % |
-| Shadow: how soft | a Gaussian blur with a standard deviation of 0.75 % (CSS `drop-shadow` takes twice that, 1.5 %) |
+| Shadow: how soft | a Gaussian blur with a standard deviation of 0.75 % (CSS `drop-shadow()` takes the standard deviation itself; `box-shadow` would take twice that) |
 
 The shadow is drawn by the client and is in no file. The picture of an
 outfit has neither white nor shadow, and nor has a photo as it was taken

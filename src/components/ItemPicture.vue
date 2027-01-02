@@ -43,6 +43,6 @@ defineProps<{ src: string, alt: string, cutout: boolean }>()
 	object-fit: contain;
 	background: none;
 	border-radius: 0;
-	filter: drop-shadow(0 1cqw 1.5cqw rgb(0 0 0 / 28%));
+	filter: drop-shadow(0 1cqw 0.75cqw rgb(0 0 0 / 28%));
 }
 </style>
