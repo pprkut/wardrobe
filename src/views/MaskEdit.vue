@@ -28,7 +28,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 						type="range"
 						min="1"
 						max="80"
-						@input="adjust">
+						@input="adjust"
+						@change="held = false">
 				</div>
 			</div>
 			<div class="wdr-row">
@@ -123,8 +124,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 				<NcButton variant="primary" :disabled="task.busy.value" @click="save">
 					{{ t('wardrobe', 'Save') }}
 				</NcButton>
-				<NcButton v-if="photo.has_mask" :disabled="task.busy.value" @click="removeMask">
-					{{ t('wardrobe', 'Show the photo as it is') }}
+				<NcButton v-if="photo.has_mask || photo.white !== null" :disabled="task.busy.value" @click="showAsTaken">
+					{{ t('wardrobe', 'Show the photo as it was taken') }}
 				</NcButton>
 				<NcButton :to="back">
 					{{ t('wardrobe', 'Cancel') }}
@@ -139,7 +140,7 @@ import type { Photo } from '../api/types.ts'
 import type { Pixels } from '../outfit/background.ts'
 import type { Stroke } from '../outfit/mask.ts'
 
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import { t } from '../l10n.ts'
@@ -164,6 +165,10 @@ const white = ref<string | null>(null)
 /** What the last click came to, if it isn't seen in the picture. */
 const said = ref('')
 const ready = ref(false)
+/** Whether the slider belongs to the last stroke, a fill that was just made. */
+let adjusting = false
+/** Whether the slider moved and wasn't let go yet. */
+let held = false
 /** The diameter of the brush, in hundredths of the width. */
 const size = ref(8)
 /** Where the keyboard's brush is. */
@@ -205,7 +210,7 @@ function redraw(): void {
 	const surface = kept.getContext('2d')
 	const cutting = cut.getContext('2d')
 	if (canvas.value === null || view === null || surface === null || cutting === null || image === null) {
-		count.value = drawing.strokes.length
+		count.value = drawing.done.length
 		undone.value = drawing.undone.length
 		return
 	}
@@ -235,7 +240,7 @@ function redraw(): void {
 		view.setLineDash([])
 		view.lineDashOffset = 0
 	}
-	count.value = drawing.strokes.length
+	count.value = drawing.done.length
 	undone.value = drawing.undone.length
 }
 
@@ -256,11 +261,38 @@ function recolour(): void {
 }
 
 /**
+ * Says something in place of what was said before, also of a request that
+ * failed.
+ *
+ * @param text what to say
+ */
+function say(text: string): void {
+	task.error.value = ''
+	said.value = text
+}
+
+/**
+ * Adds a stroke. Only a fill can be adjusted after it.
+ *
+ * @param stroke the stroke
+ */
+function add(stroke: Stroke): void {
+	drawing.add(stroke)
+	adjusting = stroke.fill !== undefined
+	held = false
+}
+
+// Who chooses another tool sets the slider for what comes next.
+watch(mode, () => {
+	adjusting = false
+})
+
+/**
  * @param to what the colours are corrected with; null for not at all
  */
 function setWhite(to: string | null): void {
 	white.value = to
-	said.value = ''
+	say('')
 	recolour()
 	redraw()
 }
@@ -274,25 +306,26 @@ function hideBackground(): void {
 	}
 	const { plain, tolerance: found, levels } = findBackground(pixels)
 	if (found === null) {
-		said.value = plain < PLAIN
+		say(plain < PLAIN
 			? t('wardrobe', 'The background isn\'t plain enough to tell it from the item. Hide it with the brush.')
-			: t('wardrobe', 'The item is too much like its background to tell them apart. Hide the background with the brush.')
+			: t('wardrobe', 'The item is too much like its background to tell them apart. Hide the background with the brush.'))
 		return
 	}
-	said.value = t('wardrobe', 'The background is hidden. If too much or too little is, change how much the colour may differ.')
+	say(t('wardrobe', 'The background is hidden. If too much or too little is, change how much the colour may differ.'))
 	tolerance.value = found
-	drawing.add({ mode: 'hide', size: 0, points: [], fill: { levels, width: pixels.width, height: pixels.height, tolerance: found } })
+	add({ mode: 'hide', size: 0, points: [], fill: { levels, width: pixels.width, height: pixels.height, tolerance: found } })
 	redraw()
 }
 
 /**
- * The slider moved: the last fill follows, as long as nothing came after
- * it.
+ * The slider moved: the fill that was just made follows. After anything
+ * else, another tool or a step back, it is set for the next one.
  */
 function adjust(): void {
-	const fill = drawing.strokes.at(-1)?.fill
-	if (fill !== undefined) {
-		fill.tolerance = tolerance.value
+	const last = drawing.strokes.at(-1)
+	if (adjusting && last?.fill !== undefined) {
+		drawing.replaceLast({ ...last, fill: { ...last.fill, tolerance: tolerance.value } }, held)
+		held = true
 		redraw()
 	}
 }
@@ -308,8 +341,8 @@ function click(what: 'patch' | 'white', place: [number, number]): void {
 		return
 	}
 	if (what === 'patch') {
-		said.value = ''
-		drawing.add({ mode: 'hide', size: 0, points: [], fill: { levels: patchLevels(pixels, ...place), width: pixels.width, height: pixels.height, tolerance: tolerance.value } })
+		say('')
+		add({ mode: 'hide', size: 0, points: [], fill: { levels: patchLevels(pixels, ...place), width: pixels.width, height: pixels.height, tolerance: tolerance.value } })
 		redraw()
 		return
 	}
@@ -319,11 +352,11 @@ function click(what: 'patch' | 'white', place: [number, number]): void {
 		setWhite(formatWhite(colour))
 		return
 	}
-	said.value = {
+	say({
 		too_dark: t('wardrobe', 'It is too dark there to tell the colours. Choose a lighter place.'),
 		too_bright: t('wardrobe', 'It is too bright there to tell the colours. Choose a place in the shade, or take the photo with less light.'),
 		coloured: t('wardrobe', 'That doesn\'t look like something white.'),
-	}[problem]
+	}[problem])
 }
 
 /**
@@ -345,7 +378,7 @@ function down(event: PointerEvent): void {
 		return
 	}
 	current = { mode: mode.value, size: size.value / 100, points: [at(event)] }
-	drawing.add(current)
+	add(current)
 	;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
 	redraw()
 }
@@ -381,7 +414,7 @@ function key(event: KeyboardEvent): void {
 	} else if ((event.key === ' ' || event.key === 'Enter') && (mode.value === 'patch' || mode.value === 'white')) {
 		click(mode.value, cursor.value)
 	} else if ((event.key === ' ' || event.key === 'Enter') && (mode.value === 'hide' || mode.value === 'show')) {
-		drawing.add({ mode: mode.value, size: size.value / 100, points: [[...cursor.value]] })
+		add({ mode: mode.value, size: size.value / 100, points: [[...cursor.value]] })
 	} else {
 		return
 	}
@@ -394,6 +427,7 @@ function key(event: KeyboardEvent): void {
  */
 function undo(): void {
 	drawing.undo()
+	adjusting = false
 	redraw()
 }
 
@@ -402,6 +436,7 @@ function undo(): void {
  */
 function redo(): void {
 	drawing.redo()
+	adjusting = false
 	redraw()
 }
 
@@ -409,7 +444,7 @@ function redo(): void {
  * @param what whether the whole photo is hidden or shown
  */
 function everything(what: Stroke['mode']): void {
-	drawing.add({ mode: what, size: 0, points: [], everything: true })
+	add({ mode: what, size: 0, points: [], everything: true })
 	redraw()
 }
 
@@ -434,13 +469,15 @@ async function save(): Promise<void> {
 	}
 	if (await task.run(async () => {
 		const query = { wardrobe: stored.wardrobe }
+		// The mask first: it is what may be refused, and then the colours
+		// stay as they were, too.
+		if (mask !== null) {
+			photo.value = await store.api.upload<Photo>(`/photos/${stored.id}/mask`, mask, query)
+		}
 		if (white.value !== stored.white) {
 			photo.value = white.value === null
 				? await store.api.take<Photo>(`/photos/${stored.id}/white`, query)
 				: await store.api.write<Photo>(`/photos/${stored.id}/white`, { white: white.value }, query)
-		}
-		if (mask !== null) {
-			await store.api.upload<Photo>(`/photos/${stored.id}/mask`, mask, query)
 		}
 	})) {
 		await router.push(back.value)
@@ -448,11 +485,20 @@ async function save(): Promise<void> {
 }
 
 /**
- * Removes the mask, so that the photo is shown as it was taken.
+ * Takes away the mask and the correction of the colours, so that the
+ * photo is shown as it was taken.
  */
-async function removeMask(): Promise<void> {
+async function showAsTaken(): Promise<void> {
 	const stored = photo.value
-	if (stored !== null && await task.run(() => store.api.remove(`/photos/${stored.id}/mask`, stored))) {
+	if (stored !== null && await task.run(async () => {
+		const query = { wardrobe: stored.wardrobe }
+		if (stored.has_mask) {
+			photo.value = await store.api.take<Photo>(`/photos/${stored.id}/mask`, query)
+		}
+		if (stored.white !== null) {
+			photo.value = await store.api.take<Photo>(`/photos/${stored.id}/white`, query)
+		}
+	})) {
 		await router.push(back.value)
 	}
 }

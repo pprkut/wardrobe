@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2026  Heinz Wiesinger, Amsterdam, The Netherlands
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { Stroke } from '../outfit/mask.ts'
+
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import MaskEdit from './MaskEdit.vue'
@@ -83,7 +85,7 @@ test('what is painted over is hidden, in the size of the photo, and can be taken
 	expect([canvas.element.width, canvas.element.height]).toEqual([300, 400])
 	expect(canvas.attributes('aria-label')).toContain('Brush at 50 % from the left, 50 % from the top.')
 	expect(button(wrapper, 'Undo').attributes('disabled')).toBeDefined()
-	expect(wrapper.findAll('button').some((candidate) => candidate.text() === 'Show the photo as it is')).toBe(false)
+	expect(wrapper.findAll('button').some((candidate) => candidate.text() === 'Show the photo as it was taken')).toBe(false)
 
 	// With the keyboard: the brush goes left and up, and paints.
 	await canvas.trigger('keydown', { key: 'ArrowLeft', shiftKey: true })
@@ -157,7 +159,7 @@ test('a photo that has a mask starts from it, and the mask can be removed', asyn
 
 	const again = await show(MaskEdit, w.server, { wardrobe: w.photo.wardrobe, id: w.photo.id })
 	await flushPromises()
-	await button(again.wrapper, 'Show the photo as it is').trigger('click')
+	await button(again.wrapper, 'Show the photo as it was taken').trigger('click')
 	await flushPromises()
 	expect(w.server.writes.at(-1)).toBe(`DELETE /photos/${w.photo.id}/mask`)
 	expect(w.server.rows.photos[0]).toMatchObject({ has_mask: false, displayed: 'original' })
@@ -258,6 +260,83 @@ test('a click on something white corrects the colours, which needs no mask', asy
 	await button(again.wrapper, 'Save').trigger('click')
 	await flushPromises()
 	expect(w.server.writes.at(-1)).toBe(`DELETE /photos/${w.photo.id}/white`)
+	expect(w.server.rows.photos[0]!.white).toBeNull()
+})
+
+/**
+ * The tolerance of each fill that was drawn.
+ *
+ * @param wrapper the editor
+ */
+function fills(wrapper: Awaited<ReturnType<typeof show>>['wrapper']) {
+	return (wrapper.vm as unknown as { drawing: { strokes: Stroke[] } }).drawing.strokes.map((stroke) => stroke.fill?.tolerance)
+}
+
+test('the slider changes only the fill that was just made, and that can be undone', async () => {
+	colour = block
+	const w = one()
+	const { wrapper } = await show(MaskEdit, w.server, { wardrobe: w.photo.wardrobe, id: w.photo.id })
+	await flushPromises()
+	await button(wrapper, 'Hide the background').trigger('click')
+	const [found] = fills(wrapper)
+	const slider = field(wrapper, 'How much the colour may differ')
+	// Held: moved twice, then let go.
+	for (const value of ['30', '33']) {
+		(slider.element as HTMLInputElement).value = value
+		await slider.trigger('input')
+	}
+	await slider.trigger('change')
+	expect(fills(wrapper)).toEqual([33])
+	await button(wrapper, 'Undo').trigger('click')
+	expect(fills(wrapper)).toEqual([found])
+	// After a step back it is for what comes next.
+	await slider.setValue(40)
+	expect(fills(wrapper)).toEqual([found])
+	await button(wrapper, 'Redo').trigger('click')
+	expect(fills(wrapper)).toEqual([33])
+
+	// And so it is for who chooses the tool for a patch.
+	await field(wrapper, 'Hides a patch of one colour').setValue(true)
+	await slider.setValue(5)
+	expect(fills(wrapper)).toEqual([33])
+	await wrapper.find('canvas').trigger('keydown', { key: 'Enter' })
+	expect(fills(wrapper)).toEqual([33, 5])
+})
+
+test('a mask that is refused leaves the colours as they were, and the next message replaces the error', async () => {
+	colour = block
+	const w = one()
+	const { wrapper } = await show(MaskEdit, w.server, { wardrobe: w.photo.wardrobe, id: w.photo.id })
+	await flushPromises()
+	await field(wrapper, 'Says what is white').setValue(true)
+	await wrapper.find('canvas').trigger('keydown', { key: 'Enter' })
+	await button(wrapper, 'Hide everything').trigger('click')
+	w.server.fail('PUT', /mask$/, 422, { code: 'mask_empty', message: 'The mask hides the whole photo.' })
+	await button(wrapper, 'Save').trigger('click')
+	await flushPromises()
+	expect(w.server.rows.photos[0]!.white).toBeNull()
+	expect(wrapper.find('[role="status"]').text()).toBe('The mask hides the whole photo.')
+	await button(wrapper, 'Hide the background').trigger('click')
+	expect(wrapper.find('[role="status"]').text()).toContain('The background is hidden.')
+	expect(wrapper.find('[role="status"]').classes()).not.toContain('wdr-error')
+})
+
+test('the photo as it was taken has neither a mask nor a correction', async () => {
+	const w = one({ has_mask: true, displayed: 'cutout', white: '#c8a478' })
+	const { wrapper, router } = await show(MaskEdit, w.server, { wardrobe: w.photo.wardrobe, id: w.photo.id })
+	await flushPromises()
+	await button(wrapper, 'Show the photo as it was taken').trigger('click')
+	await flushPromises()
+	expect(w.server.rows.photos[0]).toMatchObject({ has_mask: false, white: null, displayed: 'original' })
+	expect(router.currentRoute.value.name).toBe('item')
+	cleanup()
+
+	// One without a mask has the button for its colours.
+	w.server.rows.photos[0]!.white = '#c8a478'
+	const again = await show(MaskEdit, w.server, { wardrobe: w.photo.wardrobe, id: w.photo.id })
+	await flushPromises()
+	await button(again.wrapper, 'Show the photo as it was taken').trigger('click')
+	await flushPromises()
 	expect(w.server.rows.photos[0]!.white).toBeNull()
 })
 

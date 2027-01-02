@@ -43,6 +43,21 @@ test('what was drawn can be taken back and brought back, until something new is 
 	expect(drawing.strokes).toEqual([])
 })
 
+test('a changed stroke is a step of its own, and one step while the slider is held', () => {
+	const drawing = new Drawing()
+	const stroke = (size: number): Stroke => ({ mode: 'hide', size, points: [] })
+	const sizes = () => drawing.strokes.map((one) => one.size)
+	drawing.add(stroke(1))
+	drawing.add(stroke(2))
+	drawing.replaceLast(stroke(3), false)
+	drawing.replaceLast(stroke(4), true)
+	expect(sizes()).toEqual([1, 4])
+	drawing.undo()
+	expect(sizes()).toEqual([1, 2])
+	drawing.redo()
+	expect(sizes()).toEqual([1, 4])
+})
+
 test('without a mask everything is kept, and strokes hide and bring back in the size of the canvas', () => {
 	const { calls, surface } = recorder()
 	paintKept(surface, 200, 100, null, [

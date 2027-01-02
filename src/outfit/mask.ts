@@ -61,28 +61,52 @@ export interface Stroke {
 }
 
 /**
- * The strokes of a session, with what was taken back.
+ * The strokes of a session, with what came before each change and what
+ * was taken back.
  */
 export class Drawing {
 	strokes: Stroke[] = []
-	undone: Stroke[] = []
+	done: Stroke[][] = []
+	undone: Stroke[][] = []
 
-	add(stroke: Stroke): void {
-		this.strokes.push(stroke)
+	private change(to: Stroke[]): void {
+		this.done.push(this.strokes)
+		this.strokes = to
 		this.undone = []
 	}
 
+	add(stroke: Stroke): void {
+		this.change([...this.strokes, stroke])
+	}
+
+	/**
+	 * Changes the last stroke: a step of its own, which can be undone.
+	 *
+	 * @param stroke what it becomes
+	 * @param same whether it goes on with the change before, like a slider that is still held
+	 */
+	replaceLast(stroke: Stroke, same: boolean): void {
+		const to = [...this.strokes.slice(0, -1), stroke]
+		if (same) {
+			this.strokes = to
+		} else {
+			this.change(to)
+		}
+	}
+
 	undo(): void {
-		const stroke = this.strokes.pop()
-		if (stroke !== undefined) {
-			this.undone.push(stroke)
+		const before = this.done.pop()
+		if (before !== undefined) {
+			this.undone.push(this.strokes)
+			this.strokes = before
 		}
 	}
 
 	redo(): void {
-		const stroke = this.undone.pop()
-		if (stroke !== undefined) {
-			this.strokes.push(stroke)
+		const after = this.undone.pop()
+		if (after !== undefined) {
+			this.done.push(this.strokes)
+			this.strokes = after
 		}
 	}
 }

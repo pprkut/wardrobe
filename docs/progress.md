@@ -1333,6 +1333,15 @@ the repository: 231 got a proposal, 13 were refused, 8 of them without a
 plain background. About 150 ms a picture. A cast put on a drawn picture is
 gone to within 4 of 255 in the cut-out.
 
+The review found eight things, all fixed: the app's version wasn't raised, so
+a server that had the app would not have got the new column (0.1.1 now; each
+branch with a migration has to raise it); a mask and a correction at the same
+time could leave a cut-out of only one of them; checks and stripes were hidden
+by half; a refused mask left the new colours stored; the slider changed an
+earlier fill, which couldn't be undone; an old error hid what the editor said;
+"Show the photo as it is" kept the correction (it takes both away now, and is
+called "as it was taken"); and the shadow was twice as soft as documented.
+
 Needs the maintainer: whether the colours of real photos come out true, with
 white paper in daylight and with the lamps one has; and whether the shadow
 looks right. Both with `just serve`; the numbers to change are in

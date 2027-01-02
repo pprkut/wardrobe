@@ -23,7 +23,13 @@ reached. Moving the slider is then only a comparison.
 background, then for a while next to nothing, then the item. The proposal
 is in that while.
 
-**It is refused** when less than 60 % of the edge has the background's
+**Two colours close to each other,** like checks or stripes, are one
+background. A fill of the first one comes to rest, too, before it reaches
+the second. It is told by the edge: what it leaves there is in many
+stretches, where an item that reaches over the edge leaves a few. Then the
+search goes on. Colours more than 40 of 255 apart are not one background.
+
+**It is refused** when less than 60 % of the edge has about the background's
 colour, when there is no such while, when next to nothing is left, or when
 what is left is in shreds or has a long outline that barely differs from
 what is hidden. These are the signs of a fill that broke into the item.
@@ -43,7 +49,9 @@ pixels would stop the browser. The pixels next to what is hidden are
 hidden by half, as item and background are mixed in them.
 
 A fill is a step like a stroke: undone, redone, painted over, stored with
-"Save". The slider changes the last step if that is a fill.
+"Save". The slider changes a fill that was just made, as a step of its own.
+After another tool was chosen or a step was taken back it is set for the
+next fill.
 
 Rejected: doing it on the server. Each move of the slider would be a
 request, and the mask is the client's anyway.
@@ -66,6 +74,13 @@ of different colours in one photo can't be corrected with one paper.
 
 **The original is served as it was taken,** also as a thumbnail: the
 editor needs it, and `displayed` is what clients show.
+
+**The cut-out is made after what it is made from is stored.** A mask and a
+correction sent at the same time each made a cut-out without the other, in
+the same file. Now each stores its part only on top of what it has read
+(`cutout_rev`), and who writes the file looks afterwards whether it still
+belongs to what is stored, and else makes it again. Until then the photo has
+no cut-out file, and whoever asks for it has it made.
 
 ## White and shadow are drawn, not stored
 
