@@ -32,7 +32,7 @@ Optionally, an administrator can connect a service that makes an image in the st
 - **Ein Export** von allem als ein Archiv, ein Import und eine dokumentierte API für andere Programme
 
 Auf Wunsch kann eine Administratorin oder ein Administrator einen Dienst anbinden, der aus einem freigestellten Bild ein Bild im Stil eines Produktfotos macht. Das ist das Einzige, was die App je irgendwohin schickt, es ist in der Voreinstellung ausgeschaltet, und es wird nur das freigestellte Bild geschickt.]]></description>
-	<version>0.1.0</version>
+	<version>0.1.1</version>
 	<licence>AGPL-3.0-or-later</licence>
 	<author>Heinz Wiesinger</author>
 	<namespace>Wardrobe</namespace>

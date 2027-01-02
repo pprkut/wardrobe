@@ -10,7 +10,7 @@ What changed for those who use Wardrobe, newest first. The format follows
 [Semantic Versioning](https://semver.org/). What changed for those who
 write clients is in [api/CHANGELOG.md](api/CHANGELOG.md).
 
-## [0.1.0] - Unreleased
+## [0.1.1] - Unreleased
 
 The first version.
 
