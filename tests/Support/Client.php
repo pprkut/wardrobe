@@ -160,9 +160,10 @@ final class Client {
 	 * other.
 	 *
 	 * @param list<array{non-empty-string, string, string, string}> $requests method, path, body and its type
+	 * @param list<int> $after how many milliseconds later than the first ones each is sent
 	 * @return list<int> the status of each answer
 	 */
-	public function together(array $requests): array {
+	public function together(array $requests, array $after = []): array {
 		$all = curl_multi_init();
 		$handles = [];
 		foreach ($requests as [$method, $path, $content, $type]) {
@@ -177,13 +178,20 @@ final class Client {
 				CURLOPT_USERPWD => $this->user . ':' . $this->appPassword,
 				CURLOPT_POSTFIELDS => $content,
 			]);
-			curl_multi_add_handle($all, $curl);
 			$handles[] = $curl;
 		}
+		$start = hrtime(true);
+		$waiting = $handles;
 		do {
+			foreach ($waiting as $at => $curl) {
+				if (hrtime(true) - $start >= ($after[$at] ?? 0) * 1_000_000) {
+					curl_multi_add_handle($all, $curl);
+					unset($waiting[$at]);
+				}
+			}
 			curl_multi_exec($all, $running);
-			curl_multi_select($all, 0.1);
-		} while ($running > 0);
+			curl_multi_select($all, $waiting === [] ? 0.1 : 0.001);
+		} while ($running > 0 || $waiting !== []);
 		return array_map(static fn (\CurlHandle $curl): int => curl_getinfo($curl, CURLINFO_RESPONSE_CODE), $handles);
 	}
 

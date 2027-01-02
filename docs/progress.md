@@ -1349,6 +1349,11 @@ couldn't be stored wasn't served either; and one whose mask was locked was
 said to be gone, which ended an attempt of the prettifier. Replacing a file
 with the quota used up also answered 500 instead of 507 `storage_failed`.
 
+A third found two: a cut-out that was out of date stayed in the owner's files
+when its photo was deleted or its item moved to someone else; and a mask saved
+while another request removed the one before could be deleted with it. A mask
+has a file name of its own now (decision 0017).
+
 Needs the maintainer: whether the colours of real photos come out true, with
 white paper in daylight and with the lamps one has; and whether the shadow
 looks right. Both with `just serve`; the numbers to change are in

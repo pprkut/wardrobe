@@ -15,6 +15,7 @@ use OCA\Wardrobe\Db\Tables;
 use OCA\Wardrobe\Photo\PhotoFiles;
 use OCA\Wardrobe\Util\Time;
 use OCP\App\IAppManager;
+use OCP\Lock\LockedException;
 
 /**
  * The export of a user's own wardrobe (docs/spec.md §11): one archive
@@ -98,7 +99,7 @@ class ExportService {
 				$entity = array_diff_key($service->present($found[0], $own), array_flip(self::LEFT_OUT));
 				$entity = match ($name) {
 					'items' => $entity + ['states' => $this->states((int)$row['id'])],
-					'photos' => $this->photo($zip, $own->owner, $row, $entity),
+					'photos' => $this->photo($zip, $own->owner, $found[0], $entity),
 					'combos' => self::combo($entity, $own->uuid),
 					'wear_events' => self::wear($entity, $own->uuid, $row),
 					default => $entity,
@@ -154,7 +155,7 @@ class ExportService {
 			$zip->addFromString($files['original'], $original);
 			// Stored as they are: images don't get smaller.
 			$zip->setCompressionName($files['original'], \ZipArchive::CM_STORE);
-			$mask = $row['mask_file'] === null ? null : $this->files->mustRead($owner, $row['mask_file']);
+			$mask = $this->mask($owner, $row);
 			if ($mask !== null) {
 				$files['mask'] = 'photos/' . $row['uuid'] . '.mask.png';
 				$zip->addFromString($files['mask'], $mask);
@@ -168,6 +169,27 @@ class ExportService {
 			}
 		}
 		return $entity + ['files' => $files];
+	}
+
+	/**
+	 * The mask of a photo. Another one may have taken its place since the
+	 * photo was read; then it is that one.
+	 *
+	 * @param array<string, mixed> $row
+	 */
+	private function mask(string $owner, array $row): ?string {
+		for ($tries = 0; $tries < 5; $tries++) {
+			if ($row['mask_file'] === null) {
+				return null;
+			}
+			$mask = $this->files->mustRead($owner, $row['mask_file']);
+			$now = $mask === null ? $this->db->selectOne(Tables::PHOTOS, ['id' => (int)$row['id'], 'wardrobe_id' => (int)$row['wardrobe_id']]) : null;
+			if ($now === null || $now['mask_file'] === $row['mask_file']) {
+				return $mask;
+			}
+			$row = $now;
+		}
+		throw new LockedException((string)$row['uuid']);
 	}
 
 	/**

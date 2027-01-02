@@ -89,6 +89,20 @@ mask or the original is in use, the answer is 423 and not 404: the
 prettifier gives an attempt up for a photo that is gone, and waits for one
 that is locked.
 
+**Each mask has a file of its own,** and the one it replaces is deleted once
+the photo has the new one. With one name for all of them, who removed the mask
+could delete the one someone else had just saved. So a mask that is gone may
+only have been replaced since the photo was read: the app looks again before
+it says that there is none, and moving an item answers 423 if a photo changed
+while its files were copied. Masks that were replaced are in the owner's bin,
+where the server kept them as versions of one file before, and a new mask
+needs room beside the old one.
+
+**A cut-out has one name, and is also deleted by it.** While it is out of date
+the photo doesn't know its file, but it is a picture all the same: it goes
+with the mask, the photo, the item and the wardrobe, and doesn't stay with who
+gave an item away.
+
 ## White and shadow are drawn, not stored
 
 The client puts white and a shadow behind a cut-out. A file with them would

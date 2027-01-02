@@ -278,15 +278,12 @@ final class TransferTest extends ApiTestCase {
 		self::assertSame(200, $alice->upload('PUT', "/photos/$photo/mask", Pictures::mask(60, 40, [0, 0, 29, 39]), 'image/png')->status);
 		$cutout = $alice->get("/photos/$photo/cutout")->body;
 		$entries = self::entries($alice->get('/export')->body);
-		$files = static function () use ($alice, $item): array {
-			$response = $alice->dav('PROPFIND', "Wardrobe/$item", ['Depth' => '1']);
-			self::assertSame(207, $response->status, $response->body);
-			preg_match_all("#/$item/([^<]+)<#", $response->body, $names);
-			sort($names[1]);
-			return $names[1];
-		};
+		$files = static fn (): array => array_map(
+			static fn (string $name): string => (string)preg_replace('/\.[0-9a-f]{8}\.mask/', '.mask', $name),
+			self::filesIn('alice', "Wardrobe/$item"),
+		);
 		$names = ["$photo.cutout.png", "$photo.jpg", "$photo.mask.png"];
-		self::assertSame($names, $files());
+		self::assertEqualsCanonicalizing($names, $files());
 
 		// Other pictures for the photo, and then something that is wrong.
 		$other = $entries;
@@ -303,7 +300,7 @@ final class TransferTest extends ApiTestCase {
 		self::assertSame($original, $alice->get("/photos/$photo/original")->body);
 		self::assertSame($cutout, $alice->get("/photos/$photo/cutout")->body);
 		self::assertFalse($alice->get("/photos/$photo")->json()['missing']);
-		self::assertSame($names, $files());
+		self::assertEqualsCanonicalizing($names, $files());
 
 		// An archive without the picture doesn't take it away.
 		$without = array_filter($entries, static fn (string $name): bool => !str_ends_with($name, '.jpg'), ARRAY_FILTER_USE_KEY);
@@ -316,7 +313,7 @@ final class TransferTest extends ApiTestCase {
 		self::assertSame(200, $done->status, $done->body);
 		self::assertSame(array_values(array_filter($other, static fn (string $name): bool => str_ends_with($name, '.jpg'), ARRAY_FILTER_USE_KEY))[0], $alice->get("/photos/$photo/original")->body);
 		self::assertNotSame($cutout, $alice->get("/photos/$photo/cutout")->body);
-		self::assertSame($names, $files());
+		self::assertEqualsCanonicalizing($names, $files());
 	}
 
 	public function testWhileFilesAreLockedNothingIsStoredAndTheAnswerSaysSo(): void {

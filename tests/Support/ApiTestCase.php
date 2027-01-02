@@ -124,6 +124,35 @@ abstract class ApiTestCase extends TestCase {
 	}
 
 	/**
+	 * The names of the files in a folder of a user, sorted; none if there
+	 * is no such folder.
+	 *
+	 * @return list<string>
+	 */
+	protected static function filesIn(string $user, string $folder): array {
+		$response = self::as($user)->dav('PROPFIND', $folder, ['Depth' => '1']);
+		if ($response->status === 404) {
+			return [];
+		}
+		self::assertSame(207, $response->status, $response->body);
+		preg_match_all('#/' . preg_quote($folder, '#') . '/([^<]+)<#', $response->body, $names);
+		sort($names[1]);
+		return $names[1];
+	}
+
+	/**
+	 * Where the mask of a photo is: each has a name of its own.
+	 */
+	protected static function maskOf(string $user, string $item, string $photo): string {
+		$masks = array_values(array_filter(
+			self::filesIn($user, "Wardrobe/$item"),
+			static fn (string $name): bool => preg_match("/^$photo\\.[0-9a-f]{8}\\.mask\\.png$/", $name) === 1,
+		));
+		self::assertCount(1, $masks);
+		return "Wardrobe/$item/$masks[0]";
+	}
+
+	/**
 	 * The id of a user's own wardrobe.
 	 */
 	protected static function wardrobeId(string $user): string {

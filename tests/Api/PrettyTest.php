@@ -182,7 +182,7 @@ final class PrettyTest extends ApiTestCase {
 		$photo = self::masked();
 		$item = $alice->get("/photos/$photo")->json()['item'];
 		$id = '';
-		self::server()->whileLocked('alice', "Wardrobe/$item/$photo.mask.png", static function () use ($alice, $photo, &$id): void {
+		self::server()->whileLocked('alice', self::maskOf('alice', $item, $photo), static function () use ($alice, $photo, &$id): void {
 			// The correction is stored, and its cut-out can't be made yet.
 			self::assertSame(200, $alice->put("/photos/$photo/white", ['white' => '#808080'])->status);
 			$id = self::ask($photo);
